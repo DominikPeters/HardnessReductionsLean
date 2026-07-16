@@ -639,6 +639,17 @@ def cross : Code (.pair (.list σ) (.list τ)) (.list (.pair σ τ)) :=
   .comp (.pair .snd .fst)
     (.comp (.listMapEnv (.comp (.pair .snd .fst) (.listMapEnv .id))) .listJoin)
 
+/-- Inequality test on binary naturals. -/
+def natNe : Code (.pair .nat .nat) .bool := .comp .natEq .boolNot
+
+/-- Boolean inequality (exclusive or). -/
+def boolNe : Code (.pair .bool .bool) .bool :=
+  .comp (.pair (.comp (.pair .fst (.comp .snd .boolNot)) .boolAnd)
+               (.comp (.pair (.comp .fst .boolNot) .snd) .boolAnd)) .boolOr
+
+example : boolNe.eval (true, false) = true := by rfl
+example : boolNe.eval (true, true) = false := by rfl
+
 example : (cross (σ := .nat) (τ := .bool)).eval ([1, 2], [true, false]) =
     [(1, true), (1, false), (2, true), (2, false)] := by rfl
 

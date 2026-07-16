@@ -6,5 +6,8 @@ import HardnessReductions.Reductions.IndepSetVertexCover
 import HardnessReductions.Reductions.VertexCoverIndepSet
 import HardnessReductions.Reductions.SatClique
 import HardnessReductions.Reductions.Derived
+import HardnessReductions.Problems.SetCover
+import HardnessReductions.Reductions.VertexCoverSetCover
 import HardnessReductions.Cert.Language
 import HardnessReductions.Cert.Bridge
+import HardnessReductions.Cert.SatCliqueCode

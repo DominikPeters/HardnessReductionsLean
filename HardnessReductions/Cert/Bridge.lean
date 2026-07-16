@@ -99,6 +99,10 @@ def INDEPENDENT_SET : Problem GraphTy.denote :=
 def VERTEX_COVER : Problem GraphTy.denote :=
   Hardness.VERTEX_COVER.comap decodeGraph
 
+/-- CLIQUE on concrete graph instances. -/
+def CLIQUE : Problem GraphTy.denote :=
+  Hardness.CLIQUE.comap decodeGraph
+
 end Concrete
 
 /-- The decoded fixed no-instance really is a no-instance: the graph
