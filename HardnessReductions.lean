@@ -1,3 +1,8 @@
 import HardnessReductions.Core
 import HardnessReductions.Problems.Graph
 import HardnessReductions.Problems.Sat
+import HardnessReductions.Reductions.CliqueIndepSet
+import HardnessReductions.Reductions.IndepSetVertexCover
+import HardnessReductions.Reductions.VertexCoverIndepSet
+import HardnessReductions.Reductions.SatClique
+import HardnessReductions.Reductions.Derived
