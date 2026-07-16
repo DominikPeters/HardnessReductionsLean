@@ -7,7 +7,11 @@ import HardnessReductions.Reductions.VertexCoverIndepSet
 import HardnessReductions.Reductions.SatClique
 import HardnessReductions.Reductions.Derived
 import HardnessReductions.Problems.SetCover
+import HardnessReductions.Problems.Numbers
 import HardnessReductions.Reductions.VertexCoverSetCover
+import HardnessReductions.Reductions.SubsetSumPartition
+import HardnessReductions.Problems.Sat3
+import HardnessReductions.Reductions.SatTo3Sat
 import HardnessReductions.Cert.Language
 import HardnessReductions.Cert.Bridge
 import HardnessReductions.Cert.SatCliqueCode
