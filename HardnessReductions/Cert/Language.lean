@@ -1,0 +1,453 @@
+import Mathlib.Data.Nat.Size
+import Mathlib.Algebra.Order.BigOperators.Group.List
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
+import HardnessReductions.Core
+
+/-!
+# A certified builder language (Experiment 2)
+
+A deep-embedded combinator language for instance transformations that are
+polynomial-time *by construction*. Programs are syntax (`Code`); the library
+proves once and for all that evaluation cost and output size of every program
+are polynomially bounded in the input size (`Code.cost_size_le_polyBound`).
+
+Design notes:
+* Point-free combinators instead of a binder-based language: no contexts, no
+  de Bruijn indices, and composition of certificates is a constructor.
+* A closed universe `Ty` of first-order types keeps every value encodable and
+  gives a canonical size function. Numbers are charged by *bit length*
+  (`Nat.size`), never by value, per the succinct-representation discipline:
+  there is deliberately no combinator that iterates a numerically-encoded
+  number of times.
+* Cost is charged by a naive interpreter model: constant per structural step,
+  bit-length costs for arithmetic, one unit per element for list traversals.
+  The absolute constants are irrelevant; only polynomial boundedness matters.
+-/
+
+namespace Hardness
+namespace Cert
+
+/-! ## The type universe -/
+
+/-- First-order instance types. -/
+inductive Ty : Type where
+  | nat
+  | bool
+  | pair : Ty → Ty → Ty
+  | list : Ty → Ty
+deriving DecidableEq, Repr
+
+/-- Interpretation of the type universe. Reducible so that instances on the
+underlying types (arithmetic, coercions, numerals) apply directly. -/
+@[reducible] def Ty.denote : Ty → Type
+  | .nat => ℕ
+  | .bool => Bool
+  | .pair t₁ t₂ => t₁.denote × t₂.denote
+  | .list t => List t.denote
+
+/-- The size of a value: bit-length for numbers (plus one so that sizes are
+positive), constant for booleans, and structural sums for pairs and lists. -/
+def Ty.size : (t : Ty) → t.denote → ℕ
+  | .nat, n => n.size + 1
+  | .bool, _ => 1
+  | .pair t₁ t₂, (a, b) => t₁.size a + t₂.size b + 1
+  | .list t, l => (l.map (t.size ·)).sum + l.length + 1
+
+@[simp] theorem Ty.size_nat (n : ℕ) : Ty.size .nat n = n.size + 1 := rfl
+
+@[simp] theorem Ty.size_bool (b : Bool) : Ty.size .bool b = 1 := rfl
+
+@[simp] theorem Ty.size_pair {t₁ t₂ : Ty} (a : t₁.denote) (b : t₂.denote) :
+    Ty.size (.pair t₁ t₂) (a, b) = t₁.size a + t₂.size b + 1 := rfl
+
+@[simp] theorem Ty.size_list {t : Ty} (l : List t.denote) :
+    Ty.size (.list t) l = (l.map (t.size ·)).sum + l.length + 1 := rfl
+
+/-- Every element of a list is at most as large as the list. -/
+theorem Ty.size_elem_le {t : Ty} {l : List t.denote} {a : t.denote} (ha : a ∈ l) :
+    t.size a ≤ Ty.size (.list t) l := by
+  rw [Ty.size_list]
+  have h := List.single_le_sum (l := l.map (t.size ·)) (fun x _ ↦ Nat.zero_le x) _
+    (List.mem_map_of_mem ha)
+  omega
+
+/-! ## Bit-length arithmetic lemmas -/
+
+theorem size_add_le (a b : ℕ) : (a + b).size ≤ max a.size b.size + 1 := by
+  rw [Nat.size_le]
+  calc a + b < 2 ^ a.size + 2 ^ b.size :=
+        Nat.add_lt_add (Nat.lt_size_self a) (Nat.lt_size_self b)
+    _ ≤ 2 ^ max a.size b.size + 2 ^ max a.size b.size :=
+        Nat.add_le_add
+          (Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _))
+          (Nat.pow_le_pow_right (by omega) (Nat.le_max_right _ _))
+    _ ≤ 2 ^ (max a.size b.size + 1) := by rw [pow_succ]; omega
+
+theorem size_sub_le (a b : ℕ) : (a - b).size ≤ a.size := by
+  rw [Nat.size_le]
+  exact lt_of_le_of_lt (Nat.sub_le a b) (Nat.lt_size_self a)
+
+theorem size_mul_le (a b : ℕ) : (a * b).size ≤ a.size + b.size := by
+  rw [Nat.size_le, pow_add]
+  exact mul_lt_mul'' (Nat.lt_size_self a) (Nat.lt_size_self b)
+    (Nat.zero_le _) (Nat.zero_le _)
+
+theorem size_le_succ_self (n : ℕ) : n.size ≤ n + 1 := by
+  rw [Nat.size_le]
+  calc n < n + 1 := Nat.lt_succ_self n
+    _ ≤ 2 ^ (n + 1) := Nat.lt_two_pow_self.le
+
+/-! ## Monomial bounds
+
+We state all resource bounds in the fixed monomial shape `C * (s + 1) ^ d`,
+which is closed under the compositions we need and avoids `Polynomial ℕ`
+bookkeeping. -/
+
+/-- The monomial bound `C * (s + 1) ^ d`. -/
+def polyBound (C d s : ℕ) : ℕ := C * (s + 1) ^ d
+
+theorem polyBound_mono {C C' d d' s s' : ℕ} (hC : C ≤ C') (hd : d ≤ d') (hs : s ≤ s') :
+    polyBound C d s ≤ polyBound C' d' s' := by
+  unfold polyBound
+  have h1 : (s + 1) ^ d ≤ (s' + 1) ^ d := Nat.pow_le_pow_left (by omega) d
+  have h2 : (s' + 1) ^ d ≤ (s' + 1) ^ d' := Nat.pow_le_pow_right (by omega) hd
+  exact Nat.mul_le_mul hC (h1.trans h2)
+
+theorem one_le_polyBound_one (d s : ℕ) : 1 ≤ polyBound 1 d s := by
+  unfold polyBound
+  simpa using Nat.one_le_pow d (s + 1) (by omega)
+
+/-- Composition of monomial bounds: plugging one bound into another stays
+monomial. -/
+theorem polyBound_comp {C₁ d₁ C₂ d₂ s t : ℕ} (ht : t ≤ polyBound C₁ d₁ s) :
+    polyBound C₂ d₂ t ≤ polyBound (C₂ * (C₁ + 1) ^ d₂) (d₁ * d₂) s := by
+  unfold polyBound at *
+  calc C₂ * (t + 1) ^ d₂
+      ≤ C₂ * (C₁ * (s + 1) ^ d₁ + 1) ^ d₂ :=
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)
+    _ ≤ C₂ * ((C₁ + 1) * (s + 1) ^ d₁) ^ d₂ := by
+        refine Nat.mul_le_mul_left _ (Nat.pow_le_pow_left ?_ _)
+        have h1 : 1 ≤ (s + 1) ^ d₁ := Nat.one_le_pow _ _ (by omega)
+        rw [add_mul, one_mul]
+        omega
+    _ = C₂ * ((C₁ + 1) ^ d₂ * ((s + 1) ^ d₁) ^ d₂) := by rw [mul_pow]
+    _ = C₂ * ((C₁ + 1) ^ d₂ * (s + 1) ^ (d₁ * d₂)) := by rw [← pow_mul]
+    _ = C₂ * (C₁ + 1) ^ d₂ * (s + 1) ^ (d₁ * d₂) := (mul_assoc _ _ _).symm
+
+/-- Sums of lists of naturals are bounded by length times an element bound.
+(Self-contained induction to keep atoms aligned for `omega`.) -/
+theorem list_sum_le_length_mul (L : List ℕ) (B : ℕ) (hB : ∀ x ∈ L, x ≤ B) :
+    L.sum ≤ L.length * B := by
+  induction L with
+  | nil => simp
+  | cons y L ih =>
+    simp only [List.sum_cons, List.length_cons]
+    rw [add_mul, one_mul]
+    have h1 := hB y (List.mem_cons_self ..)
+    have h2 := ih fun x hx ↦ hB x (List.mem_cons_of_mem _ hx)
+    omega
+
+/-! ## Per-primitive resource bounds
+
+Stated as standalone lemmas over `ℕ` so that the corresponding cases of the
+main induction close by `exact` (definitional unfolding), avoiding fragile
+`simp` matching against `Ty.size` on concrete types. -/
+
+private theorem natAdd_case (a b : ℕ) :
+    (max a.size b.size + 1) + ((a + b).size + 1)
+      ≤ polyBound 4 1 (a.size + 1 + (b.size + 1) + 1) := by
+  have h := size_add_le a b
+  simp only [polyBound, pow_one]
+  omega
+
+private theorem natSub_case (a b : ℕ) :
+    (a.size + b.size + 1) + ((a - b).size + 1)
+      ≤ polyBound 3 1 (a.size + 1 + (b.size + 1) + 1) := by
+  have h := size_sub_le a b
+  simp only [polyBound, pow_one]
+  omega
+
+private theorem natMul_case (a b : ℕ) :
+    (a.size * b.size + 1) + ((a * b).size + 1)
+      ≤ polyBound 3 2 (a.size + 1 + (b.size + 1) + 1) := by
+  have h := size_mul_le a b
+  simp only [polyBound]
+  nlinarith [h, Nat.zero_le (a.size * b.size)]
+
+private theorem natLe_case (a b : ℕ) :
+    (max a.size b.size + 1) + 1 ≤ polyBound 3 1 (a.size + 1 + (b.size + 1) + 1) := by
+  simp only [polyBound, pow_one]
+  omega
+
+/-! ## The combinator language -/
+
+/-- Programs of the builder language: syntactic certificates that an instance
+transformation is polynomial-time by construction. -/
+inductive Code : Ty → Ty → Type where
+  /-- Identity. -/
+  | id : Code σ σ
+  /-- Sequential composition (diagrammatic order). -/
+  | comp : Code σ τ → Code τ ρ → Code σ ρ
+  /-- First projection. -/
+  | fst : Code (.pair τ₁ τ₂) τ₁
+  /-- Second projection. -/
+  | snd : Code (.pair τ₁ τ₂) τ₂
+  /-- Pairing (with implicit duplication of the input). -/
+  | pair : Code σ τ₁ → Code σ τ₂ → Code σ (.pair τ₁ τ₂)
+  /-- A constant output. -/
+  | const : (t : Ty) → t.denote → Code σ t
+  /-- Branching on a computed condition. -/
+  | branch : Code σ .bool → Code σ τ → Code σ τ → Code σ τ
+  /-- Addition of binary naturals. -/
+  | natAdd : Code (.pair .nat .nat) .nat
+  /-- Truncated subtraction of binary naturals. -/
+  | natSub : Code (.pair .nat .nat) .nat
+  /-- Multiplication of binary naturals (grade-school cost). -/
+  | natMul : Code (.pair .nat .nat) .nat
+  /-- Comparison of binary naturals. -/
+  | natLe : Code (.pair .nat .nat) .bool
+  /-- Length of a list (as a binary natural). -/
+  | listLen : Code (.list τ) .nat
+  /-- Mapping a program over a list. -/
+  | listMap : Code σ τ → Code (.list σ) (.list τ)
+
+namespace Code
+
+/-- Evaluation of programs. -/
+def eval : Code σ τ → σ.denote → τ.denote
+  | .id, x => x
+  | .comp f g, x => eval g (eval f x)
+  | .fst, (a, _) => a
+  | .snd, (_, b) => b
+  | .pair f g, x => (eval f x, eval g x)
+  | .const _ v, _ => v
+  | .branch b f g, x => if eval b x then eval f x else eval g x
+  | .natAdd, (a, b) => a + b
+  | .natSub, (a, b) => a - b
+  | .natMul, (a, b) => a * b
+  | .natLe, (a, b) => decide (a ≤ b)
+  | .listLen, l => l.length
+  | .listMap f, l => l.map (eval f)
+
+/-- Interpreter cost of programs, in the naive charging model. -/
+def cost : Code σ τ → σ.denote → ℕ
+  | .id, _ => 1
+  | .comp f g, x => cost f x + cost g (eval f x) + 1
+  | .fst, _ => 1
+  | .snd, _ => 1
+  | .pair f g, x => cost f x + cost g x + 1
+  | .const t v, _ => t.size v + 1
+  | .branch b f g, x => cost b x + (if eval b x then cost f x else cost g x) + 1
+  | .natAdd, (a, b) => max a.size b.size + 1
+  | .natSub, (a, b) => a.size + b.size + 1
+  | .natMul, (a, b) => a.size * b.size + 1
+  | .natLe, (a, b) => max a.size b.size + 1
+  | .listLen, l => l.length + 1
+  | .listMap f, l => (l.map (fun a ↦ cost f a + 1)).sum + 1
+
+/-- **The generic safety theorem**: cost and output size of every program of
+the builder language are polynomially bounded in the input size. Proved once,
+by induction on syntax; individual reductions never reason about resources. -/
+theorem cost_size_le_polyBound {σ τ : Ty} (c : Code σ τ) :
+    ∃ C d, ∀ x : σ.denote,
+      cost c x + τ.size (eval c x) ≤ polyBound C d (σ.size x) := by
+  induction c with
+  | @id σ =>
+    refine ⟨2, 1, fun x ↦ ?_⟩
+    simp only [cost, eval, polyBound, pow_one]
+    omega
+  | @comp σ τ ρ f g ihf ihg =>
+    obtain ⟨C₁, d₁, h₁⟩ := ihf
+    obtain ⟨C₂, d₂, h₂⟩ := ihg
+    refine ⟨C₁ + C₂ * (C₁ + 1) ^ d₂ + 1, d₁ * d₂ + d₁, fun x ↦ ?_⟩
+    have hf := h₁ x
+    have hg := h₂ (eval f x)
+    have hsize : τ.size (eval f x) ≤ polyBound C₁ d₁ (σ.size x) :=
+      le_trans (Nat.le_add_left _ _) hf
+    have hcomp : polyBound C₂ d₂ (τ.size (eval f x))
+        ≤ polyBound (C₂ * (C₁ + 1) ^ d₂) (d₁ * d₂) (σ.size x) :=
+      polyBound_comp hsize
+    have e1 : polyBound C₁ d₁ (σ.size x) ≤ polyBound C₁ (d₁ * d₂ + d₁) (σ.size x) :=
+      polyBound_mono le_rfl (Nat.le_add_left d₁ (d₁ * d₂)) le_rfl
+    have e2 : polyBound (C₂ * (C₁ + 1) ^ d₂) (d₁ * d₂) (σ.size x)
+        ≤ polyBound (C₂ * (C₁ + 1) ^ d₂) (d₁ * d₂ + d₁) (σ.size x) :=
+      polyBound_mono le_rfl (Nat.le_add_right _ _) le_rfl
+    have e3 : (1 : ℕ) ≤ polyBound 1 (d₁ * d₂ + d₁) (σ.size x) :=
+      one_le_polyBound_one _ _
+    have hsum : polyBound C₁ (d₁ * d₂ + d₁) (σ.size x)
+        + polyBound (C₂ * (C₁ + 1) ^ d₂) (d₁ * d₂ + d₁) (σ.size x)
+        + polyBound 1 (d₁ * d₂ + d₁) (σ.size x)
+        = polyBound (C₁ + C₂ * (C₁ + 1) ^ d₂ + 1) (d₁ * d₂ + d₁) (σ.size x) := by
+      simp only [polyBound]; ring
+    simp only [cost, eval]
+    omega
+  | @fst τ₁ τ₂ =>
+    refine ⟨2, 1, fun x ↦ ?_⟩
+    obtain ⟨a, b⟩ := x
+    simp only [cost, eval, polyBound, pow_one, Ty.size_pair]
+    omega
+  | @snd τ₁ τ₂ =>
+    refine ⟨2, 1, fun x ↦ ?_⟩
+    obtain ⟨a, b⟩ := x
+    simp only [cost, eval, polyBound, pow_one, Ty.size_pair]
+    omega
+  | @pair σ τ₁ τ₂ f g ihf ihg =>
+    obtain ⟨C₁, d₁, h₁⟩ := ihf
+    obtain ⟨C₂, d₂, h₂⟩ := ihg
+    refine ⟨C₁ + C₂ + 2, d₁ + d₂, fun x ↦ ?_⟩
+    have hf := h₁ x
+    have hg := h₂ x
+    have e1 : polyBound C₁ d₁ (σ.size x) ≤ polyBound C₁ (d₁ + d₂) (σ.size x) :=
+      polyBound_mono le_rfl (by omega) le_rfl
+    have e2 : polyBound C₂ d₂ (σ.size x) ≤ polyBound C₂ (d₁ + d₂) (σ.size x) :=
+      polyBound_mono le_rfl (by omega) le_rfl
+    have e3 : (1 : ℕ) ≤ polyBound 1 (d₁ + d₂) (σ.size x) :=
+      one_le_polyBound_one _ _
+    have hsum : polyBound C₁ (d₁ + d₂) (σ.size x) + polyBound C₂ (d₁ + d₂) (σ.size x)
+        + 2 * polyBound 1 (d₁ + d₂) (σ.size x)
+        = polyBound (C₁ + C₂ + 2) (d₁ + d₂) (σ.size x) := by
+      simp only [polyBound]; ring
+    simp only [cost, eval, Ty.size_pair]
+    omega
+  | @const σ t v =>
+    refine ⟨2 * t.size v + 2, 0, fun x ↦ ?_⟩
+    simp only [cost, eval, polyBound, pow_zero]
+    omega
+  | @branch σ τ b f g ihb ihf ihg =>
+    obtain ⟨C₀, d₀, h₀⟩ := ihb
+    obtain ⟨C₁, d₁, h₁⟩ := ihf
+    obtain ⟨C₂, d₂, h₂⟩ := ihg
+    refine ⟨C₀ + C₁ + C₂ + 1, d₀ + d₁ + d₂, fun x ↦ ?_⟩
+    have hb := h₀ x
+    have hf := h₁ x
+    have hg := h₂ x
+    have e0 : polyBound C₀ d₀ (σ.size x) ≤ polyBound C₀ (d₀ + d₁ + d₂) (σ.size x) :=
+      polyBound_mono le_rfl (by omega) le_rfl
+    have e1 : polyBound C₁ d₁ (σ.size x) ≤ polyBound C₁ (d₀ + d₁ + d₂) (σ.size x) :=
+      polyBound_mono le_rfl (by omega) le_rfl
+    have e2 : polyBound C₂ d₂ (σ.size x) ≤ polyBound C₂ (d₀ + d₁ + d₂) (σ.size x) :=
+      polyBound_mono le_rfl (by omega) le_rfl
+    have e3 : (1 : ℕ) ≤ polyBound 1 (d₀ + d₁ + d₂) (σ.size x) :=
+      one_le_polyBound_one _ _
+    have hsum : polyBound C₀ (d₀ + d₁ + d₂) (σ.size x)
+        + polyBound C₁ (d₀ + d₁ + d₂) (σ.size x)
+        + polyBound C₂ (d₀ + d₁ + d₂) (σ.size x)
+        + polyBound 1 (d₀ + d₁ + d₂) (σ.size x)
+        = polyBound (C₀ + C₁ + C₂ + 1) (d₀ + d₁ + d₂) (σ.size x) := by
+      simp only [polyBound]; ring
+    simp only [cost, eval]
+    by_cases hcond : eval b x = true
+    · simp only [if_pos hcond]
+      omega
+    · simp only [if_neg hcond]
+      omega
+  | natAdd =>
+    refine ⟨4, 1, fun x ↦ ?_⟩
+    obtain ⟨a, b⟩ := x
+    exact natAdd_case a b
+  | natSub =>
+    refine ⟨3, 1, fun x ↦ ?_⟩
+    obtain ⟨a, b⟩ := x
+    exact natSub_case a b
+  | natMul =>
+    refine ⟨3, 2, fun x ↦ ?_⟩
+    obtain ⟨a, b⟩ := x
+    exact natMul_case a b
+  | natLe =>
+    refine ⟨3, 1, fun x ↦ ?_⟩
+    obtain ⟨a, b⟩ := x
+    exact natLe_case a b
+  | @listLen τ =>
+    refine ⟨3, 1, fun l ↦ ?_⟩
+    have h := size_le_succ_self l.length
+    simp only [cost, eval, polyBound, pow_one, Ty.size_list, Ty.size_nat]
+    omega
+  | @listMap σ τ f ih =>
+    obtain ⟨C, d, h⟩ := ih
+    refine ⟨2 * C + 2, d + 1, fun l ↦ ?_⟩
+    set S := Ty.size (.list σ) l with hS
+    have hlen : l.length ≤ S := by rw [hS, Ty.size_list]; omega
+    -- each element is bounded by the whole input
+    have helem : ∀ a ∈ l, cost f a + τ.size (eval f a) ≤ polyBound C d S := fun a ha ↦
+      (h a).trans (polyBound_mono le_rfl le_rfl (Ty.size_elem_le ha))
+    -- bound the interpreter cost
+    have hcost : (l.map (fun a ↦ cost f a + 1)).sum
+        ≤ l.length * polyBound C d S + l.length := by
+      have hb := list_sum_le_length_mul (l.map (fun a ↦ cost f a + 1)) (polyBound C d S + 1)
+        (by
+          intro x hx
+          obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hx
+          have := helem a ha
+          omega)
+      simp only [List.length_map] at hb
+      have hexp : l.length * (polyBound C d S + 1) = l.length * polyBound C d S + l.length := by
+        rw [Nat.mul_add, Nat.mul_one]
+      omega
+    -- bound the output size
+    have hout : ((l.map (eval f)).map (τ.size ·)).sum ≤ l.length * polyBound C d S := by
+      have hb := list_sum_le_length_mul ((l.map (eval f)).map (τ.size ·)) (polyBound C d S)
+        (by
+          intro x hx
+          obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
+          obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hy
+          have := helem a ha
+          omega)
+      simp only [List.length_map] at hb
+      exact hb
+    have hlenmap : (l.map (eval f)).length = l.length := by simp
+    -- `len * B ≤ B * S`, aligning atoms for the final omega
+    have hpb : l.length * polyBound C d S ≤ polyBound C d S * S := by
+      rw [Nat.mul_comm]
+      exact Nat.mul_le_mul_left _ hlen
+    have hstep : polyBound C d S * S + S + 1 ≤ polyBound (C + 1) (d + 1) S := by
+      have h1 : 1 ≤ (S + 1) ^ d := Nat.one_le_pow _ _ (by omega)
+      simp only [polyBound, pow_succ]
+      nlinarith [h1]
+    have hfinal : polyBound (C + 1) (d + 1) S + polyBound (C + 1) (d + 1) S
+        = polyBound (2 * C + 2) (d + 1) S := by
+      simp only [polyBound]; ring
+    simp only [cost, eval, Ty.size_list, hlenmap]
+    omega
+
+end Code
+
+/-! ## Demo: the Independent Set → Vertex Cover map as a program
+
+A concrete graph-with-threshold instance is `(vertices, (edges, k))` with an
+explicit vertex list (the size-model discipline: isolated vertices count).
+This is the same map as `indepSetToVertexCover`, minus the (future) wiring
+between concrete encodings and the bundled instance types.  -/
+
+/-- Concrete graph-with-threshold instances: `(vertices, (edges, k))`. -/
+def GraphTy : Ty := .pair (.list .nat) (.pair (.list (.pair .nat .nat)) .nat)
+
+/-- The vertex list of a concrete graph instance. -/
+def gVertices : Code GraphTy (.list .nat) := .fst
+
+/-- The edge list of a concrete graph instance. -/
+def gEdges : Code GraphTy (.list (.pair .nat .nat)) := .comp .snd .fst
+
+/-- The threshold of a concrete graph instance. -/
+def gThreshold : Code GraphTy .nat := .comp .snd .snd
+
+/-- The number of vertices of a concrete graph instance. -/
+def gNumVertices : Code GraphTy .nat := .comp gVertices .listLen
+
+/-- The Independent Set → Vertex Cover instance map, as a certified program:
+if `k ≤ n` replace the threshold by `n - k`, else emit a fixed no-instance. -/
+def isToVcCode : Code GraphTy GraphTy :=
+  .branch (.comp (.pair gThreshold gNumVertices) .natLe)
+    (.pair gVertices (.pair gEdges (.comp (.pair gNumVertices gThreshold) .natSub)))
+    (.const GraphTy ([0, 1], ([(0, 1)], 0)))
+
+example :
+    Code.eval isToVcCode ([5, 7, 9], ([(5, 7)], 2)) = ([5, 7, 9], ([(5, 7)], 1)) := by
+  rfl
+
+example :
+    Code.eval isToVcCode ([5, 7, 9], ([(5, 7)], 4)) = ([0, 1], ([(0, 1)], 0)) := by
+  rfl
+
+end Cert
+end Hardness
