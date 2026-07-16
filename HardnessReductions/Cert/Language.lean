@@ -58,8 +58,8 @@ def Ty.size : (t : Ty) → t.denote → ℕ
 
 @[simp] theorem Ty.size_bool (b : Bool) : Ty.size .bool b = 1 := rfl
 
-@[simp] theorem Ty.size_pair {t₁ t₂ : Ty} (a : t₁.denote) (b : t₂.denote) :
-    Ty.size (.pair t₁ t₂) (a, b) = t₁.size a + t₂.size b + 1 := rfl
+@[simp] theorem Ty.size_pair {t₁ t₂ : Ty} (x : (Ty.pair t₁ t₂).denote) :
+    Ty.size (.pair t₁ t₂) x = t₁.size x.1 + t₂.size x.2 + 1 := rfl
 
 @[simp] theorem Ty.size_list {t : Ty} (l : List t.denote) :
     Ty.size (.list t) l = (l.map (t.size ·)).sum + l.length + 1 := rfl
@@ -148,6 +148,13 @@ theorem list_sum_le_length_mul (L : List ℕ) (B : ℕ) (hB : ∀ x ∈ L, x ≤
     have h2 := ih fun x hx ↦ hB x (List.mem_cons_of_mem _ hx)
     omega
 
+/-- Elements of `zipIdx` come from the list, with in-range indices. -/
+theorem mem_zipIdx_bounds {α : Type*} {l : List α} {x : α × ℕ} (hx : x ∈ l.zipIdx) :
+    x.1 ∈ l ∧ x.2 < l.length := by
+  rw [List.mem_zipIdx_iff_getElem?] at hx
+  obtain ⟨h, heq⟩ := List.getElem?_eq_some_iff.mp hx
+  exact ⟨heq ▸ List.getElem_mem h, h⟩
+
 /-! ## Per-primitive resource bounds
 
 Stated as standalone lemmas over `ℕ` so that the corresponding cases of the
@@ -211,6 +218,27 @@ inductive Code : Ty → Ty → Type where
   | listLen : Code (.list τ) .nat
   /-- Mapping a program over a list. -/
   | listMap : Code σ τ → Code (.list σ) (.list τ)
+  /-- Boolean negation. -/
+  | boolNot : Code .bool .bool
+  /-- Boolean conjunction. -/
+  | boolAnd : Code (.pair .bool .bool) .bool
+  /-- Boolean disjunction. -/
+  | boolOr : Code (.pair .bool .bool) .bool
+  /-- Equality test on binary naturals. -/
+  | natEq : Code (.pair .nat .nat) .bool
+  /-- The singleton list. -/
+  | listSingle : Code τ (.list τ)
+  /-- List concatenation. -/
+  | listAppend : Code (.pair (.list τ) (.list τ)) (.list τ)
+  /-- Flattening a list of lists. -/
+  | listJoin : Code (.list (.list τ)) (.list τ)
+  /-- Filtering a list by a computed predicate. -/
+  | listFilter : Code σ .bool → Code (.list σ) (.list σ)
+  /-- Mapping a program over a list with an environment threaded through:
+  the fundamental binder-free "loop body with context". -/
+  | listMapEnv : Code (.pair ρ σ) τ → Code (.pair ρ (.list σ)) (.list τ)
+  /-- Pairing each element with its position index (as a binary natural). -/
+  | listEnum : Code (.list τ) (.list (.pair τ .nat))
 
 namespace Code
 
@@ -229,6 +257,16 @@ def eval : Code σ τ → σ.denote → τ.denote
   | .natLe, (a, b) => decide (a ≤ b)
   | .listLen, l => l.length
   | .listMap f, l => l.map (eval f)
+  | .boolNot, b => !b
+  | .boolAnd, (a, b) => a && b
+  | .boolOr, (a, b) => a || b
+  | .natEq, (a, b) => decide (a = b)
+  | .listSingle, a => [a]
+  | .listAppend, (l₁, l₂) => l₁ ++ l₂
+  | .listJoin, l => l.flatten
+  | .listFilter p, l => l.filter (fun a ↦ eval p a)
+  | .listMapEnv f, (e, l) => l.map (fun a ↦ eval f (e, a))
+  | .listEnum, l => l.zipIdx
 
 /-- Interpreter cost of programs, in the naive charging model. -/
 def cost : Code σ τ → σ.denote → ℕ
@@ -245,6 +283,16 @@ def cost : Code σ τ → σ.denote → ℕ
   | .natLe, (a, b) => max a.size b.size + 1
   | .listLen, l => l.length + 1
   | .listMap f, l => (l.map (fun a ↦ cost f a + 1)).sum + 1
+  | .boolNot, _ => 1
+  | .boolAnd, _ => 1
+  | .boolOr, _ => 1
+  | .natEq, (a, b) => max a.size b.size + 1
+  | .listSingle, _ => 1
+  | .listAppend, (l₁, l₂) => l₁.length + l₂.length + 1
+  | .listJoin, l => (l.map (fun s ↦ s.length + 1)).sum + 1
+  | .listFilter p, l => (l.map (fun a ↦ cost p a + 1)).sum + 1
+  | .listMapEnv f, (e, l) => (l.map (fun a ↦ cost f (e, a) + 1)).sum + 1
+  | .listEnum, l => (l.length + 1) * (l.length + 1) + 1
 
 /-- **The generic safety theorem**: cost and output size of every program of
 the builder language are polynomially bounded in the input size. Proved once,
@@ -409,6 +457,190 @@ theorem cost_size_le_polyBound {σ τ : Ty} (c : Code σ τ) :
       simp only [polyBound]; ring
     simp only [cost, eval, Ty.size_list, hlenmap]
     omega
+  | boolNot =>
+    refine ⟨3, 1, fun x ↦ ?_⟩
+    simp only [cost, polyBound, pow_one, Ty.size_bool]
+    omega
+  | boolAnd =>
+    refine ⟨3, 1, fun x ↦ ?_⟩
+    obtain ⟨a, b⟩ := x
+    simp only [cost, polyBound, pow_one, Ty.size_bool, Ty.size_pair]
+    omega
+  | boolOr =>
+    refine ⟨3, 1, fun x ↦ ?_⟩
+    obtain ⟨a, b⟩ := x
+    simp only [cost, polyBound, pow_one, Ty.size_bool, Ty.size_pair]
+    omega
+  | natEq =>
+    refine ⟨3, 1, fun x ↦ ?_⟩
+    obtain ⟨a, b⟩ := x
+    exact natLe_case a b
+  | @listSingle τ =>
+    refine ⟨3, 1, fun a ↦ ?_⟩
+    simp only [cost, eval, Ty.size_list, List.map_cons, List.map_nil, List.sum_cons,
+      List.sum_nil, List.length_cons, List.length_nil, polyBound, pow_one]
+    omega
+  | @listAppend τ =>
+    refine ⟨2, 1, fun x ↦ ?_⟩
+    obtain ⟨l₁, l₂⟩ := x
+    simp only [cost, eval, Ty.size_pair, Ty.size_list, List.map_append, List.sum_append,
+      List.length_append, polyBound, pow_one]
+    omega
+  | @listJoin τ =>
+    refine ⟨3, 1, fun L ↦ ?_⟩
+    have hA : (L.map (fun s ↦ s.length + 1)).sum
+        ≤ (L.map (fun l ↦ (l.map (τ.size ·)).sum + l.length + 1)).sum :=
+      List.sum_le_sum fun l _ ↦ by omega
+    have hB : (L.flatten.map (τ.size ·)).sum
+        ≤ (L.map (fun l ↦ (l.map (τ.size ·)).sum + l.length + 1)).sum := by
+      rw [List.map_flatten, List.sum_flatten, List.map_map]
+      exact List.sum_le_sum fun l _ ↦ by simp only [Function.comp_apply]; omega
+    have hC : L.flatten.length
+        ≤ (L.map (fun l ↦ (l.map (τ.size ·)).sum + l.length + 1)).sum := by
+      rw [List.length_flatten]
+      exact List.sum_le_sum fun l _ ↦ by omega
+    simp only [cost, eval, Ty.size_list, polyBound, pow_one]
+    omega
+  | @listFilter σ p ihp =>
+    obtain ⟨C, d, h⟩ := ihp
+    refine ⟨C + 2, d + 1, fun l ↦ ?_⟩
+    set S := Ty.size (.list σ) l with hS
+    have hlen : l.length ≤ S := by rw [hS, Ty.size_list]; omega
+    have helem : ∀ a ∈ l, cost p a ≤ polyBound C d S := fun a ha ↦
+      le_trans (Nat.le_add_right _ _)
+        ((h a).trans (polyBound_mono le_rfl le_rfl (Ty.size_elem_le ha)))
+    have hcost : (l.map (fun a ↦ cost p a + 1)).sum
+        ≤ l.length * polyBound C d S + l.length := by
+      have hb := list_sum_le_length_mul (l.map (fun a ↦ cost p a + 1)) (polyBound C d S + 1)
+        (by
+          intro x hx
+          obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hx
+          have := helem a ha
+          omega)
+      simp only [List.length_map] at hb
+      have hexp : l.length * (polyBound C d S + 1) = l.length * polyBound C d S + l.length := by
+        rw [Nat.mul_add, Nat.mul_one]
+      omega
+    have hout : Ty.size (.list σ) (l.filter (fun a ↦ eval p a)) ≤ S := by
+      rw [hS]
+      simp only [Ty.size_list]
+      have hsub : List.Sublist ((l.filter (fun a ↦ eval p a)).map (σ.size ·))
+          (l.map (σ.size ·)) :=
+        List.filter_sublist.map _
+      have h1 : ((l.filter (fun a ↦ eval p a)).map (σ.size ·)).sum
+          ≤ (l.map (σ.size ·)).sum :=
+        hsub.sum_le_sum fun a _ ↦ Nat.zero_le a
+      have h2 : (l.filter (fun a ↦ eval p a)).length ≤ l.length :=
+        List.length_filter_le _ _
+      omega
+    have hpb : l.length * polyBound C d S ≤ polyBound C d S * S := by
+      rw [Nat.mul_comm]
+      exact Nat.mul_le_mul_left _ hlen
+    have hstep : polyBound C d S * S + 2 * S + 2 ≤ polyBound (C + 2) (d + 1) S := by
+      have h1 : 1 ≤ (S + 1) ^ d := Nat.one_le_pow _ _ (by omega)
+      simp only [polyBound, pow_succ]
+      nlinarith [h1]
+    simp only [cost, eval]
+    omega
+  | @listMapEnv ρ σ τ f ih =>
+    obtain ⟨C, d, h⟩ := ih
+    refine ⟨2 * C + 2, d + 1, fun x ↦ ?_⟩
+    obtain ⟨e, l⟩ := x
+    set S := Ty.size (.pair ρ (.list σ)) (e, l) with hS
+    have hSl : Ty.size (.list σ) l ≤ S := by
+      rw [hS]
+      simp only [Ty.size_pair]
+      omega
+    have hlen : l.length ≤ S := by
+      have hl : l.length ≤ Ty.size (.list σ) l := by rw [Ty.size_list]; omega
+      omega
+    have helem : ∀ a ∈ l, cost f (e, a) + τ.size (eval f (e, a)) ≤ polyBound C d S := by
+      intro a ha
+      refine (h (e, a)).trans (polyBound_mono le_rfl le_rfl ?_)
+      have h1 : σ.size a ≤ Ty.size (.list σ) l := Ty.size_elem_le ha
+      rw [hS]
+      simp only [Ty.size_pair]
+      omega
+    have hcost : (l.map (fun a ↦ cost f (e, a) + 1)).sum
+        ≤ l.length * polyBound C d S + l.length := by
+      have hb := list_sum_le_length_mul (l.map (fun a ↦ cost f (e, a) + 1))
+        (polyBound C d S + 1)
+        (by
+          intro x hx
+          obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hx
+          have := helem a ha
+          omega)
+      simp only [List.length_map] at hb
+      have hexp : l.length * (polyBound C d S + 1) = l.length * polyBound C d S + l.length := by
+        rw [Nat.mul_add, Nat.mul_one]
+      omega
+    have hout : ((l.map (fun a ↦ eval f (e, a))).map (τ.size ·)).sum
+        ≤ l.length * polyBound C d S := by
+      have hb := list_sum_le_length_mul ((l.map (fun a ↦ eval f (e, a))).map (τ.size ·))
+        (polyBound C d S)
+        (by
+          intro x hx
+          obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
+          obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hy
+          have := helem a ha
+          omega)
+      simp only [List.length_map] at hb
+      exact hb
+    have hlenmap : (l.map (fun a ↦ eval f (e, a))).length = l.length := by simp
+    have hpb : l.length * polyBound C d S ≤ polyBound C d S * S := by
+      rw [Nat.mul_comm]
+      exact Nat.mul_le_mul_left _ hlen
+    have hstep : polyBound C d S * S + S + 1 ≤ polyBound (C + 1) (d + 1) S := by
+      have h1 : 1 ≤ (S + 1) ^ d := Nat.one_le_pow _ _ (by omega)
+      simp only [polyBound, pow_succ]
+      nlinarith [h1]
+    have hfinal : polyBound (C + 1) (d + 1) S + polyBound (C + 1) (d + 1) S
+        = polyBound (2 * C + 2) (d + 1) S := by
+      simp only [polyBound]; ring
+    simp only [cost, eval, Ty.size_list, hlenmap]
+    omega
+  | @listEnum τ =>
+    refine ⟨5, 2, fun l ↦ ?_⟩
+    set S := Ty.size (.list τ) l with hS
+    have hlen : l.length ≤ S := by rw [hS, Ty.size_list]; omega
+    have helem : ∀ x ∈ l.zipIdx, Ty.size (.pair τ .nat) x ≤ 2 * S + 2 := by
+      intro x hx
+      obtain ⟨hmem, hidx⟩ := mem_zipIdx_bounds hx
+      obtain ⟨a, i⟩ := x
+      have h1 : τ.size a ≤ S := by rw [hS]; exact Ty.size_elem_le hmem
+      have h2 : i.size ≤ i + 1 := size_le_succ_self i
+      have hidx' : i < l.length := hidx
+      simp only [Ty.size_pair, Ty.size_nat]
+      omega
+    have hsum : (l.zipIdx.map (Ty.size (.pair τ .nat) ·)).sum ≤ l.length * (2 * S + 2) := by
+      have hb := list_sum_le_length_mul (l.zipIdx.map (Ty.size (.pair τ .nat) ·)) (2 * S + 2)
+        (by
+          intro x hx
+          obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
+          exact helem y hy)
+      simpa only [List.length_map, List.length_zipIdx] using hb
+    have hY : S + 1 ≤ (S + 1) * (S + 1) := by nlinarith
+    have hc1 : (l.length + 1) * (l.length + 1) ≤ (S + 1) * (S + 1) :=
+      Nat.mul_le_mul (by omega) (by omega)
+    have hc2 : l.length * (2 * S + 2) ≤ 2 * ((S + 1) * (S + 1)) := by nlinarith [hlen]
+    have hpow : polyBound 5 2 S = 5 * ((S + 1) * (S + 1)) := by
+      simp only [polyBound]; ring
+    simp only [cost, eval, Ty.size_list, List.length_zipIdx]
+    omega
+
+/-! ### Derived combinators
+
+Combinations of the primitives need no new cost cases: their bounds follow
+from composition. -/
+
+/-- Cartesian product of two lists, derived from `listMapEnv` and `listJoin`:
+`(l₁, l₂) ↦ [(a, b) | a ∈ l₁, b ∈ l₂]`. -/
+def cross : Code (.pair (.list σ) (.list τ)) (.list (.pair σ τ)) :=
+  .comp (.pair .snd .fst)
+    (.comp (.listMapEnv (.comp (.pair .snd .fst) (.listMapEnv .id))) .listJoin)
+
+example : (cross (σ := .nat) (τ := .bool)).eval ([1, 2], [true, false]) =
+    [(1, true), (1, false), (2, true), (2, false)] := by rfl
 
 end Code
 
