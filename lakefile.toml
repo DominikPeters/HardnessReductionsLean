@@ -1,0 +1,9 @@
+name = "HardnessReductionsLean"
+defaultTargets = ["HardnessReductionsLean"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+
+[[lean_lib]]
+name = "HardnessReductionsLean"
