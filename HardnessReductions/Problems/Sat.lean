@@ -1,0 +1,94 @@
+import Mathlib.Data.List.Basic
+import HardnessReductions.Core
+
+/-!
+# CNF satisfiability
+
+A small self-contained theory of CNF formulas over a typed variable set, and the
+SAT decision problem. Clauses are lists of literals; the same literal may occur
+several times, and positions in these lists serve as literal *occurrences*
+(which gadget reductions use as fresh names).
+-/
+
+namespace Hardness
+
+variable {V : Type*}
+
+/-- A literal: a variable together with a polarity (`true` = positive). -/
+structure Literal (V : Type*) where
+  /-- The underlying variable. -/
+  var : V
+  /-- The polarity: `true` for a positive literal, `false` for a negated one. -/
+  polarity : Bool
+deriving DecidableEq, Repr
+
+/-- A clause: a disjunction of literals, as a list. -/
+abbrev Clause (V : Type*) := List (Literal V)
+
+/-- A CNF formula: a conjunction of clauses, as a list. -/
+abbrev CNF (V : Type*) := List (Clause V)
+
+/-- A literal holds under an assignment if the variable's value matches the
+polarity. -/
+def Literal.Holds (σ : V → Bool) (l : Literal V) : Prop :=
+  σ l.var = l.polarity
+
+instance {σ : V → Bool} {l : Literal V} : Decidable (l.Holds σ) := by
+  unfold Literal.Holds; infer_instance
+
+/-- Two literals conflict if they assert opposite polarities of one variable. -/
+def Literal.Conflicts (l₁ l₂ : Literal V) : Prop :=
+  l₁.var = l₂.var ∧ l₁.polarity ≠ l₂.polarity
+
+instance [DecidableEq V] {l₁ l₂ : Literal V} : Decidable (l₁.Conflicts l₂) := by
+  unfold Literal.Conflicts; infer_instance
+
+theorem Literal.Conflicts.symm {l₁ l₂ : Literal V} (h : l₁.Conflicts l₂) :
+    l₂.Conflicts l₁ :=
+  ⟨h.1.symm, h.2.symm⟩
+
+/-- Literals that hold under a common assignment do not conflict. -/
+theorem Literal.Holds.not_conflicts {σ : V → Bool} {l₁ l₂ : Literal V}
+    (h₁ : l₁.Holds σ) (h₂ : l₂.Holds σ) : ¬l₁.Conflicts l₂ := by
+  rintro ⟨hv, hp⟩
+  unfold Literal.Holds at h₁ h₂
+  rw [hv] at h₁
+  exact hp (h₁.symm.trans h₂)
+
+/-- A clause is satisfied if some literal in it holds. -/
+def Clause.Sat (σ : V → Bool) (c : Clause V) : Prop :=
+  ∃ l ∈ c, l.Holds σ
+
+/-- A CNF formula is satisfied if every clause is. -/
+def CNF.Sat (σ : V → Bool) (φ : CNF V) : Prop :=
+  ∀ c ∈ φ, c.Sat σ
+
+/-- A CNF formula is satisfiable if some assignment satisfies it. -/
+def CNF.Satisfiable (φ : CNF V) : Prop :=
+  ∃ σ : V → Bool, φ.Sat σ
+
+/-- The type of literal occurrences of a CNF formula: a clause index together
+with a position inside that clause. Gadget reductions use occurrences as fresh
+names ("tagged tuples of input objects"). -/
+abbrev CNF.Occ (φ : CNF V) : Type :=
+  (i : Fin φ.length) × Fin (φ[i.1]'i.isLt).length
+
+/-- The literal sitting at a given occurrence. -/
+def CNF.occLit (φ : CNF V) (o : φ.Occ) : Literal V :=
+  (φ[o.1.1]'o.1.isLt)[o.2.1]'o.2.isLt
+
+/-- An instance of a satisfiability problem: a variable type with decidable
+equality, and a CNF formula over it. -/
+structure SatInstance : Type 1 where
+  /-- The variable type. -/
+  V : Type
+  [decEqV : DecidableEq V]
+  /-- The formula. -/
+  φ : CNF V
+
+attribute [instance] SatInstance.decEqV
+
+/-- SAT: is the formula satisfiable? -/
+def SAT : Problem SatInstance := fun x ↦ x.φ.Satisfiable
+
+end Hardness

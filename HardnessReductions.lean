@@ -1,1 +1,3 @@
-import HardnessReductions.Basic
+import HardnessReductions.Core
+import HardnessReductions.Problems.Graph
+import HardnessReductions.Problems.Sat
