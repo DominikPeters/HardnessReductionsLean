@@ -1,2 +1,239 @@
-# HardnessReductionsLean
-A Lean4 project based on mathlib formalizing NP-hardness reductions
+# Hardness Reductions in Lean
+
+[![CI](https://github.com/DominikPeters/HardnessReductionsLean/actions/workflows/lean_action_ci.yml/badge.svg)](https://github.com/DominikPeters/HardnessReductionsLean/actions/workflows/lean_action_ci.yml)
+
+A [Lean 4](https://lean-lang.org/) / [mathlib](https://github.com/leanprover-community/mathlib4)
+library of NP-hardness reductions, organized as a Garey–Johnson-style catalog
+of hard problems: machine-checked proofs of the classical reduction
+constructions — SAT → 3SAT, SAT → CLIQUE, VERTEX COVER → SUBSET SUM, … —
+together with a certificate layer that pins down, syntactically, that the
+reduction maps are polynomial-time.
+
+There is no Turing machine in this library, and no formalization of P or NP.
+That is the design, not a shortcut, and it is what keeps the library light
+enough to grow the way the informal catalog literature does.
+
+## The idea
+
+A textbook NP-hardness proof has two parts of very different character. The
+heart is combinatorial: a gadget construction, and an argument that
+yes-instances map to yes-instances and back. The other part is resource
+accounting — "the construction is clearly polynomial" — which the literature
+settles by inspection, because for honest constructions it is visibly true,
+and writing it out against a machine model would add nothing to the
+mathematics.
+
+A formalization that starts from a machine model must pay for the routine part
+first, and pay dearly: structured instances become strings, gadget
+constructions become machine programs, and resource bookkeeping runs through
+every proof. This library decouples the two parts instead, so that each can be
+done in the style appropriate to it.
+
+**The mathematical layer.** A problem is a predicate on structured instances,
+and a reduction is a map together with a correctness proof:
+
+```lean
+def Problem (α : Type u) := α → Prop
+
+structure Reduction (P : Problem α) (Q : Problem β) where  -- notation: P ⟶ᵣ Q
+  map : α → β
+  correct : ∀ x, P x ↔ Q (map x)
+```
+
+Instances are bundled structures over mathlib types (`SimpleGraph`, CNF
+formulas, lists of numbers), so the correctness arguments — the actual
+mathematics — are carried out with mathlib's ordinary APIs, at the level of
+abstraction the informal proofs use. No resource bounds appear anywhere in
+this layer.
+
+**The certificate layer.** Separately,
+[`Cert/Language.lean`](HardnessReductions/Cert/Language.lean) defines a small
+deep-embedded combinator language `Code σ τ` over a closed universe of
+first-order types (numbers, booleans, pairs, lists), with an explicit cost
+model that charges numbers by bit length. The language is designed so that a
+single theorem, proven once for all programs, gives the resource bound:
+
+```lean
+theorem Code.cost_size_le_polyBound (c : Code σ τ) :
+    ∃ C d, ∀ x, c.cost x + τ.size (c.eval x) ≤ C * (σ.size x + 1) ^ d
+```
+
+A reduction is *certified* by exhibiting its instance map as a `Code` program
+and proving that program correct on concrete instances
+([`Cert/Bridge.lean`](HardnessReductions/Cert/Bridge.lean)). The polynomial
+bound then comes for free: there are no per-reduction cost proofs anywhere in
+the library, just as there are none in the literature. Certified reductions
+compose, and the certificate of a composite is the composite program.
+
+**The deferred bridge.** What this library does not contain is a theorem
+connecting the cost model to a machine model of polynomial time — mathlib does
+not yet have one to connect to. The interface is deliberately a single point:
+when a machine model of FP lands in mathlib, one theorem ("the `Code`
+interpreter runs in polynomial time") turns every certificate in this catalog
+into a machine-model Karp reduction, with no per-reduction work. Until then,
+the precise claim of a certificate is: *the map is expressed in a language in
+which only polynomial-cost, polynomial-size transformations can be written*,
+for a cost model designed to be honest (see the size discipline below).
+
+## The catalog
+
+Reductions are filed under their **target** problem — each is a proof that the
+target is hard. Solid arrows are direct constructions, ✓ marks reductions
+certified in the `Code` layer, and dotted arrows are one-line compositions (a
+few more, such as SAT → VERTEX COVER, exist in the library but are omitted
+from the picture).
+
+```mermaid
+flowchart LR
+  subgraph Logic
+    SAT
+    SAT3["3SAT"]
+    OCC3["3SAT, clauses of length 2–3,<br>≤3 occurrences per variable"]
+  end
+  subgraph Graphs
+    CLIQUE
+    IS["INDEPENDENT SET"]
+    VC["VERTEX COVER"]
+    DS["DOMINATING SET"]
+  end
+  subgraph Sets
+    SC["SET COVER"]
+  end
+  subgraph Numbers
+    SS["SUBSET SUM"]
+    PART["PARTITION"]
+  end
+  SAT --> SAT3
+  SAT --> OCC3
+  SAT3 -.-> OCC3
+  SAT -- ✓ --> CLIQUE
+  CLIQUE -- ✓ --> IS
+  IS -- ✓ --> CLIQUE
+  IS -- ✓ --> VC
+  VC --> IS
+  VC --> DS
+  VC --> SC
+  VC --> SS
+  SS --> PART
+```
+
+- **SAT** ([`Logic/Sat.lean`](HardnessReductions/Logic/Sat.lean)) — the root
+  of the catalog.
+- **3SAT** ([`Logic/Sat3.lean`](HardnessReductions/Logic/Sat3.lean)) — hard
+  from SAT.
+- **3SAT with clauses of length 2 or 3 and at most 3 occurrences per
+  variable** ([`Logic/Sat3/BoundedOcc.lean`](HardnessReductions/Logic/Sat3/BoundedOcc.lean))
+  — hard from SAT and from 3SAT. Length-2 clauses are essential: by Tovey's
+  theorem, the exactly-length-3 variant is always satisfiable.
+- **CLIQUE** ([`Graph/Clique.lean`](HardnessReductions/Graph/Clique.lean)) —
+  hard from SAT ✓, from INDEPENDENT SET ✓, from VERTEX COVER.
+- **INDEPENDENT SET** ([`Graph/IndepSet.lean`](HardnessReductions/Graph/IndepSet.lean))
+  — hard from CLIQUE ✓, from VERTEX COVER, from SAT.
+- **VERTEX COVER** ([`Graph/VertexCover.lean`](HardnessReductions/Graph/VertexCover.lean))
+  — hard from INDEPENDENT SET ✓, from SAT.
+- **DOMINATING SET** ([`Graph/DominatingSet.lean`](HardnessReductions/Graph/DominatingSet.lean))
+  — hard from VERTEX COVER.
+- **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
+  — hard from VERTEX COVER.
+- **SUBSET SUM** ([`Numbers/SubsetSum.lean`](HardnessReductions/Numbers/SubsetSum.lean))
+  — hard from VERTEX COVER (Karp's base-4 digit construction).
+- **PARTITION** ([`Numbers/Partition.lean`](HardnessReductions/Numbers/Partition.lean))
+  — hard from SUBSET SUM.
+
+Ten problems and sixteen reductions, four of them certified end to end. The
+correctness graph and the certified-reduction graph are deliberately kept
+visibly distinct: the latter is the subgraph of ✓ edges.
+
+## What exactly is proven
+
+For every reduction in the catalog:
+
+- a machine-checked equivalence `P x ↔ Q (map x)` for **every** instance `x` —
+  including degenerate ones (empty formulas, empty clauses, isolated vertices,
+  thresholds exceeding the vertex count). There are no well-formedness side
+  conditions and no "WLOG".
+
+For the certified reductions, additionally:
+
+- the instance map is a program of the `Code` language, correct with respect
+  to total decoding of concrete instances, and therefore of polynomially
+  bounded cost and output size by the generic theorem.
+
+Not proven, by design:
+
+- anything about Turing machines, P, NP, or NP-completeness — there is no
+  formal statement "SAT is NP-complete" here, and no claim of membership in
+  NP for any problem;
+- the connection between the `Code` cost model and a machine model (the
+  deferred bridge above);
+- the adequacy of the encodings and of the cost model, which is a design
+  judgment enforced by discipline rather than by a theorem. The discipline is
+  spelled out below, so it can be audited.
+
+## Size discipline
+
+The certificates are only as honest as the size model, so the library follows
+strict rules, chosen to make the eventual bridge theorem true rather than
+convenient:
+
+- **Explicit element lists.** Graph instances carry an explicit vertex list
+  (isolated vertices are represented); SUBSET SUM instances carry a list of
+  numbers (duplicates are distinct items). Instance size is never measured by
+  a succinct proxy.
+- **Numbers cost their bit length**, and no `Code` combinator can iterate a
+  number of times given by a number's *value* — only list lengths drive
+  iteration.
+- **Fresh names are tagged tuples.** Gadget constructions never generate
+  fresh objects from a counter; a fresh vertex or variable is a tagged tuple
+  of input objects (an occurrence is "clause × position within it"), so
+  instance maps stay structural.
+- **Junk-tolerant decoding.** Concrete instances decode *totally*: a graph's
+  vertices are the positions of its vertex list, its edges are the in-range
+  index pairs, everything else is ignored. Every value means something, so no
+  well-formedness predicates infect the statements.
+
+The discipline has visible mathematical consequences. For instance, the
+DOMINATING SET reduction has threshold `k + (number of isolated vertices)`
+where the textbook says "WLOG assume no isolated vertices": the WLOG is a
+preprocessing pass that a formal reduction has to either implement or, as
+here, absorb into the construction.
+
+## Restrictions: "hard even if"
+
+Garey and Johnson's "remains NP-complete even if …" is first-class and
+promise-free: `P.restrict R` conjoins the side condition into the predicate
+(`fun x ↦ R x ∧ P x`), so a reduction *into* a restriction is exactly a
+hardness-even-if proof, and no promise infects the instance types.
+`Reduction.codRestrict` builds such a reduction from one whose gadgets satisfy
+`R` by construction; weakening in the other direction (`Reduction.ofRestrict`)
+requires the restriction to be decidable — the classical requirement that
+promises be checkable falls out of the formalization by itself. The
+bounded-occurrence 3SAT entry is the model instance of the pattern.
+
+## Building
+
+Requires the Lean toolchain pinned in [`lean-toolchain`](lean-toolchain)
+(elan installs it automatically) and mathlib's build cache:
+
+```
+lake exe cache get
+lake build
+```
+
+CI builds every push. API documentation is generated with doc-gen4 and
+published at <https://dominikpeters.github.io/HardnessReductionsLean/>.
+
+## Roadmap
+
+The library is a growing prototype. On the near-term list:
+
+- **Aggregation in `Code`.** The language deliberately has no general fold —
+  an unrestricted fold would break the once-and-for-all polynomial theorem,
+  since accumulators can grow exponentially. The plan is individually
+  certified bounded aggregates (`listSum`, length-indexed exponentiation, …),
+  which unlock certification of the number-targeted reductions
+  (VERTEX COVER → SUBSET SUM → PARTITION).
+- **More catalog entries and restrictions** — 3-DIMENSIONAL MATCHING,
+  HAMILTONIAN CYCLE, degree-bounded and other "hard even if" variants.
+- **The machine-model bridge**, once mathlib has a formalization of
+  polynomial-time computation to bridge to.
