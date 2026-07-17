@@ -15,19 +15,19 @@ deliberately avoids Turing machines and any formalization of P/NP.
 
 Two-layer design, kept deliberately independent:
 
-1. **Mathematical layer** (`Core.lean`, `Problems/`, `Reductions/`):
-   `Problem α := α → Prop`, `Reduction P Q` = instance map + correctness iff
-   (`P ⟶ᵣ Q` notation). No resource bounds anywhere. Instances are bundled
-   structures with a `V : Type` field plus `Fintype`/`DecidableEq`/decidable
-   relation instance fields (registered via `attribute [instance]`), so
-   correctness proofs can use mathlib's `SimpleGraph` API directly.
-2. **Certificate layer** (`Cert/`): a deep-embedded, point-free combinator
-   language `Code σ τ` over a closed universe `Ty` of first-order types, with
-   evaluator, bit-charged cost model, and a once-and-for-all theorem that all
-   programs have polynomially bounded cost and output size
-   (`Code.cost_size_le_polyBound`). The bridge from `Code` to any future
-   machine-model formalization of FP is a single theorem, to be proven when
-   mathlib gets one.
+1. **Mathematical layer**: `Problem α := α → Prop`, `Reduction P Q` =
+   instance map + correctness iff (`P ⟶ᵣ Q` notation), both in `Core.lean`.
+   No resource bounds anywhere. Instances are bundled structures with a
+   `V : Type` field plus `Fintype`/`DecidableEq`/decidable relation instance
+   fields (registered via `attribute [instance]`), so correctness proofs can
+   use mathlib's `SimpleGraph` API directly.
+2. **Certificate layer** (`Cert/` — generic engine only): a deep-embedded,
+   point-free combinator language `Code σ τ` over a closed universe `Ty` of
+   first-order types, with evaluator, bit-charged cost model, and a
+   once-and-for-all theorem that all programs have polynomially bounded cost
+   and output size (`Code.cost_size_le_polyBound`). The bridge from `Code` to
+   any future machine-model formalization of FP is a single theorem, to be
+   proven when mathlib gets one.
 3. **Bridge** (`Cert/Bridge.lean`): `CertifiedReduction` = `Code` program +
    correctness on *concrete* instances; abstract problems pull back along
    total decode functions (`Problem.comap`). Decode totality convention for
@@ -37,6 +37,35 @@ Two-layer design, kept deliberately independent:
    `Ty.nat.denote` (reducible ≠ syntactic `ℕ`); `simp` won't rewrite inside
    instance arguments — use term-mode defeq (`Fintype.card_fin _`, plain
    `exact`) instead.
+
+## File layout (Garey–Johnson-style catalog)
+
+Files are organized as a catalog of hard problems, in domain folders
+mirroring GJ's appendix sections (`Logic/`, `Graph/`, `Sets/`, `Numbers/`).
+The rule: **a reduction is filed under its *target* problem** — it is a proof
+that the target is hard.
+
+- `<Domain>/<Problem>.lean` — the catalog entry: the problem definition, with
+  a docstring pointing at its hardness proofs.
+- `<Domain>/<Problem>/From<Source>.lean` — the reduction Source → Problem
+  (correctness). One-line derived compositions get the same treatment
+  (e.g. `Graph/VertexCover/FromSat.lean`).
+- Certification artifacts are an annex of the reduction:
+  `From<Source>/Code.lean` (the `Code` program) and `From<Source>/Adequacy.lean`
+  (the `CertifiedReduction`), or a single `From<Source>/Certified.lean` when
+  small.
+- Shared per-domain material sits at domain level: instance types in
+  `<Domain>/Defs.lean`, concrete `Ty` encodings + decoders + `Concrete.*`
+  problems in `<Domain>/Encoding.lean` (or `<Domain>/<Problem>/Encoding.lean`
+  where the instance type belongs to a single problem family, e.g.
+  `Logic/Sat/Encoding.lean`).
+- Restrictions ("hard even if …", via `Problem.restrict`) nest under their
+  problem: `<Domain>/<Problem>/<Restriction>.lean` + hardness in
+  `<Problem>/<Restriction>/From<Source>.lean`. Famous restrictions with their
+  own literature identity (3SAT) are promoted to top-level entries
+  (`Logic/Sat3.lean`).
+- Namespaces do NOT mirror paths: everything stays in `Hardness` /
+  `Hardness.Cert` regardless of file location.
 
 ## Conventions
 

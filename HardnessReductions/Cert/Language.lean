@@ -655,42 +655,5 @@ example : (cross (σ := .nat) (τ := .bool)).eval ([1, 2], [true, false]) =
 
 end Code
 
-/-! ## Demo: the Independent Set → Vertex Cover map as a program
-
-A concrete graph-with-threshold instance is `(vertices, (edges, k))` with an
-explicit vertex list (the size-model discipline: isolated vertices count).
-This is the same map as `indepSetToVertexCover`, minus the (future) wiring
-between concrete encodings and the bundled instance types.  -/
-
-/-- Concrete graph-with-threshold instances: `(vertices, (edges, k))`. -/
-def GraphTy : Ty := .pair (.list .nat) (.pair (.list (.pair .nat .nat)) .nat)
-
-/-- The vertex list of a concrete graph instance. -/
-def gVertices : Code GraphTy (.list .nat) := .fst
-
-/-- The edge list of a concrete graph instance. -/
-def gEdges : Code GraphTy (.list (.pair .nat .nat)) := .comp .snd .fst
-
-/-- The threshold of a concrete graph instance. -/
-def gThreshold : Code GraphTy .nat := .comp .snd .snd
-
-/-- The number of vertices of a concrete graph instance. -/
-def gNumVertices : Code GraphTy .nat := .comp gVertices .listLen
-
-/-- The Independent Set → Vertex Cover instance map, as a certified program:
-if `k ≤ n` replace the threshold by `n - k`, else emit a fixed no-instance. -/
-def isToVcCode : Code GraphTy GraphTy :=
-  .branch (.comp (.pair gThreshold gNumVertices) .natLe)
-    (.pair gVertices (.pair gEdges (.comp (.pair gNumVertices gThreshold) .natSub)))
-    (.const GraphTy ([0, 1], ([(0, 1)], 0)))
-
-example :
-    Code.eval isToVcCode ([5, 7, 9], ([(5, 7)], 2)) = ([5, 7, 9], ([(5, 7)], 1)) := by
-  rfl
-
-example :
-    Code.eval isToVcCode ([5, 7, 9], ([(5, 7)], 4)) = ([0, 1], ([(0, 1)], 0)) := by
-  rfl
-
 end Cert
 end Hardness

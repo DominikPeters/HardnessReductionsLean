@@ -1,4 +1,5 @@
-import HardnessReductions.Problems.Numbers
+import HardnessReductions.Numbers.Partition
+import HardnessReductions.Numbers.SubsetSum
 
 /-!
 # Subset Sum → Partition

@@ -1,6 +1,7 @@
-import HardnessReductions.Cert.SatCliqueCode
-import HardnessReductions.Reductions.SatClique
 import Mathlib.Algebra.BigOperators.Fin
+import HardnessReductions.Cert.Bridge
+import HardnessReductions.Graph.Clique.FromSat
+import HardnessReductions.Graph.Clique.FromSat.Code
 
 /-!
 # Adequacy of the SAT → Clique program

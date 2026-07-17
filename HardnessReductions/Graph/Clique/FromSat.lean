@@ -1,6 +1,6 @@
 import Mathlib.Data.Fintype.Sigma
-import HardnessReductions.Problems.Graph
-import HardnessReductions.Problems.Sat
+import HardnessReductions.Graph.Clique
+import HardnessReductions.Logic.Sat
 
 /-!
 # SAT → Clique

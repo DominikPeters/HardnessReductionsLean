@@ -1,6 +1,6 @@
 import Mathlib.Data.Finset.Sym
-import HardnessReductions.Problems.Graph
-import HardnessReductions.Problems.SetCover
+import HardnessReductions.Graph.VertexCover
+import HardnessReductions.Sets.SetCover
 
 /-!
 # Vertex Cover → Set Cover

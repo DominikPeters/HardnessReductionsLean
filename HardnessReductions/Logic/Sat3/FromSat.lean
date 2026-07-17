@@ -1,6 +1,6 @@
 import Mathlib.Data.List.FinRange
 import Mathlib.Logic.Function.Basic
-import HardnessReductions.Problems.Sat3
+import HardnessReductions.Logic.Sat3
 
 /-!
 # SAT → 3SAT

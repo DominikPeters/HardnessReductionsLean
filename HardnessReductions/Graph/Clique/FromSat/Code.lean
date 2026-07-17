@@ -1,5 +1,5 @@
-import HardnessReductions.Cert.Bridge
-import HardnessReductions.Problems.Sat
+import HardnessReductions.Graph.Encoding
+import HardnessReductions.Logic.Sat.Encoding
 
 /-!
 # SAT → Clique as a certified program
@@ -13,38 +13,18 @@ distinct clauses; the threshold is the number of clauses.
 
 This file establishes *expressibility* (the program, with evaluation tests);
 the adequacy proof connecting it to the abstract `satisfiable_iff_exists_clique`
-theorem — i.e. `CertifiedReduction Concrete.SAT Concrete.CLIQUE` — is the next
-work item.
+theorem — i.e. `CertifiedReduction Concrete.SAT Concrete.CLIQUE` — is in
+`Adequacy.lean`.
 -/
 
 namespace Hardness
 namespace Cert
-
-/-- Concrete SAT instances: a formula is a list of clauses; a clause is a list
-of literals `(variable label, polarity)`. Every input is well-formed. -/
-abbrev SatTy : Ty := .list (.list (.pair .nat .bool))
-
-/-- The concrete literal type: `(variable label, polarity)`. -/
-abbrev LitTy : Ty := .pair .nat .bool
 
 /-- A concrete occurrence: `(clause index, literal)`. -/
 abbrev OccTy : Ty := .pair .nat LitTy
 
 /-- An occurrence together with its global index. -/
 abbrev EOccTy : Ty := .pair OccTy .nat
-
-/-- Decode a concrete SAT instance: variables are their labels. Total — any
-list of lists of labelled literals is a CNF formula over `ℕ`. -/
-def decodeSat (x : SatTy.denote) : SatInstance where
-  V := ℕ
-  φ := x.map (List.map fun p ↦ ⟨p.1, p.2⟩)
-
-namespace Concrete
-
-/-- SAT on concrete instances. -/
-def SAT : Problem SatTy.denote := Hardness.SAT.comap decodeSat
-
-end Concrete
 
 namespace SatCliqueCode
 

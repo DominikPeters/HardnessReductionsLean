@@ -1,4 +1,4 @@
-import HardnessReductions.Problems.Sat
+import HardnessReductions.Logic.Sat
 
 /-!
 # 3-SAT

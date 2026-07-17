@@ -1,5 +1,4 @@
-import HardnessReductions.Problems.Graph
-import HardnessReductions.Reductions.IndepSetVertexCover
+import HardnessReductions.Graph.VertexCover.FromIndepSet
 
 /-!
 # Vertex Cover → Independent Set
