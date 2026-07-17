@@ -15,3 +15,4 @@ import HardnessReductions.Reductions.SatTo3Sat
 import HardnessReductions.Cert.Language
 import HardnessReductions.Cert.Bridge
 import HardnessReductions.Cert.SatCliqueCode
+import HardnessReductions.Cert.SatCliqueAdequacy
