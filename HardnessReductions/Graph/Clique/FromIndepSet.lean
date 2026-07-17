@@ -6,7 +6,8 @@ import HardnessReductions.Graph.IndepSet
 
 The textbook complement-graph reduction: the instance map sends `(G, k)` to
 `(Gᶜ, k)`; correctness is immediate from mathlib's `isClique_compl`. The
-reverse direction is `Graph/IndepSet/FromClique.lean`.
+reverse direction is `Graph/IndepSet/FromClique.lean`. Certified in
+`FromIndepSet/Certified.lean` (one program serves both directions).
 -/
 
 namespace Hardness

@@ -12,6 +12,7 @@ import HardnessReductions.Graph.Clique.FromSat
 import HardnessReductions.Graph.Clique.FromSat.Code
 import HardnessReductions.Graph.Clique.FromSat.Adequacy
 import HardnessReductions.Graph.Clique.FromIndepSet
+import HardnessReductions.Graph.Clique.FromIndepSet.Certified
 import HardnessReductions.Graph.Clique.FromVertexCover
 import HardnessReductions.Graph.IndepSet
 import HardnessReductions.Graph.IndepSet.FromClique

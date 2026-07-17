@@ -8,8 +8,10 @@ import HardnessReductions.Graph.Defs
 Does the graph contain `k` pairwise-nonadjacent vertices?
 
 Hardness proofs (in `IndepSet/`): from CLIQUE (`FromClique.lean`,
-complementation), from VERTEX COVER (`FromVertexCover.lean`, `k ↦ n - k`),
-and from SAT (`FromSat.lean`, by composition).
+complementation; certified in `Graph/Clique/FromIndepSet/Certified.lean`,
+where one program serves both directions), from VERTEX COVER
+(`FromVertexCover.lean`, `k ↦ n - k`), and from SAT (`FromSat.lean`, by
+composition).
 -/
 
 namespace Hardness

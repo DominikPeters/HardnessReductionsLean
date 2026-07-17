@@ -9,7 +9,8 @@ Does the graph contain `k` pairwise-adjacent vertices?
 
 Hardness proofs (in `Clique/`): from SAT (`FromSat.lean`, the occurrence
 graph; certified in `FromSat/Code.lean` and `FromSat/Adequacy.lean`), from
-INDEPENDENT SET (`FromIndepSet.lean`, complementation), and from VERTEX COVER
+INDEPENDENT SET (`FromIndepSet.lean`, complementation; certified in
+`FromIndepSet/Certified.lean`), and from VERTEX COVER
 (`FromVertexCover.lean`, by composition).
 -/
 
