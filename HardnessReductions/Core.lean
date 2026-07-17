@@ -11,6 +11,12 @@ Deliberately absent: any notion of polynomial time. Certification that a
 reduction map is computationally tame will be layered on separately (as a
 syntactic certificate), so that the mathematical content of reductions can be
 developed independently.
+
+Restricted problems ("hard even if planar / regular / width ≤ 3") are handled
+promise-free: `Problem.restrict` conjoins the side condition into the
+predicate, `Reduction.codRestrict` strengthens a reduction whose outputs
+satisfy the condition, and `Reduction.ofRestrict` recovers hardness of the
+unrestricted problem from hardness of the restriction.
 -/
 
 namespace Hardness
@@ -53,6 +59,48 @@ problem on `β`-instances whose meaning is given by transporting to `α` via
 `f`. Used to define concrete (encoded) versions of abstract problems. -/
 def Problem.comap {α : Type u} {β : Type v} (P : Problem α) (f : β → α) : Problem β :=
   fun b ↦ P (f b)
+
+/-- Restrict a problem to instances satisfying a side condition, in the
+promise-free formulation: a yes-instance of `P.restrict R` is an instance
+that satisfies `R` *and* is a yes-instance of `P`; an instance violating `R`
+is simply a no-instance. No promise infects the instance type, so reductions
+between restricted problems remain plain `Reduction`s.
+
+"`P` is hard even if `R`" (Garey–Johnson's "remains NP-complete even if …")
+is then a first-class statement: a reduction *into* `P.restrict R`. -/
+def Problem.restrict {α : Type u} (P : Problem α) (R : α → Prop) : Problem α :=
+  fun x ↦ R x ∧ P x
+
+namespace Reduction
+
+variable {α : Type u} {β : Type v} {P : Problem α} {Q : Problem β}
+
+/-- Strengthen a reduction into a restriction of its target: if the map lands
+in `R` on every input, then `P` reduces to `Q` even restricted to `R`. This is
+the usual situation for gadget constructions, whose outputs satisfy the
+restriction by construction. -/
+def codRestrict (r : P ⟶ᵣ Q) (R : β → Prop) (h : ∀ x, R (r.map x)) :
+    P ⟶ᵣ Q.restrict R :=
+  ⟨r.map, fun x ↦
+    ⟨fun hp ↦ ⟨h x, (r.correct x).mp hp⟩, fun hq ↦ (r.correct x).mpr hq.2⟩⟩
+
+/-- Weakening: a restricted problem reduces to the unrestricted one — hardness
+even-if implies plain hardness. Not by the identity map! `R x ∧ Q x ↔ Q x`
+fails for yes-instances of `Q` violating `R`; the correct map keeps instances
+satisfying `R` and sends the rest to a fixed no-instance. This requires the
+restriction to be decidable — the classical requirement that promises be
+checkable, falling out of the formalization by itself. -/
+def ofRestrict {Q : Problem α} (R : α → Prop) [DecidablePred R]
+    (no : α) (hno : ¬Q no) : Q.restrict R ⟶ᵣ Q where
+  map x := if R x then x else no
+  correct x := by
+    by_cases h : R x
+    · rw [if_pos h]
+      exact ⟨fun hq ↦ hq.2, fun hq ↦ ⟨h, hq⟩⟩
+    · rw [if_neg h]
+      exact ⟨fun hq ↦ absurd hq.1 h, fun hq ↦ absurd hq hno⟩
+
+end Reduction
 
 /-- `P ≤ᵣ Q`: there exists a many-one reduction from `P` to `Q`. -/
 def Reducible {α : Type u} {β : Type v} (P : Problem α) (Q : Problem β) : Prop :=

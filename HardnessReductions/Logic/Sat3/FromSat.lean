@@ -397,14 +397,14 @@ theorem satisfiable_split3_iff (φ : CNF V) :
     φ.Satisfiable ↔ (split3 φ).Satisfiable :=
   ⟨split3_satisfiable φ, satisfiable_of_split3 φ⟩
 
-/-- SAT reduces to 3SAT by clause splitting. -/
-def satTo3Sat : SAT ⟶ᵣ SAT3 where
-  map x := { V := x.V ⊕ (Fin x.φ.length × ℕ), φ := split3 x.φ }
-  correct x := by
-    constructor
-    · intro h
-      exact ⟨split3_width x.φ, (satisfiable_split3_iff x.φ).mp h⟩
-    · rintro ⟨-, h⟩
-      exact (satisfiable_split3_iff x.φ).mpr h
+/-- SAT reduces to 3SAT by clause splitting: the splitting is a correct
+SAT → SAT reduction whose outputs all have width at most three, so it
+strengthens into the restriction (`Reduction.codRestrict`). -/
+def satTo3Sat : SAT ⟶ᵣ SAT3 :=
+  Reduction.codRestrict
+    (⟨fun x ↦ { V := x.V ⊕ (Fin x.φ.length × ℕ), φ := split3 x.φ },
+      fun x ↦ satisfiable_split3_iff x.φ⟩ : SAT ⟶ᵣ SAT)
+    (fun x ↦ ∀ c ∈ x.φ, c.length ≤ 3)
+    fun x ↦ split3_width x.φ
 
 end Hardness
