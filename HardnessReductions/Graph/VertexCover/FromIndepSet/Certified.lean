@@ -22,12 +22,17 @@ def isToVcCode : Code GraphTy GraphTy :=
     (.pair gVertices (.pair gEdges (.comp (.pair gNumVertices gThreshold) .natSub)))
     (.const GraphTy ([0, 1], ([(0, 1)], 0)))
 
+/-- Three vertices (the entries `5, 7, 9` are ignored labels — vertices are
+the *positions* of the list), one edge between positions `0` and `1`;
+threshold `2` becomes `3 - 2 = 1`. -/
 example :
-    Code.eval isToVcCode ([5, 7, 9], ([(5, 7)], 2)) = ([5, 7, 9], ([(5, 7)], 1)) := by
+    Code.eval isToVcCode ([5, 7, 9], ([(0, 1)], 2)) = ([5, 7, 9], ([(0, 1)], 1)) := by
   rfl
 
+/-- A threshold exceeding the vertex count takes the out-of-range branch to
+the fixed no-instance. -/
 example :
-    Code.eval isToVcCode ([5, 7, 9], ([(5, 7)], 4)) = ([0, 1], ([(0, 1)], 0)) := by
+    Code.eval isToVcCode ([5, 7, 9], ([(0, 1)], 4)) = ([0, 1], ([(0, 1)], 0)) := by
   rfl
 
 /-- The decoded fixed no-instance really is a no-instance: the graph
