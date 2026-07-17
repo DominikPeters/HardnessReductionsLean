@@ -59,6 +59,19 @@ theorem Literal.Holds.not_conflicts {σ : V → Bool} {l₁ l₂ : Literal V}
 def Clause.Sat (σ : V → Bool) (c : Clause V) : Prop :=
   ∃ l ∈ c, l.Holds σ
 
+/-- A two-literal clause is satisfied iff one of its literals holds. -/
+theorem Clause.sat_pair_iff {σ : V → Bool} {l₁ l₂ : Literal V} :
+    Clause.Sat σ [l₁, l₂] ↔ l₁.Holds σ ∨ l₂.Holds σ := by
+  constructor
+  · rintro ⟨l, hl, hh⟩
+    rcases List.mem_cons.mp hl with rfl | hl
+    · exact Or.inl hh
+    · obtain rfl := List.mem_singleton.mp hl
+      exact Or.inr hh
+  · rintro (h | h)
+    · exact ⟨l₁, List.mem_cons_self, h⟩
+    · exact ⟨l₂, List.mem_cons_of_mem _ (List.mem_singleton_self _), h⟩
+
 /-- A CNF formula is satisfied if every clause is. -/
 def CNF.Sat (σ : V → Bool) (φ : CNF V) : Prop :=
   ∀ c ∈ φ, c.Sat σ
@@ -66,6 +79,13 @@ def CNF.Sat (σ : V → Bool) (φ : CNF V) : Prop :=
 /-- A CNF formula is satisfiable if some assignment satisfies it. -/
 def CNF.Satisfiable (φ : CNF V) : Prop :=
   ∃ σ : V → Bool, φ.Sat σ
+
+/-- A formula containing the empty clause is unsatisfiable. -/
+theorem CNF.not_satisfiable_of_nil_mem {φ : CNF V} (h : [] ∈ φ) :
+    ¬φ.Satisfiable := by
+  rintro ⟨σ, hσ⟩
+  obtain ⟨l, hl, -⟩ := hσ [] h
+  simp at hl
 
 /-- The type of literal occurrences of a CNF formula: a clause index together
 with a position inside that clause. Gadget reductions use occurrences as fresh

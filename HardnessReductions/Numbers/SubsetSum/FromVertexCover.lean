@@ -90,42 +90,6 @@ theorem digit_eq_of_sum_digit_mul_pow_four_eq :
     intro j
     exact Fin.cases hhead (fun i ↦ htail i) j
 
-/-! ### Transport of subset-sum solvability across reindexings -/
-
-/-- Subset-sum solvability transports along an equivalence of index types. -/
-theorem exists_finsetSum_eq_iff_map {α β : Type} (e : α ≃ β) (f : α → ℕ) (t : ℕ) :
-    (∃ s : Finset α, ∑ a ∈ s, f a = t) ↔ ∃ s : Finset β, ∑ b ∈ s, f (e.symm b) = t := by
-  constructor
-  · rintro ⟨s, hs⟩
-    refine ⟨s.map e.toEmbedding, ?_⟩
-    rw [Finset.sum_map, ← hs]
-    exact Finset.sum_congr rfl fun a _ ↦ congrArg f (e.symm_apply_apply a)
-  · rintro ⟨s, hs⟩
-    refine ⟨s.map e.symm.toEmbedding, ?_⟩
-    rw [Finset.sum_map]
-    exact hs
-
-/-- Selecting positions of the list `List.ofFn g` is the same as selecting
-indices of `g`: the passage from an indexed family of numbers to its explicit
-listing preserves the subset sums. -/
-theorem exists_subsetSum_ofFn_iff {n : ℕ} (g : Fin n → ℕ) (t : ℕ) :
-    (∃ s : Finset (Fin (List.ofFn g).length), ∑ i ∈ s, (List.ofFn g)[i.1] = t) ↔
-      ∃ s : Finset (Fin n), ∑ i ∈ s, g i = t := by
-  have hlen : (List.ofFn g).length = n := List.length_ofFn
-  have hget : ∀ i : Fin (List.ofFn g).length, (List.ofFn g)[i.1] = g (finCongr hlen i) :=
-    fun i ↦ by rw [List.getElem_ofFn]; rfl
-  constructor
-  · rintro ⟨s, hs⟩
-    refine ⟨s.map (finCongr hlen).toEmbedding, ?_⟩
-    rw [Finset.sum_map, ← hs]
-    exact Finset.sum_congr rfl fun i _ ↦ (hget i).symm
-  · rintro ⟨s, hs⟩
-    refine ⟨s.map (finCongr hlen).symm.toEmbedding, ?_⟩
-    rw [Finset.sum_map, ← hs]
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [hget ((finCongr hlen).symm.toEmbedding i)]
-    exact congrArg g ((finCongr hlen).apply_symm_apply i)
-
 /-! ### Endpoint counting -/
 
 /-- At most two elements of a finset belong to any given unordered pair: the

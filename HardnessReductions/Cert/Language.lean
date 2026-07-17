@@ -642,6 +642,11 @@ def cross : Code (.pair (.list σ) (.list τ)) (.list (.pair σ τ)) :=
 /-- Inequality test on binary naturals. -/
 def natNe : Code (.pair .nat .nat) .bool := .comp .natEq .boolNot
 
+/-- Componentwise equality test on pairs of binary naturals (index pairs). -/
+def natPairEq : Code (.pair (.pair .nat .nat) (.pair .nat .nat)) .bool :=
+  .comp (.pair (.comp (.pair (.comp .fst .fst) (.comp .snd .fst)) .natEq)
+               (.comp (.pair (.comp .fst .snd) (.comp .snd .snd)) .natEq)) .boolAnd
+
 /-- Boolean inequality (exclusive or). -/
 def boolNe : Code (.pair .bool .bool) .bool :=
   .comp (.pair (.comp (.pair .fst (.comp .snd .boolNot)) .boolAnd)
@@ -654,6 +659,37 @@ example : (cross (σ := .nat) (τ := .bool)).eval ([1, 2], [true, false]) =
     [(1, true), (1, false), (2, true), (2, false)] := by rfl
 
 end Code
+
+/-! ### Specifications of the derived combinators -/
+
+/-- `Code.boolNe` decides boolean inequality. -/
+theorem boolNe_eval_true (a b : Bool) : Code.boolNe.eval (a, b) = true ↔ a ≠ b := by
+  cases a <;> cases b <;> simp [Code.boolNe, Code.eval]
+
+/-- Membership in the derived Cartesian-product combinator `Code.cross`. -/
+theorem mem_cross_eval {σ τ : Ty} (l₁ : List σ.denote) (l₂ : List τ.denote)
+    (q : (Ty.pair σ τ).denote) :
+    q ∈ (Code.cross (σ := σ) (τ := τ)).eval (l₁, l₂) ↔ q.1 ∈ l₁ ∧ q.2 ∈ l₂ := by
+  have h : (Code.cross (σ := σ) (τ := τ)).eval (l₁, l₂) =
+      (l₁.map fun a ↦ l₂.map fun b ↦ (a, b)).flatten := rfl
+  rw [h, List.mem_flatten]
+  constructor
+  · rintro ⟨L, hL, hq⟩
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hL
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hq
+    exact ⟨ha, hb⟩
+  · rintro ⟨h₁, h₂⟩
+    exact ⟨l₂.map fun b ↦ (q.1, b), List.mem_map_of_mem h₁,
+      List.mem_map_of_mem h₂⟩
+
+/-- `Code.natPairEq` decides equality of index pairs. -/
+theorem natPairEq_eval_true (p q : ℕ × ℕ) :
+    Code.natPairEq.eval (p, q) = true ↔ p = q := by
+  obtain ⟨a, b⟩ := p
+  obtain ⟨c, d⟩ := q
+  have h : Code.natPairEq.eval ((a, b), (c, d)) =
+      (decide (a = c) && decide (b = d)) := rfl
+  rw [h, Bool.and_eq_true, decide_eq_true_iff, decide_eq_true_iff, Prod.mk.injEq]
 
 end Cert
 end Hardness

@@ -43,9 +43,6 @@ theorem satToCliqueCode_eval (x : SatTy.denote) :
 
 /-! ## Membership characterizations -/
 
-theorem boolNe_eval_true (a b : Bool) : Code.boolNe.eval (a, b) = true ↔ a ≠ b := by
-  cases a <;> cases b <;> simp [Code.boolNe, Code.eval]
-
 /-- The adjacency test, decoded to a proposition: different clause indices and
 non-conflicting literals. -/
 theorem adjacent_eval_true (p q : EOccTy.denote) :
@@ -59,22 +56,6 @@ theorem adjacent_eval_true (p q : EOccTy.denote) :
     · have hbiff := boolNe_eval_true p.1.2.2 q.1.2.2
       rw [hb] at hbiff ⊢
       simp [← hbiff]
-
-/-- Membership in the derived Cartesian-product combinator. -/
-theorem mem_cross_eval {σ τ : Ty} (l₁ : List σ.denote) (l₂ : List τ.denote)
-    (q : (Ty.pair σ τ).denote) :
-    q ∈ (Code.cross (σ := σ) (τ := τ)).eval (l₁, l₂) ↔ q.1 ∈ l₁ ∧ q.2 ∈ l₂ := by
-  have h : (Code.cross (σ := σ) (τ := τ)).eval (l₁, l₂) =
-      (l₁.map fun a ↦ l₂.map fun b ↦ (a, b)).flatten := rfl
-  rw [h, List.mem_flatten]
-  constructor
-  · rintro ⟨L, hL, hq⟩
-    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hL
-    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hq
-    exact ⟨ha, hb⟩
-  · rintro ⟨h₁, h₂⟩
-    exact ⟨l₂.map fun b ↦ (q.1, b), List.mem_map_of_mem h₁,
-      List.mem_map_of_mem h₂⟩
 
 /-- Membership in the produced edge list: `(a, b)` is an edge iff positions
 `a` and `b` of the occurrence list hold occurrences of distinct clauses whose
@@ -209,28 +190,6 @@ theorem sum_clauseLengths (x : SatTy.denote) :
   rw [List.length_map, length_occsList, h]
   refine Finset.sum_congr rfl fun k _ ↦ ?_
   simp [decodeSat]
-
-/-! ## Transferring cliques across a bijection -/
-
-/-- Existence of an `m`-clique transfers across a bijection that matches the
-two adjacency relations. -/
-theorem exists_clique_iff_of_equiv {V W : Type*} {G : SimpleGraph V} {H : SimpleGraph W}
-    (e : V ≃ W) (hadj : ∀ a b : V, G.Adj a b ↔ H.Adj (e a) (e b)) (m : ℕ) :
-    (∃ s : Finset V, G.IsClique ↑s ∧ m ≤ s.card) ↔
-      ∃ t : Finset W, H.IsClique ↑t ∧ m ≤ t.card := by
-  constructor
-  · rintro ⟨s, hs, hm⟩
-    refine ⟨s.map e.toEmbedding, ?_, by rwa [Finset.card_map]⟩
-    rw [Finset.coe_map]
-    rintro a ⟨a', ha', rfl⟩ b ⟨b', hb', rfl⟩ hab
-    exact (hadj a' b').mp (hs ha' hb' fun h ↦ hab (congrArg _ h))
-  · rintro ⟨t, ht, hm⟩
-    refine ⟨t.map e.symm.toEmbedding, ?_, by rwa [Finset.card_map]⟩
-    rw [Finset.coe_map]
-    rintro a ⟨a', ha', rfl⟩ b ⟨b', hb', rfl⟩ hab
-    rw [hadj]
-    have h := ht ha' hb' fun h ↦ hab (congrArg _ h)
-    simpa using h
 
 /-- Adjacency in the abstract occurrence graph matches adjacency in the decoded
 output graph, along any bijection that realizes `finSigmaFinEquiv` on indices. -/

@@ -42,6 +42,62 @@ def gThreshold : Code GraphTy .nat := .comp .snd .snd
 /-- The number of vertices of a concrete graph instance. -/
 def gNumVertices : Code GraphTy .nat := .comp gVertices .listLen
 
+/-! ### Derived utilities on graph encodings -/
+
+/-- List-membership test for index pairs: is the sought pair among the edges?
+The builder language deliberately has no membership primitive; it is derived:
+map an equality test over the list (the sought pair riding in the
+environment), filter, and test whether anything survived. -/
+def memEdge : Code (.pair (.pair .nat .nat) (.list (.pair .nat .nat))) .bool :=
+  .comp (.listMapEnv Code.natPairEq)
+    (.comp (.listFilter .id) (.comp .listLen (.comp (.pair (.const .nat 1) .id) .natLe)))
+
+example : memEdge.eval ((1, 2), [(0, 1), (1, 2)]) = true := by rfl
+example : memEdge.eval ((2, 1), [(0, 1), (1, 2)]) = false := by rfl
+
+/-- `memEdge` decides list membership. -/
+theorem memEdge_eval_true (p : ℕ × ℕ) (es : List (ℕ × ℕ)) :
+    memEdge.eval (p, es) = true ↔ p ∈ es := by
+  have h : memEdge.eval (p, es) =
+      decide (1 ≤ ((es.map fun a ↦ Code.natPairEq.eval (p, a)).filter fun b ↦ b).length) := rfl
+  rw [h, decide_eq_true_iff]
+  clear h
+  induction es with
+  | nil => simp
+  | cons q es ih =>
+    simp only [List.map_cons, List.filter_cons, List.mem_cons]
+    by_cases hpq : p = q
+    · rw [if_pos ((natPairEq_eval_true p q).mpr hpq)]
+      refine ⟨fun _ ↦ Or.inl hpq, fun _ ↦ ?_⟩
+      rw [List.length_cons]
+      exact Nat.le_add_left 1 _
+    · rw [if_neg fun hc ↦ hpq ((natPairEq_eval_true p q).mp hc)]
+      exact ih.trans ⟨Or.inr, fun hor ↦ hor.resolve_left hpq⟩
+
+/-- `memEdge` decides non-membership. -/
+theorem memEdge_eval_false (p : ℕ × ℕ) (es : List (ℕ × ℕ)) :
+    memEdge.eval (p, es) = false ↔ p ∉ es := by
+  rw [← memEdge_eval_true p es]
+  cases memEdge.eval (p, es) <;> simp
+
+/-- The list of vertex positions `[0, …, n-1]` of a concrete graph instance
+(labels are discarded: under the decoding, vertices are positions). -/
+def positions : Code GraphTy (.list .nat) :=
+  .comp gVertices (.comp .listEnum (.listMap .snd))
+
+/-- Membership in the position list is exactly range membership. -/
+theorem mem_positions_eval (x : GraphTy.denote) (i : ℕ) :
+    i ∈ positions.eval x ↔ i < x.1.length := by
+  have h : positions.eval x = x.1.zipIdx.map fun p ↦ p.2 := rfl
+  rw [h, List.mem_map]
+  constructor
+  · rintro ⟨p, hp, rfl⟩
+    exact (mem_zipIdx_bounds hp).2
+  · intro hi
+    refine ⟨(x.1[i]'hi, i), ?_, rfl⟩
+    rw [List.mem_zipIdx_iff_getElem?]
+    exact List.getElem?_eq_getElem hi
+
 /-- Decode a concrete graph instance `(vs, (es, k))`. Vertices are the
 positions of `vs` (entries are mere labels; the list supplies the domain size),
 edges are index pairs; junk (out-of-range, diagonal) pairs are ignored, so

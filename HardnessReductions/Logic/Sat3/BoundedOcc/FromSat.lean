@@ -36,28 +36,6 @@ namespace Hardness
 
 variable {V W : Type*}
 
-/-! ## Small clause/formula helpers -/
-
-/-- A two-literal clause is satisfied iff one of its literals holds. -/
-theorem Clause.sat_pair_iff {σ : V → Bool} {l₁ l₂ : Literal V} :
-    Clause.Sat σ [l₁, l₂] ↔ l₁.Holds σ ∨ l₂.Holds σ := by
-  constructor
-  · rintro ⟨l, hl, hh⟩
-    rcases List.mem_cons.mp hl with rfl | hl
-    · exact Or.inl hh
-    · obtain rfl := List.mem_singleton.mp hl
-      exact Or.inr hh
-  · rintro (h | h)
-    · exact ⟨l₁, List.mem_cons_self, h⟩
-    · exact ⟨l₂, List.mem_cons_of_mem _ (List.mem_singleton_self _), h⟩
-
-/-- A formula containing the empty clause is unsatisfiable. -/
-theorem not_satisfiable_of_nil_mem {φ : CNF V} (h : [] ∈ φ) :
-    ¬φ.Satisfiable := by
-  rintro ⟨σ, hσ⟩
-  obtain ⟨l, hl, -⟩ := hσ [] h
-  simp at hl
-
 /-! ## Stage 2: padding widths into `[2, 3]`
 
 The empty clause cannot be kept (width `0 < 2`), so it is replaced by a fixed
