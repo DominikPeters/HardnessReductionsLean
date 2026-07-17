@@ -26,5 +26,6 @@ import HardnessReductions.Graph.VertexCover.FromSat
 import HardnessReductions.Sets.SetCover
 import HardnessReductions.Sets.SetCover.FromVertexCover
 import HardnessReductions.Numbers.SubsetSum
+import HardnessReductions.Numbers.SubsetSum.FromVertexCover
 import HardnessReductions.Numbers.Partition
 import HardnessReductions.Numbers.Partition.FromSubsetSum

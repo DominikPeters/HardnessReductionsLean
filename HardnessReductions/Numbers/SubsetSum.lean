@@ -10,6 +10,9 @@ carries an explicit list of numbers, in keeping with the size-model
 discipline (every item is represented, and duplicates are distinct items).
 Selections are therefore formulated as finsets of *indices* into the list,
 never as sublists or subsets of values.
+
+Hardness proof (in `SubsetSum/`): from VERTEX COVER (`FromVertexCover.lean`,
+the base-4 digit construction).
 -/
 
 namespace Hardness
