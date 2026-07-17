@@ -17,6 +17,8 @@ import HardnessReductions.Graph.IndepSet
 import HardnessReductions.Graph.IndepSet.FromClique
 import HardnessReductions.Graph.IndepSet.FromVertexCover
 import HardnessReductions.Graph.IndepSet.FromSat
+import HardnessReductions.Graph.DominatingSet
+import HardnessReductions.Graph.DominatingSet.FromVertexCover
 import HardnessReductions.Graph.VertexCover
 import HardnessReductions.Graph.VertexCover.FromIndepSet
 import HardnessReductions.Graph.VertexCover.FromIndepSet.Certified
