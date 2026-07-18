@@ -9,7 +9,8 @@ Is there a set of at most `k` vertices meeting every edge?
 
 Hardness proofs (in `VertexCover/`): from INDEPENDENT SET
 (`FromIndepSet.lean`, `k ↦ n - k`; certified in
-`FromIndepSet/Certified.lean`) and from SAT (`FromSat.lean`, by composition).
+`FromIndepSet/Certified.lean`) and from SAT (`FromSat.lean`, by composition;
+certified in `FromSat/Certified.lean`).
 -/
 
 namespace Hardness

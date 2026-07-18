@@ -11,7 +11,8 @@ Hardness proofs (in `Clique/`): from SAT (`FromSat.lean`, the occurrence
 graph; certified in `FromSat/Code.lean` and `FromSat/Adequacy.lean`), from
 INDEPENDENT SET (`FromIndepSet.lean`, complementation; certified in
 `FromIndepSet/Certified.lean`), and from VERTEX COVER
-(`FromVertexCover.lean`, by composition).
+(`FromVertexCover.lean`, by composition; certified in
+`FromVertexCover/Certified.lean`).
 -/
 
 namespace Hardness
