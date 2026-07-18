@@ -11,7 +11,9 @@ Mathlib has no dominating-set theory, so the predicate is defined here.
 
 Hardness proof (in `DominatingSet/`): from VERTEX COVER
 (`FromVertexCover.lean`, the edge-vertex gadget with the isolated-vertex
-correction `k ↦ k + #isolated`).
+correction `k ↦ k + #isolated`; certified in
+`FromVertexCover/Certified.lean`, where the argument is redone directly on
+concrete graphs because duplicate edges rule out transporting it).
 -/
 
 namespace Hardness
