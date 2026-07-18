@@ -1,7 +1,7 @@
 import Mathlib.Data.Fin.SuccPred
 import HardnessReductions.Cert.Bridge
 import HardnessReductions.Graph.Encoding
-import HardnessReductions.Sets.SetCover
+import HardnessReductions.Sets.SetCover.Encoding
 
 /-!
 # Vertex Cover → Set Cover, certified
@@ -20,52 +20,14 @@ of the input graph (`goodEdges`: in-range, non-diagonal index pairs — exactly
 the pairs that name genuine adjacencies of the decoded graph); each ground
 element is an edge *position*. The family has one set per vertex position: the
 *star* of `p`, i.e. the list of edge indices incident to `p`. The threshold is
-unchanged.
-
-## Decoding discipline
-
-Decoding is **total**. A concrete SET COVER instance is
-`(elements, (family, k))` where:
-
-* the ground elements are the *positions* of `elements` (`Fin elements.length`);
-  the entries are ignored labels, exactly as vertices are the positions of a
-  graph's vertex list;
-* the family is a list of lists of element indices; an out-of-range index in a
-  family entry names no element and so contributes nothing to that set;
-* `k` is the threshold.
-
-No well-formedness predicate is needed anywhere.
+unchanged. The concrete SET COVER encoding and its (total) decoder live in
+`Sets/SetCover/Encoding.lean`.
 -/
 
 namespace Hardness
 namespace Cert
 
 open SimpleGraph
-
-/-! ## Encoding -/
-
-/-- Concrete SET COVER instances: `(elements, (family, k))`. The ground
-elements are the positions of the element list; the family is a list of lists
-of element indices; `k` is the threshold. -/
-def SetCoverTy : Ty := .pair (.list .nat) (.pair (.list (.list .nat)) .nat)
-
-/-- Decode a concrete SET COVER instance `(elements, (family, k))`. The ground
-set is `Fin elements.length` (entries are mere labels; the list supplies the
-domain size); a family entry `ixs` decodes to the set of positions whose index
-occurs in `ixs` (out-of-range indices are dropped by the intersection with
-`univ`); `k` is the threshold. Total. -/
-def decodeSetCover (x : SetCoverTy.denote) : SetCoverInstance where
-  U := Fin x.1.length
-  family := x.2.1.map fun ixs ↦ Finset.univ.filter fun i ↦ (i : ℕ) ∈ ixs
-  k := x.2.2
-
-namespace Concrete
-
-/-- SET COVER on concrete instances. -/
-def SET_COVER : Problem SetCoverTy.denote :=
-  Hardness.SET_COVER.comap decodeSetCover
-
-end Concrete
 
 /-! ## The program
 
@@ -74,6 +36,8 @@ The ground set is the sanitized edge list `goodEdges` (shared toolkit in
 one set per vertex position — the *star* of that position, i.e. the list of
 indices of incident sanitized edges. The threshold passes through unchanged. -/
 
+namespace VcToSetCoverCode
+
 /-- Touch-test for an enumerated edge `((a, b), e)` against a vertex position
 `p` (threaded as environment): does the edge have `p` as an endpoint? -/
 def touchTest : Code (.pair .nat (.pair (.pair .nat .nat) .nat)) .bool :=
@@ -81,7 +45,7 @@ def touchTest : Code (.pair .nat (.pair (.pair .nat .nat) .nat)) .bool :=
                (.comp (.pair (.comp (.comp .snd .fst) .snd) .fst) .natEq)) .boolOr
 
 /-- `touchTest` decides incidence. -/
-theorem touchTest_eval (p : ℕ) (t : (ℕ × ℕ) × ℕ) :
+theorem touchTest_eval_true (p : ℕ) (t : (ℕ × ℕ) × ℕ) :
     touchTest.eval (p, t) = true ↔ t.1.1 = p ∨ t.1.2 = p := by
   have h : touchTest.eval (p, t) = (decide (t.1.1 = p) || decide (t.1.2 = p)) := rfl
   rw [h, Bool.or_eq_true, decide_eq_true_iff, decide_eq_true_iff]
@@ -97,7 +61,7 @@ def starCode : Code (.pair (.list (.pair .nat .nat)) .nat) (.list .nat) :=
   .comp (.pair .snd (.comp .fst .listEnum)) (.comp (.listMapEnv touchOrDrop) .listJoin)
 
 /-- Membership in the star of `p`: the indices of the edges incident to `p`. -/
-theorem mem_starCode (es : List (ℕ × ℕ)) (p e : ℕ) :
+theorem mem_starCode_eval (es : List (ℕ × ℕ)) (p e : ℕ) :
     e ∈ starCode.eval (es, p) ↔ ∃ q : ℕ × ℕ, es[e]? = some q ∧ (q.1 = p ∨ q.2 = p) := by
   have h : starCode.eval (es, p) =
       (es.zipIdx.map fun t ↦ if touchTest.eval (p, t) = true then [t.2] else []).flatten := rfl
@@ -109,11 +73,11 @@ theorem mem_starCode (es : List (ℕ × ℕ)) (p e : ℕ) :
     · rw [if_pos hk] at hmem
       obtain rfl : e = t.2 := List.mem_singleton.mp hmem
       rw [List.mem_zipIdx_iff_getElem?] at ht
-      exact ⟨t.1, ht, (touchTest_eval p t).mp hk⟩
+      exact ⟨t.1, ht, (touchTest_eval_true p t).mp hk⟩
     · rw [if_neg hk] at hmem
       simp at hmem
   · rintro ⟨q, hq, hor⟩
-    have hk : touchTest.eval (p, (q, e)) = true := (touchTest_eval p (q, e)).mpr hor
+    have hk : touchTest.eval (p, (q, e)) = true := (touchTest_eval_true p (q, e)).mpr hor
     refine ⟨[e], List.mem_map.mpr ⟨(q, e), ?_, by rw [if_pos hk]⟩, List.mem_singleton_self _⟩
     rw [List.mem_zipIdx_iff_getElem?]
     exact hq
@@ -126,6 +90,10 @@ def elementsCode : Code GraphTy (.list .nat) :=
 /-- The family: one star per vertex position. -/
 def familyCode : Code GraphTy (.list (.list .nat)) :=
   .comp (.pair goodEdges positions) (.listMapEnv starCode)
+
+end VcToSetCoverCode
+
+open VcToSetCoverCode
 
 /-- The Vertex Cover → Set Cover instance map as a program: cover the
 (sanitized) edges of the graph by vertex stars, keeping the threshold. -/
@@ -141,6 +109,8 @@ example : vcToSetCoverCode.eval ([5, 7, 9], ([(0, 1), (2, 7)], 2)) =
     ([0], ([[0], [0], []], 2)) := by rfl
 
 /-! ## Decoding the output -/
+
+namespace VcToSetCoverCode
 
 /-- The decoded ground set has one element per sanitized edge. -/
 theorem elements_length (x : GraphTy.denote) :
@@ -178,12 +148,6 @@ theorem concrete_family_getElem? (x : GraphTy.denote) (i : ℕ) (hi : i < x.1.le
     List.getElem?_eq_getElem (by rwa [List.length_range]), List.getElem_range]
   rfl
 
-/-- Membership in a `univ.filter` over a `Fin`-indexed universe, stated with an
-abstract bound so that no `Ty.denote` unfolding is needed. -/
-theorem mem_univ_filter_mem_list {N : ℕ} (ixs : List ℕ) (u : Fin N) :
-    u ∈ (Finset.univ.filter fun j : Fin N ↦ (j : ℕ) ∈ ixs) ↔ (u : ℕ) ∈ ixs := by
-  simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-
 /-- Membership in the decoded family set at vertex position `i`: the edge
 position `u` belongs to the star of `i` exactly when the `u`-th sanitized edge
 has `i` as an endpoint. -/
@@ -202,7 +166,9 @@ theorem mem_decoded_family (x : GraphTy.denote) (i : ℕ)
   have hc := concrete_family_getElem? x i hi'
   rw [List.getElem?_eq_getElem hi2] at hc
   rw [hset, Option.some_inj.mp hc]
-  exact (mem_univ_filter_mem_list _ u).trans (mem_starCode _ _ _)
+  exact (mem_univ_filter_mem_list _ u).trans (mem_starCode_eval _ _ _)
+
+end VcToSetCoverCode
 
 /-! ## Correctness
 

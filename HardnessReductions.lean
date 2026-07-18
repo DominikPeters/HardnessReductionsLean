@@ -32,8 +32,10 @@ import HardnessReductions.Graph.VertexCover.FromIndepSet.Certified
 import HardnessReductions.Graph.VertexCover.FromSat
 import HardnessReductions.Graph.VertexCover.FromSat.Certified
 import HardnessReductions.Sets.SetCover
+import HardnessReductions.Sets.SetCover.Encoding
 import HardnessReductions.Sets.SetCover.FromVertexCover
 import HardnessReductions.Sets.SetCover.FromVertexCover.Certified
+import HardnessReductions.Numbers.Encoding
 import HardnessReductions.Numbers.SubsetSum
 import HardnessReductions.Numbers.SubsetSum.FromVertexCover
 import HardnessReductions.Numbers.Partition

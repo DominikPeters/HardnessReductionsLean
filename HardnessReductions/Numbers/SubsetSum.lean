@@ -14,7 +14,7 @@ never as sublists or subsets of values.
 
 Hardness proof (in `SubsetSum/`): from VERTEX COVER (`FromVertexCover.lean`,
 the base-4 digit construction). The concrete encoding of SUBSET SUM instances
-lives in `Numbers/Partition/FromSubsetSum/Certified.lean`.
+lives in `Numbers/Encoding.lean`.
 -/
 
 namespace Hardness

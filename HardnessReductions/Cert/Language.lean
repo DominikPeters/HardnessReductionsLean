@@ -675,11 +675,19 @@ def boolNe : Code (.pair .bool .bool) .bool :=
   .comp (.pair (.comp (.pair .fst (.comp .snd .boolNot)) .boolAnd)
                (.comp (.pair (.comp .fst .boolNot) .snd) .boolAnd)) .boolOr
 
+/-- Cons: prepend the result of one program to a computed list, derived from
+`listSingle` and `listAppend`. -/
+def cons (a : Code σ τ) (l : Code σ (.list τ)) : Code σ (.list τ) :=
+  .comp (.pair (.comp a .listSingle) l) .listAppend
+
 example : boolNe.eval (true, false) = true := by rfl
 example : boolNe.eval (true, true) = false := by rfl
 
 example : (cross (σ := .nat) (τ := .bool)).eval ([1, 2], [true, false]) =
     [(1, true), (1, false), (2, true), (2, false)] := by rfl
+
+example : (cons (σ := .pair (.list .nat) .nat) .snd .fst).eval ([2, 3], 1) = [1, 2, 3] := by
+  rfl
 
 end Code
 

@@ -17,7 +17,8 @@ at all are simply no-instances.
 Hardness proof (in `SetCover/`): from VERTEX COVER (`FromVertexCover.lean`,
 covering the edges by vertex stars; certified in
 `FromVertexCover/Certified.lean`, where correctness is proved directly on the
-concrete encoding rather than transported).
+concrete encoding rather than transported). The concrete encoding of SET
+COVER instances lives in `SetCover/Encoding.lean`.
 -/
 
 namespace Hardness

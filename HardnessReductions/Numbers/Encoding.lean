@@ -1,0 +1,65 @@
+import HardnessReductions.Cert.Language
+import HardnessReductions.Numbers.SubsetSum
+import HardnessReductions.Numbers.Partition
+
+/-!
+# Concrete encoding of number-problem instances
+
+Concrete SUBSET SUM and PARTITION instances, with decoders, accessor
+programs, and the concrete problems.
+
+## Decoding discipline
+
+Decoding must be **total**. In pleasant contrast to graphs
+(`Graph/Encoding.lean`), the encodings here are junk-free: *every* pair of a
+number list and a target is a SUBSET SUM instance, and *every* number list is
+a PARTITION instance, so the decoders are plain repackagings and no
+convention for ill-formed inputs is needed. The size-model discipline is
+automatic as well: numbers are charged by bit length (`Ty.size`), and the
+explicit lists represent every item, duplicates included.
+-/
+
+namespace Hardness
+namespace Cert
+
+/-- Concrete SUBSET SUM instances: `(nums, target)`. Junk-free: every value
+of this type is a meaningful instance. -/
+def SubsetSumTy : Ty := .pair (.list .nat) .nat
+
+/-- Decode a concrete SUBSET SUM instance. Total, and junk-free: a plain
+repackaging. -/
+def decodeSubsetSum (x : SubsetSumTy.denote) : SubsetSumInstance := ⟨x.1, x.2⟩
+
+/-- Concrete PARTITION instances: the explicit list of numbers. Junk-free:
+every value of this type is a meaningful instance. -/
+def PartitionTy : Ty := .list .nat
+
+/-- Decode a concrete PARTITION instance. Total, and junk-free: a plain
+repackaging. -/
+def decodePartition (x : PartitionTy.denote) : PartitionInstance := ⟨x⟩
+
+/-! ### Accessors -/
+
+/-- The numbers of a concrete SUBSET SUM instance. -/
+def ssNums : Code SubsetSumTy (.list .nat) := .fst
+
+/-- The target of a concrete SUBSET SUM instance. -/
+def ssTarget : Code SubsetSumTy .nat := .snd
+
+/-- The total of the numbers, via the aggregate combinator `Code.listSum`. -/
+def ssTotal : Code SubsetSumTy .nat := .comp ssNums .listSum
+
+namespace Concrete
+
+/-- SUBSET SUM on concrete instances. -/
+def SUBSET_SUM : Problem SubsetSumTy.denote :=
+  Hardness.SUBSET_SUM.comap decodeSubsetSum
+
+/-- PARTITION on concrete instances. -/
+def PARTITION : Problem PartitionTy.denote :=
+  Hardness.PARTITION.comap decodePartition
+
+end Concrete
+
+end Cert
+end Hardness
