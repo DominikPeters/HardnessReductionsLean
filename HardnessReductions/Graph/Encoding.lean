@@ -2,6 +2,7 @@ import HardnessReductions.Cert.Language
 import HardnessReductions.Graph.Clique
 import HardnessReductions.Graph.IndepSet
 import HardnessReductions.Graph.VertexCover
+import HardnessReductions.Graph.DominatingSet
 
 /-!
 # Concrete encoding of graph instances
@@ -98,6 +99,100 @@ theorem mem_positions_eval (x : GraphTy.denote) (i : ℕ) :
     rw [List.mem_zipIdx_iff_getElem?]
     exact List.getElem?_eq_getElem hi
 
+/-- The position list of a concrete graph instance is literally `range n`. -/
+theorem positions_eval (x : GraphTy.denote) : positions.eval x = List.range x.1.length := by
+  have h : positions.eval x = x.1.zipIdx.map Prod.snd := rfl
+  rw [h]
+  simp [List.zipIdx_map_snd, List.range_eq_range']
+
+/-- The keep-or-drop idiom computes a filter: mapping a `branch` that emits
+`[a]` or `[]` and flattening is exactly `List.filter`. (`listFilter`'s
+predicate cannot see the environment, so environment-dependent filtering must
+go through this idiom.) -/
+theorem flatten_map_ite_eq_filter {α : Type*} (l : List α) (p : α → Bool) :
+    (l.map fun a ↦ if p a = true then [a] else []).flatten = l.filter p := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.map_cons, List.flatten_cons, ih, List.filter_cons]
+    by_cases h : p a = true
+    · rw [if_pos h, if_pos h, List.cons_append, List.nil_append]
+    · rw [if_neg h, if_neg h, List.nil_append]
+
+/-! ### The sanitized edge list
+
+Decoding ignores out-of-range and diagonal index pairs, so a *program* that
+builds a new graph out of the edges of its input must ignore exactly the same
+junk — otherwise gadget vertices would be spawned for edges the decoded input
+does not have. `goodEdges` is that sanitizer, shared by all gadget programs
+that iterate over edges. -/
+
+/-- Keep-test for a raw index pair `(a, b)` against the vertex count `n`
+(threaded as environment): both endpoints in range and off the diagonal. -/
+def keepGood : Code (.pair .nat (.pair .nat .nat)) .bool :=
+  .comp
+    (.pair
+      (.comp (.pair (.comp (.pair .fst (.comp .snd .fst)) .natLe)
+                    (.comp (.pair .fst (.comp .snd .snd)) .natLe)) (.comp .boolOr .boolNot))
+      (.comp .snd Code.natNe))
+    .boolAnd
+
+/-- `keepGood` decides in-range non-diagonality (`a < n ↔ ¬ n ≤ a`, and the
+negation of `n ≤ a ∨ n ≤ b` gives `a < n ∧ b < n`). -/
+theorem keepGood_eval (n : ℕ) (q : ℕ × ℕ) :
+    keepGood.eval (n, q) = true ↔ q.1 < n ∧ q.2 < n ∧ q.1 ≠ q.2 := by
+  obtain ⟨a, b⟩ := q
+  have h : keepGood.eval (n, (a, b)) =
+      ((!(decide (n ≤ a) || decide (n ≤ b))) && (!decide (a = b))) := rfl
+  rw [h, Bool.and_eq_true, Bool.not_eq_true', Bool.not_eq_true', Bool.or_eq_false_iff,
+    decide_eq_false_iff_not, decide_eq_false_iff_not, decide_eq_false_iff_not,
+    Nat.not_le, Nat.not_le]
+  exact ⟨fun ⟨⟨h1, h2⟩, h3⟩ ↦ ⟨h1, h2, h3⟩, fun ⟨h1, h2, h3⟩ ↦ ⟨⟨h1, h2⟩, h3⟩⟩
+
+/-- Keep-or-drop for `keepGood`, in the filter-with-environment idiom: emit the
+singleton `[q]` when the keep-test passes, nothing otherwise (`listFilter`'s
+predicate cannot see the environment carrying the vertex count). -/
+def keepGoodOrDrop : Code (.pair .nat (.pair .nat .nat)) (.list (.pair .nat .nat)) :=
+  .branch keepGood (.comp .snd .listSingle) (.const (.list (.pair .nat .nat)) [])
+
+/-- The sanitized edge list: the raw edges that name genuine adjacencies of the
+decoded graph — in range and off the diagonal. Duplicates are *not* removed:
+they are harmless, and removing them would need an equality test against an
+accumulator. -/
+def goodEdges : Code GraphTy (.list (.pair .nat .nat)) :=
+  .comp (.pair gNumVertices gEdges) (.comp (.listMapEnv keepGoodOrDrop) .listJoin)
+
+/-- Membership in `goodEdges`: exactly the raw edges that are in range and off
+the diagonal. -/
+theorem mem_goodEdges (x : GraphTy.denote) (a b : ℕ) :
+    (a, b) ∈ goodEdges.eval x ↔
+      (a, b) ∈ x.2.1 ∧ a < x.1.length ∧ b < x.1.length ∧ a ≠ b := by
+  have h : goodEdges.eval x =
+      (x.2.1.map fun q ↦ if keepGood.eval (x.1.length, q) = true then [q] else []).flatten :=
+    rfl
+  rw [h, List.mem_flatten]
+  constructor
+  · rintro ⟨L, hL, hmem⟩
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hL
+    by_cases hk : keepGood.eval (x.1.length, q) = true
+    · rw [if_pos hk] at hmem
+      obtain rfl : (a, b) = q := List.mem_singleton.mp hmem
+      obtain ⟨h1, h2, h3⟩ := (keepGood_eval x.1.length (a, b)).mp hk
+      exact ⟨hq, h1, h2, h3⟩
+    · rw [if_neg hk] at hmem
+      simp at hmem
+  · rintro ⟨hmem, h1, h2, h3⟩
+    have hk : keepGood.eval (x.1.length, (a, b)) = true :=
+      (keepGood_eval x.1.length (a, b)).mpr ⟨h1, h2, h3⟩
+    exact ⟨[(a, b)], List.mem_map.mpr ⟨(a, b), hmem, by rw [if_pos hk]⟩,
+      List.mem_singleton.mpr rfl⟩
+
+/-- The spec of `goodEdges` phrased on a pair. -/
+theorem goodEdges_spec (x : GraphTy.denote) {p : ℕ × ℕ} (hp : p ∈ goodEdges.eval x) :
+    p ∈ x.2.1 ∧ p.1 < x.1.length ∧ p.2 < x.1.length ∧ p.1 ≠ p.2 := by
+  obtain ⟨a, b⟩ := p
+  exact (mem_goodEdges x a b).mp hp
+
 /-- Decode a concrete graph instance `(vs, (es, k))`. Vertices are the
 positions of `vs` (entries are mere labels; the list supplies the domain size),
 edges are index pairs; junk (out-of-range, diagonal) pairs are ignored, so
@@ -106,6 +201,39 @@ def decodeGraph (x : GraphTy.denote) : GraphThresholdInstance where
   V := Fin x.1.length
   G := SimpleGraph.fromRel fun i j ↦ (i.val, j.val) ∈ x.2.1
   k := x.2.2
+
+/-- A vertex cover of the decoded graph is exactly a set of positions meeting
+every sanitized edge. -/
+theorem isVertexCover_iff_goodEdges (x : GraphTy.denote) (c : Finset (decodeGraph x).V) :
+    (decodeGraph x).G.IsVertexCover ↑c ↔
+      ∀ q ∈ goodEdges.eval x, ∀ (h1 : q.1 < x.1.length) (h2 : q.2 < x.1.length),
+        (⟨q.1, h1⟩ : (decodeGraph x).V) ∈ c ∨ (⟨q.2, h2⟩ : (decodeGraph x).V) ∈ c := by
+  constructor
+  · intro hc q hq h1 h2
+    obtain ⟨hmem, -, -, hne⟩ := goodEdges_spec x hq
+    have hadj : (decodeGraph x).G.Adj ⟨q.1, h1⟩ ⟨q.2, h2⟩ := by
+      rw [show (decodeGraph x).G = SimpleGraph.fromRel
+        (fun i j : Fin x.1.length ↦ (i.val, j.val) ∈ x.2.1) from rfl,
+        SimpleGraph.fromRel_adj]
+      exact ⟨fun hh ↦ hne (congrArg Fin.val hh), Or.inl hmem⟩
+    exact hc hadj
+  · intro hgood i j hadj
+    rw [show (decodeGraph x).G = SimpleGraph.fromRel
+      (fun a b : Fin x.1.length ↦ (a.val, b.val) ∈ x.2.1) from rfl,
+      SimpleGraph.fromRel_adj] at hadj
+    obtain ⟨hne, hor⟩ := hadj
+    have hne' : i.1 ≠ j.1 := fun hh ↦ hne (Fin.val_injective hh)
+    rcases hor with hm | hm
+    · have hq : (i.1, j.1) ∈ goodEdges.eval x :=
+        (mem_goodEdges x i.1 j.1).mpr ⟨hm, i.isLt, j.isLt, hne'⟩
+      have hres := hgood _ hq i.isLt j.isLt
+      rw [Finset.mem_coe, Finset.mem_coe]
+      exact hres
+    · have hq : (j.1, i.1) ∈ goodEdges.eval x :=
+        (mem_goodEdges x j.1 i.1).mpr ⟨hm, j.isLt, i.isLt, hne'.symm⟩
+      have hres := hgood _ hq j.isLt i.isLt
+      rw [Finset.mem_coe, Finset.mem_coe]
+      exact hres.symm
 
 namespace Concrete
 
@@ -120,6 +248,10 @@ def INDEPENDENT_SET : Problem GraphTy.denote :=
 /-- VERTEX COVER on concrete graph instances. -/
 def VERTEX_COVER : Problem GraphTy.denote :=
   Hardness.VERTEX_COVER.comap decodeGraph
+
+/-- DOMINATING SET on concrete graph instances. -/
+def DOMINATING_SET : Problem GraphTy.denote :=
+  Hardness.DOMINATING_SET.comap decodeGraph
 
 end Concrete
 
