@@ -87,6 +87,31 @@ that the target is hard.
 - Watch out: mathlib's `isClique_compl`/`isIndepSet_compl` take `G` explicitly,
   so dot-notation `.mp` fails on them — write `(isClique_compl G).mp`.
 
+### Certificate-annex style (learned in the cohesion passes)
+
+- Spec lemma names: `foo_eval_true` for `foo.eval x = true ↔ …` boolean
+  specs, `mem_foo_eval` for `_ ∈ foo.eval x ↔ …` membership specs
+  (precedents: `memEdge_eval_true`, `mem_positions_eval`).
+- In a `Certified.lean` annex, wrap helper programs, their specs, and proof
+  apparatus in a namespace named after the program (`ComplementCode`,
+  `VcToDomSetCode`), reopening it after the top-level program definition when
+  later lemmas mention it. Only program-qualified names live at
+  `Hardness.Cert` level — this is what prevents clashes under parallel
+  authoring (two subagents once both defined `touchTest`).
+- Generic material must not hide in annexes: derived combinators go in the
+  derived-combinators section of `Cert/Language.lean` (`Code.cross`,
+  `Code.cons`), encodings/decoders/accessors/`Concrete.*` problems in the
+  domain's `Encoding.lean`, and any decoded-instance lemma needed twice gets
+  promoted to the toolkit (`decodeGraph_adj`, `isVertexCover_iff_goodEdges`,
+  `isDominatingSet_iff_fin`).
+- Annex template: module docstring citing the generic theorem for the free
+  bounds, `rfl` examples exercising the program (include junk input where
+  instructive), spec lemmas, correctness, the `CertifiedReduction`, and a
+  closing sanity `example` projecting to `⟶ᵣ`.
+- `rw` with `decodeGraph`/`Ty.denote`-flavored iff lemmas can fail the motive
+  check at instance transparency; fall back to term-mode `Iff.trans` chains,
+  `change`, or a closing `exact Iff.rfl`.
+
 ## Known deviations / lint
 
 - `weak.linter.style.header = false` in `lakefile.toml`: no mathlib copyright
