@@ -98,6 +98,17 @@ theorem size_le_succ_self (n : ℕ) : n.size ≤ n + 1 := by
   calc n < n + 1 := Nat.lt_succ_self n
     _ ≤ 2 ^ (n + 1) := Nat.lt_two_pow_self.le
 
+/-- The bit-length of the sum of a list is bounded by the total bit content of
+the list: each addition grows the bit-length by at most one carry bit, charged
+to the `+ 1` of its summand. -/
+theorem sum_size_le (l : List ℕ) : l.sum.size ≤ (l.map fun n ↦ n.size + 1).sum := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    simp only [List.sum_cons, List.map_cons]
+    have h := size_add_le a l.sum
+    omega
+
 /-! ## Monomial bounds
 
 We state all resource bounds in the fixed monomial shape `C * (s + 1) ^ d`,
@@ -239,6 +250,11 @@ inductive Code : Ty → Ty → Type where
   | listMapEnv : Code (.pair ρ σ) τ → Code (.pair ρ (.list σ)) (.list τ)
   /-- Pairing each element with its position index (as a binary natural). -/
   | listEnum : Code (.list τ) (.list (.pair τ .nat))
+  /-- Sum of a list of binary naturals — the one aggregate combinator. A
+  general fold is deliberately impossible (it would break the blanket
+  polynomial theorem); an individually-charged sum is safe because the sum's
+  bit-length is bounded by the list's total bit content (`sum_size_le`). -/
+  | listSum : Code (.list .nat) .nat
 
 namespace Code
 
@@ -267,6 +283,7 @@ def eval : Code σ τ → σ.denote → τ.denote
   | .listFilter p, l => l.filter (fun a ↦ eval p a)
   | .listMapEnv f, (e, l) => l.map (fun a ↦ eval f (e, a))
   | .listEnum, l => l.zipIdx
+  | .listSum, l => l.sum
 
 /-- Interpreter cost of programs, in the naive charging model. -/
 def cost : Code σ τ → σ.denote → ℕ
@@ -293,6 +310,7 @@ def cost : Code σ τ → σ.denote → ℕ
   | .listFilter p, l => (l.map (fun a ↦ cost p a + 1)).sum + 1
   | .listMapEnv f, (e, l) => (l.map (fun a ↦ cost f (e, a) + 1)).sum + 1
   | .listEnum, l => (l.length + 1) * (l.length + 1) + 1
+  | .listSum, l => (l.map fun n ↦ n.size + 1).sum + 1
 
 /-- **The generic safety theorem**: cost and output size of every program of
 the builder language are polynomially bounded in the input size. Proved once,
@@ -626,6 +644,11 @@ theorem cost_size_le_polyBound {σ τ : Ty} (c : Code σ τ) :
     have hpow : polyBound 5 2 S = 5 * ((S + 1) * (S + 1)) := by
       simp only [polyBound]; ring
     simp only [cost, eval, Ty.size_list, List.length_zipIdx]
+    omega
+  | listSum =>
+    refine ⟨2, 1, fun l ↦ ?_⟩
+    have h : (List.sum l).size ≤ (l.map fun n ↦ n.size + 1).sum := sum_size_le l
+    simp only [cost, eval, polyBound, pow_one, Ty.size_list, Ty.size_nat]
     omega
 
 /-! ### Derived combinators

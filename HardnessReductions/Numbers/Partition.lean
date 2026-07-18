@@ -10,7 +10,8 @@ item is represented, and duplicates are distinct items), so selections are
 formulated as finsets of *indices*.
 
 Hardness proof (in `Partition/`): from SUBSET SUM (`FromSubsetSum.lean`,
-padding).
+padding; certified in `FromSubsetSum/Certified.lean`, the first use of the
+aggregate combinator `Code.listSum`).
 -/
 
 namespace Hardness
