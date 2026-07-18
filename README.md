@@ -79,9 +79,10 @@ for a cost model designed to be honest (see the size discipline below).
 
 Reductions are filed under their **target** problem — each is a proof that the
 target is hard. Solid arrows are direct constructions, ✓ marks reductions
-certified in the `Code` layer, and dotted arrows are one-line compositions (a
-few more, such as SAT → VERTEX COVER, exist in the library but are omitted
-from the picture).
+certified in the `Code` layer, and dotted arrows are one-line compositions.
+Three further edges exist in the library but are omitted from the picture to
+keep it readable — SAT → INDEPENDENT SET, SAT → VERTEX COVER and VERTEX COVER →
+CLIQUE — and all three are certified, since certified reductions compose.
 
 ```mermaid
 flowchart LR
@@ -110,11 +111,11 @@ flowchart LR
   CLIQUE -- ✓ --> IS
   IS -- ✓ --> CLIQUE
   IS -- ✓ --> VC
-  VC --> IS
-  VC --> DS
-  VC --> SC
+  VC -- ✓ --> IS
+  VC -- ✓ --> DS
+  VC -- ✓ --> SC
   VC --> SS
-  SS --> PART
+  SS -- ✓ --> PART
 ```
 
 - **SAT** ([`Logic/Sat.lean`](HardnessReductions/Logic/Sat.lean)) — the root
@@ -126,23 +127,27 @@ flowchart LR
   — hard from SAT and from 3SAT. Length-2 clauses are essential: by Tovey's
   theorem, the exactly-length-3 variant is always satisfiable.
 - **CLIQUE** ([`Graph/Clique.lean`](HardnessReductions/Graph/Clique.lean)) —
-  hard from SAT ✓, from INDEPENDENT SET ✓, from VERTEX COVER.
+  hard from SAT ✓, from INDEPENDENT SET ✓, from VERTEX COVER ✓.
 - **INDEPENDENT SET** ([`Graph/IndepSet.lean`](HardnessReductions/Graph/IndepSet.lean))
-  — hard from CLIQUE ✓, from VERTEX COVER, from SAT.
+  — hard from CLIQUE ✓, from VERTEX COVER ✓, from SAT ✓.
 - **VERTEX COVER** ([`Graph/VertexCover.lean`](HardnessReductions/Graph/VertexCover.lean))
-  — hard from INDEPENDENT SET ✓, from SAT.
+  — hard from INDEPENDENT SET ✓, from SAT ✓.
 - **DOMINATING SET** ([`Graph/DominatingSet.lean`](HardnessReductions/Graph/DominatingSet.lean))
-  — hard from VERTEX COVER.
+  — hard from VERTEX COVER ✓ (edge-vertex gadget; the certificate redoes the
+  argument directly on concrete graphs, since duplicate edges rule out
+  transporting the abstract one).
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
-  — hard from VERTEX COVER.
+  — hard from VERTEX COVER ✓ (cover the edges by vertex stars).
 - **SUBSET SUM** ([`Numbers/SubsetSum.lean`](HardnessReductions/Numbers/SubsetSum.lean))
   — hard from VERTEX COVER (Karp's base-4 digit construction).
 - **PARTITION** ([`Numbers/Partition.lean`](HardnessReductions/Numbers/Partition.lean))
-  — hard from SUBSET SUM.
+  — hard from SUBSET SUM ✓.
 
-Ten problems and sixteen reductions, four of them certified end to end. The
+Ten problems and sixteen reductions, eleven of them certified end to end. The
 correctness graph and the certified-reduction graph are deliberately kept
-visibly distinct: the latter is the subgraph of ✓ edges.
+visibly distinct: the latter is the subgraph of ✓ edges. It is closed under
+composition, because certified reductions compose — the certificate of a
+composite is the composite program.
 
 ## What exactly is proven
 
@@ -229,10 +234,13 @@ The library is a growing prototype. On the near-term list:
 
 - **Aggregation in `Code`.** The language deliberately has no general fold —
   an unrestricted fold would break the once-and-for-all polynomial theorem,
-  since accumulators can grow exponentially. The plan is individually
-  certified bounded aggregates (`listSum`, length-indexed exponentiation, …),
-  which unlock certification of the number-targeted reductions
-  (VERTEX COVER → SUBSET SUM → PARTITION).
+  since accumulators can grow exponentially. Instead, bounded aggregates are
+  added one at a time, each paying for its own case of the polynomial theorem.
+  The first, `listSum`, has landed (its output's bit length is bounded by the
+  list's total bit content) and certifies SUBSET SUM → PARTITION. Next is
+  length-indexed exponentiation, which is what VERTEX COVER → SUBSET SUM needs
+  for its base-4 weights — safe because the exponent is a list *length*, never
+  a binary-encoded value.
 - **More catalog entries and restrictions** — 3-DIMENSIONAL MATCHING,
   HAMILTONIAN CYCLE, degree-bounded and other "hard even if" variants.
 - **The machine-model bridge**, once mathlib has a formalization of
