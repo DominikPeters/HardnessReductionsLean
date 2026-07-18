@@ -32,6 +32,8 @@ open SimpleGraph
 The edge-list sanitizer `goodEdges` is shared graph-encoding toolkit
 (`Graph/Encoding.lean`). -/
 
+namespace VcToDomSetCode
+
 /-- Output vertex list: the input labels, then one ignored label per sanitized
 edge (its first endpoint). Only the length `n + m` matters. -/
 def outVertices : Code GraphTy (.list .nat) :=
@@ -87,6 +89,10 @@ def numIsolated : Code GraphTy .nat := .comp isolatedList .listLen
 /-- Output threshold: `k + #isolated`. -/
 def outThreshold : Code GraphTy .nat := .comp (.pair gThreshold numIsolated) .natAdd
 
+end VcToDomSetCode
+
+open VcToDomSetCode
+
 /-- The Vertex Cover → Dominating Set instance map as a program. -/
 def vcToDomSetCode : Code GraphTy GraphTy :=
   .pair outVertices (.pair outEdges outThreshold)
@@ -99,22 +105,18 @@ the original edge plus the two triangle edges to tip position `3`, threshold
 example : vcToDomSetCode.eval ([5, 7, 9], ([(0, 1), (2, 7)], 1)) =
     ([5, 7, 9, 0], ([(0, 1), (0, 3), (1, 3)], 2)) := by rfl
 
-/-- Output vertex count is `n + m`. -/
-theorem outVertices_length (x : GraphTy.denote) :
-    (outVertices.eval x).length = x.1.length + (goodEdges.eval x).length := by
-  change (x.1 ++ (goodEdges.eval x).map (fun p => p.1)).length = _
-  rw [List.length_append, List.length_map]
-
 /-! ## Specifications of the pieces -/
 
+namespace VcToDomSetCode
+
 /-- `edgeTouchTest` decides incidence of an edge with a position. -/
-theorem edgeTouchTest_eval (p : ℕ) (q : ℕ × ℕ) :
+theorem edgeTouchTest_eval_true (p : ℕ) (q : ℕ × ℕ) :
     edgeTouchTest.eval (p, q) = true ↔ q.1 = p ∨ q.2 = p := by
   have h : edgeTouchTest.eval (p, q) = (decide (q.1 = p) || decide (q.2 = p)) := rfl
   rw [h, Bool.or_eq_true, decide_eq_true_iff, decide_eq_true_iff]
 
 /-- `isolatedKeep` decides isolation: no sanitized edge touches the position. -/
-theorem isolatedKeep_eval (es : List (ℕ × ℕ)) (p : ℕ) :
+theorem isolatedKeep_eval_true (es : List (ℕ × ℕ)) (p : ℕ) :
     isolatedKeep.eval (es, p) = true ↔ ∀ q ∈ es, q.1 ≠ p ∧ q.2 ≠ p := by
   have h : isolatedKeep.eval (es, p) =
       !decide (1 ≤ ((es.map fun q ↦ edgeTouchTest.eval (p, q)).filter fun b ↦ b).length) := rfl
@@ -124,12 +126,12 @@ theorem isolatedKeep_eval (es : List (ℕ × ℕ)) (p : ℕ) :
   · intro hnil q hq
     have hb : ¬ (edgeTouchTest.eval (p, q) = true) :=
       hnil (edgeTouchTest.eval (p, q)) (List.mem_map_of_mem hq)
-    have hno : ¬ (q.1 = p ∨ q.2 = p) := fun hor ↦ hb ((edgeTouchTest_eval p q).mpr hor)
+    have hno : ¬ (q.1 = p ∨ q.2 = p) := fun hor ↦ hb ((edgeTouchTest_eval_true p q).mpr hor)
     exact ⟨fun hh ↦ hno (Or.inl hh), fun hh ↦ hno (Or.inr hh)⟩
   · rintro hall b hb
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hb
     intro hcon
-    rcases (edgeTouchTest_eval p q).mp hcon with hh | hh
+    rcases (edgeTouchTest_eval_true p q).mp hcon with hh | hh
     · exact (hall q hq).1 hh
     · exact (hall q hq).2 hh
 
@@ -143,11 +145,11 @@ theorem isolatedList_eq (x : GraphTy.denote) :
   rw [h, flatten_map_ite_eq_filter, positions_eval]
 
 /-- Membership in the isolated-position list. -/
-theorem mem_isolatedList (x : GraphTy.denote) (p : ℕ) :
+theorem mem_isolatedList_eval (x : GraphTy.denote) (p : ℕ) :
     p ∈ isolatedList.eval x ↔
       p < x.1.length ∧ ∀ q ∈ goodEdges.eval x, q.1 ≠ p ∧ q.2 ≠ p := by
   rw [isolatedList_eq, List.mem_filter, List.mem_range]
-  exact and_congr_right fun _ ↦ isolatedKeep_eval _ _
+  exact and_congr_right fun _ ↦ isolatedKeep_eval_true _ _
 
 /-- The isolated-position list has no duplicates. -/
 theorem nodup_isolatedList (x : GraphTy.denote) : (isolatedList.eval x).Nodup := by
@@ -156,7 +158,7 @@ theorem nodup_isolatedList (x : GraphTy.denote) : (isolatedList.eval x).Nodup :=
 
 /-- Membership in the triangle-edge list: `(a, b)` is a triangle edge exactly
 when `b` is the tip of some sanitized edge and `a` is one of its endpoints. -/
-theorem mem_triEdgesAll (x : GraphTy.denote) (a b : ℕ) :
+theorem mem_triEdgesAll_eval (x : GraphTy.denote) (a b : ℕ) :
     (a, b) ∈ triEdgesAll.eval x ↔
       ∃ e : ℕ, ∃ q : ℕ × ℕ, (goodEdges.eval x)[e]? = some q ∧
         b = x.1.length + e ∧ (a = q.1 ∨ a = q.2) := by
@@ -183,36 +185,29 @@ theorem mem_triEdgesAll (x : GraphTy.denote) (a b : ℕ) :
       · exact List.mem_cons_self
       · exact List.mem_cons_of_mem _ (List.mem_singleton_self _)
 
-/-- Both endpoints of a sanitized edge are input positions. -/
-theorem goodEdges_lt (x : GraphTy.denote) {a b : ℕ} (h : (a, b) ∈ goodEdges.eval x) :
-    a < x.1.length ∧ b < x.1.length := by
-  obtain ⟨-, h1, h2, -⟩ := goodEdges_spec x h
-  exact ⟨h1, h2⟩
-
 /-- A triangle edge runs from an input position to a tip. -/
 theorem triEdgesAll_bounds (x : GraphTy.denote) {a b : ℕ}
     (h : (a, b) ∈ triEdgesAll.eval x) : a < x.1.length ∧ x.1.length ≤ b := by
-  obtain ⟨e, q, hq, rfl, hor⟩ := (mem_triEdgesAll x a b).mp h
-  have hqmem : q ∈ goodEdges.eval x := by
-    obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.mp hq
-    exact heq ▸ List.getElem_mem hlt
-  obtain ⟨h1, h2⟩ := goodEdges_lt x (a := q.1) (b := q.2) (by simpa using hqmem)
+  obtain ⟨e, q, hq, rfl, hor⟩ := (mem_triEdgesAll_eval x a b).mp h
+  have hqmem : q ∈ goodEdges.eval x := List.mem_of_getElem? hq
+  obtain ⟨-, h1, h2, -⟩ := goodEdges_spec x hqmem
   refine ⟨?_, Nat.le_add_right _ _⟩
   rcases hor with rfl | rfl
   · exact h1
   · exact h2
 
 /-- The output edge list splits into sanitized edges and triangle edges. -/
-theorem mem_outEdges (x : GraphTy.denote) (a b : ℕ) :
+theorem mem_outEdges_eval (x : GraphTy.denote) (a b : ℕ) :
     (a, b) ∈ (vcToDomSetCode.eval x).2.1 ↔
       (a, b) ∈ goodEdges.eval x ∨ (a, b) ∈ triEdgesAll.eval x := by
   change (a, b) ∈ goodEdges.eval x ++ triEdgesAll.eval x ↔ _
   exact List.mem_append
 
-/-- The output vertex count. -/
+/-- The output vertex count is `n + m`. -/
 theorem out_length (x : GraphTy.denote) :
-    (vcToDomSetCode.eval x).1.length = x.1.length + (goodEdges.eval x).length :=
-  outVertices_length x
+    (vcToDomSetCode.eval x).1.length = x.1.length + (goodEdges.eval x).length := by
+  change (x.1 ++ (goodEdges.eval x).map fun p ↦ p.1).length = _
+  rw [List.length_append, List.length_map]
 
 /-! ## Adjacency in the gadget
 
@@ -222,50 +217,34 @@ vertices lie on: two input positions are adjacent exactly as in the decoded
 input graph, a tip's only neighbours are the endpoints of its own edge, and two
 tips are never adjacent. -/
 
-/-- Adjacency in the decoded output graph, unfolded. -/
-theorem adj_iff (x : GraphTy.denote) (u v : Fin (vcToDomSetCode.eval x).1.length) :
-    (decodeGraph (vcToDomSetCode.eval x)).G.Adj u v ↔
-      u ≠ v ∧ (((u : ℕ), (v : ℕ)) ∈ (vcToDomSetCode.eval x).2.1 ∨
-        ((v : ℕ), (u : ℕ)) ∈ (vcToDomSetCode.eval x).2.1) := by
-  rw [show (decodeGraph (vcToDomSetCode.eval x)).G = SimpleGraph.fromRel
-    (fun i j : Fin (vcToDomSetCode.eval x).1.length ↦
-      ((i : ℕ), (j : ℕ)) ∈ (vcToDomSetCode.eval x).2.1) from rfl, SimpleGraph.fromRel_adj]
-
 /-- Two input positions are adjacent in the gadget exactly when they are
 adjacent in the decoded input graph. -/
 theorem adj_input (x : GraphTy.denote) (u v : Fin (vcToDomSetCode.eval x).1.length)
     (hu : (u : ℕ) < x.1.length) (hv : (v : ℕ) < x.1.length) :
     (decodeGraph (vcToDomSetCode.eval x)).G.Adj u v ↔
       (decodeGraph x).G.Adj ⟨(u : ℕ), hu⟩ ⟨(v : ℕ), hv⟩ := by
-  rw [adj_iff, show (decodeGraph x).G = SimpleGraph.fromRel
-    (fun i j : Fin x.1.length ↦ ((i : ℕ), (j : ℕ)) ∈ x.2.1) from rfl, SimpleGraph.fromRel_adj]
-  have hL : (u ≠ v) ↔ ((u : ℕ) ≠ (v : ℕ)) :=
-    ⟨fun h hh ↦ h (Fin.ext hh), fun h hh ↦ h (congrArg Fin.val hh)⟩
-  have hR : ((⟨(u : ℕ), hu⟩ : Fin x.1.length) ≠ ⟨(v : ℕ), hv⟩) ↔ ((u : ℕ) ≠ (v : ℕ)) := by
-    constructor
-    · intro h hh
-      exact h (Fin.ext hh)
-    · intro h hh
-      apply h
-      simpa using hh
-  rw [hL, hR]
+  rw [decodeGraph_adj, decodeGraph_adj]
   constructor
   · rintro ⟨hne, hor⟩
-    refine ⟨hne, ?_⟩
+    refine ⟨?_, ?_⟩
+    · intro hh
+      have h' := congrArg Fin.val hh
+      exact hne (Fin.ext h')
     rcases hor with hm | hm
-    · rcases (mem_outEdges x _ _).mp hm with hg | ht
+    · rcases (mem_outEdges_eval x _ _).mp hm with hg | ht
       · exact Or.inl (goodEdges_spec x hg).1
       · exact absurd (triEdgesAll_bounds x ht).2 (Nat.not_le.mpr hv)
-    · rcases (mem_outEdges x _ _).mp hm with hg | ht
+    · rcases (mem_outEdges_eval x _ _).mp hm with hg | ht
       · exact Or.inr (goodEdges_spec x hg).1
       · exact absurd (triEdgesAll_bounds x ht).2 (Nat.not_le.mpr hu)
-  · rintro ⟨hne', hor⟩
-    refine ⟨hne', ?_⟩
+  · rintro ⟨hnem, hor⟩
+    have hne' : (u : ℕ) ≠ (v : ℕ) := fun hh ↦ hnem (Fin.ext hh)
+    refine ⟨fun hh ↦ hne' (congrArg Fin.val hh), ?_⟩
     rcases hor with hm | hm
-    · exact Or.inl ((mem_outEdges x _ _).mpr
-        (Or.inl ((mem_goodEdges x _ _).mpr ⟨hm, hu, hv, hne'⟩)))
-    · exact Or.inr ((mem_outEdges x _ _).mpr
-        (Or.inl ((mem_goodEdges x _ _).mpr ⟨hm, hv, hu, hne'.symm⟩)))
+    · exact Or.inl ((mem_outEdges_eval x _ _).mpr
+        (Or.inl ((mem_goodEdges_eval x _ _).mpr ⟨hm, hu, hv, hne'⟩)))
+    · exact Or.inr ((mem_outEdges_eval x _ _).mpr
+        (Or.inl ((mem_goodEdges_eval x _ _).mpr ⟨hm, hv, hu, hne'.symm⟩)))
 
 /-- A tip's neighbours are exactly the endpoints of its own sanitized edge. In
 particular two tips are never adjacent. -/
@@ -274,24 +253,22 @@ theorem adj_tip (x : GraphTy.denote) (u v : Fin (vcToDomSetCode.eval x).1.length
     (decodeGraph (vcToDomSetCode.eval x)).G.Adj u v ↔
       ∃ q : ℕ × ℕ, (goodEdges.eval x)[(u : ℕ) - x.1.length]? = some q ∧
         ((v : ℕ) = q.1 ∨ (v : ℕ) = q.2) := by
-  rw [adj_iff]
+  rw [decodeGraph_adj]
   constructor
   · rintro ⟨hne, hor⟩
     rcases hor with hm | hm
-    · rcases (mem_outEdges x _ _).mp hm with hg | ht
-      · exact absurd (goodEdges_lt x hg).1 (Nat.not_lt.mpr hu)
+    · rcases (mem_outEdges_eval x _ _).mp hm with hg | ht
+      · exact absurd (goodEdges_spec x hg).2.1 (Nat.not_lt.mpr hu)
       · exact absurd (triEdgesAll_bounds x ht).1 (Nat.not_lt.mpr hu)
-    · rcases (mem_outEdges x _ _).mp hm with hg | ht
-      · exact absurd (goodEdges_lt x hg).2 (Nat.not_lt.mpr hu)
-      · obtain ⟨e, q, hq, hue, hor2⟩ := (mem_triEdgesAll x _ _).mp ht
+    · rcases (mem_outEdges_eval x _ _).mp hm with hg | ht
+      · exact absurd (goodEdges_spec x hg).2.2.1 (Nat.not_lt.mpr hu)
+      · obtain ⟨e, q, hq, hue, hor2⟩ := (mem_triEdgesAll_eval x _ _).mp ht
         have he : e = (u : ℕ) - x.1.length := by omega
         exact ⟨q, he ▸ hq, hor2⟩
   · rintro ⟨q, hq, hor⟩
-    have hqmem : q ∈ goodEdges.eval x := by
-      obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.mp hq
-      exact heq ▸ List.getElem_mem hlt
+    have hqmem : q ∈ goodEdges.eval x := List.mem_of_getElem? hq
     have hvlt : (v : ℕ) < x.1.length := by
-      obtain ⟨h1, h2⟩ := goodEdges_lt x (a := q.1) (b := q.2) (by simpa using hqmem)
+      obtain ⟨-, h1, h2, -⟩ := goodEdges_spec x hqmem
       rcases hor with hh | hh
       · exact hh ▸ h1
       · exact hh ▸ h2
@@ -299,8 +276,8 @@ theorem adj_tip (x : GraphTy.denote) (u v : Fin (vcToDomSetCode.eval x).1.length
       intro hh
       rw [hh] at hu
       omega
-    refine ⟨hne, Or.inr ((mem_outEdges x _ _).mpr (Or.inr
-      ((mem_triEdgesAll x _ _).mpr ⟨(u : ℕ) - x.1.length, q, hq, by omega, hor⟩)))⟩
+    refine ⟨hne, Or.inr ((mem_outEdges_eval x _ _).mpr (Or.inr
+      ((mem_triEdgesAll_eval x _ _).mpr ⟨(u : ℕ) - x.1.length, q, hq, by omega, hor⟩)))⟩
 
 /-! ## Counting isolated positions -/
 
@@ -340,41 +317,27 @@ def isoIn (x : GraphTy.denote) : Finset (Fin x.1.length) :=
 theorem card_isoOut (x : GraphTy.denote) :
     (isoOut x).card = (isolatedList.eval x).length := by
   refine card_filter_val_mem _ (nodup_isolatedList x) fun a ha ↦ ?_
-  have h1 := ((mem_isolatedList x a).mp ha).1
+  have h1 := ((mem_isolatedList_eval x a).mp ha).1
   have h2 := out_length x
   omega
 
 theorem card_isoIn (x : GraphTy.denote) :
     (isoIn x).card = (isolatedList.eval x).length :=
-  card_filter_val_mem _ (nodup_isolatedList x) fun a ha ↦ ((mem_isolatedList x a).mp ha).1
-
-/-- An adjacency of the decoded input graph, from a sanitized edge. -/
-theorem adj_of_mem_goodEdges (x : GraphTy.denote) {q : ℕ × ℕ} (hq : q ∈ goodEdges.eval x)
-    (h1 : q.1 < x.1.length) (h2 : q.2 < x.1.length) :
-    (decodeGraph x).G.Adj ⟨q.1, h1⟩ ⟨q.2, h2⟩ := by
-  obtain ⟨hmem, -, -, hne⟩ := goodEdges_spec x hq
-  rw [show (decodeGraph x).G = SimpleGraph.fromRel
-    (fun a b : Fin x.1.length ↦ ((a : ℕ), (b : ℕ)) ∈ x.2.1) from rfl, SimpleGraph.fromRel_adj]
-  refine ⟨fun hh ↦ hne ?_, Or.inl hmem⟩
-  simpa using hh
+  card_filter_val_mem _ (nodup_isolatedList x) fun a ha ↦ ((mem_isolatedList_eval x a).mp ha).1
 
 /-- **Forward**: a vertex cover of the input yields a dominating set of the
 gadget, namely the cover together with the isolated positions. -/
 theorem isDominatingSet_of_isVertexCover (x : GraphTy.denote) (c : Finset (decodeGraph x).V)
     (hc : (decodeGraph x).G.IsVertexCover ↑c) :
     IsDominatingSet (decodeGraph (vcToDomSetCode.eval x)).G ((c.image (inEmb x)) ∪ isoOut x) := by
-  suffices h : ∀ v : Fin (vcToDomSetCode.eval x).1.length,
-      ∃ u ∈ (c.image (inEmb x)) ∪ isoOut x,
-        u = v ∨ (decodeGraph (vcToDomSetCode.eval x)).G.Adj u v by
-    exact h
-  intro v
+  refine (isDominatingSet_iff_fin _ _).mpr fun v ↦ ?_
   by_cases hv : (v : ℕ) < x.1.length
   · by_cases hiso : (v : ℕ) ∈ isolatedList.eval x
     · exact ⟨v, Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hiso⟩),
         Or.inl rfl⟩
     · have htouch : ∃ q ∈ goodEdges.eval x, q.1 = (v : ℕ) ∨ q.2 = (v : ℕ) := by
         by_contra hcon
-        refine hiso ((mem_isolatedList x _).mpr ⟨hv, fun q hq ↦ ⟨?_, ?_⟩⟩)
+        refine hiso ((mem_isolatedList_eval x _).mpr ⟨hv, fun q hq ↦ ⟨?_, ?_⟩⟩)
         · intro hh
           exact hcon ⟨q, hq, Or.inl hh⟩
         · intro hh
@@ -429,33 +392,24 @@ theorem isoOut_subset_of_isDominatingSet (x : GraphTy.denote)
     (hd : IsDominatingSet (decodeGraph (vcToDomSetCode.eval x)).G d) : isoOut x ⊆ d := by
   intro u hu
   rw [isoOut, Finset.mem_filter] at hu
-  obtain ⟨hulen, hnotouch⟩ := (mem_isolatedList x (u : ℕ)).mp hu.2
-  have hd' : ∀ v : Fin (vcToDomSetCode.eval x).1.length,
-      ∃ w : Fin (vcToDomSetCode.eval x).1.length, w ∈ d ∧
-        (w = v ∨ (decodeGraph (vcToDomSetCode.eval x)).G.Adj w v) := by
-    intro v
-    obtain ⟨w, hw, hor⟩ := hd v
-    exact ⟨w, hw, hor⟩
+  obtain ⟨hulen, hnotouch⟩ := (mem_isolatedList_eval x (u : ℕ)).mp hu.2
+  have hd' := (isDominatingSet_iff_fin _ d).mp hd
   obtain ⟨w, hw, hor⟩ := hd' u
   rcases hor with rfl | hadj
   · exact hw
   · exfalso
     by_cases hwlt : (w : ℕ) < x.1.length
-    · rw [adj_input x w u hwlt hulen, show (decodeGraph x).G = SimpleGraph.fromRel
-        (fun a b : Fin x.1.length ↦ ((a : ℕ), (b : ℕ)) ∈ x.2.1) from rfl,
-        SimpleGraph.fromRel_adj] at hadj
+    · rw [adj_input x w u hwlt hulen, decodeGraph_adj] at hadj
       obtain ⟨hne, hmem⟩ := hadj
       have hne' : (w : ℕ) ≠ (u : ℕ) := by
         intro hh
         exact hne (Fin.ext hh)
       rcases hmem with hm | hm
-      · exact (hnotouch _ ((mem_goodEdges x _ _).mpr ⟨hm, hwlt, hulen, hne'⟩)).2 rfl
-      · exact (hnotouch _ ((mem_goodEdges x _ _).mpr ⟨hm, hulen, hwlt, hne'.symm⟩)).1 rfl
+      · exact (hnotouch _ ((mem_goodEdges_eval x _ _).mpr ⟨hm, hwlt, hulen, hne'⟩)).2 rfl
+      · exact (hnotouch _ ((mem_goodEdges_eval x _ _).mpr ⟨hm, hulen, hwlt, hne'.symm⟩)).1 rfl
     · push Not at hwlt
       obtain ⟨q, hq, hor2⟩ := (adj_tip x w u hwlt).mp hadj
-      have hqmem : q ∈ goodEdges.eval x := by
-        obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.mp hq
-        exact heq ▸ List.getElem_mem hlt
+      have hqmem : q ∈ goodEdges.eval x := List.mem_of_getElem? hq
       rcases hor2 with hh | hh
       · exact (hnotouch q hqmem).1 hh.symm
       · exact (hnotouch q hqmem).2 hh.symm
@@ -478,7 +432,7 @@ theorem collapse_of_lt (x : GraphTy.denote) (u : Fin (vcToDomSetCode.eval x).1.l
 
 theorem collapse_val_of_ge (x : GraphTy.denote) (u : Fin (vcToDomSetCode.eval x).1.length)
     (h : x.1.length ≤ (u : ℕ)) (hlt : (u : ℕ) - x.1.length < (goodEdges.eval x).length) :
-    ((collapse x u : ℕ)) = ((goodEdges.eval x)[(u : ℕ) - x.1.length]'hlt).1 := by
+    (collapse x u : ℕ) = ((goodEdges.eval x)[(u : ℕ) - x.1.length]'hlt).1 := by
   rw [collapse, dif_neg (Nat.not_lt.mpr h)]
 
 /-- The vertex cover extracted from a dominating set: collapse every gadget
@@ -495,12 +449,7 @@ theorem isVertexCover_of_isDominatingSet (x : GraphTy.denote)
     (d : Finset (Fin (vcToDomSetCode.eval x).1.length))
     (hd : IsDominatingSet (decodeGraph (vcToDomSetCode.eval x)).G d) :
     (decodeGraph x).G.IsVertexCover ↑(collapsedCover x d) := by
-  have hd' : ∀ v : Fin (vcToDomSetCode.eval x).1.length,
-      ∃ w : Fin (vcToDomSetCode.eval x).1.length, w ∈ d ∧
-        (w = v ∨ (decodeGraph (vcToDomSetCode.eval x)).G.Adj w v) := by
-    intro v
-    obtain ⟨w, hw, hor⟩ := hd v
-    exact ⟨w, hw, hor⟩
+  have hd' := (isDominatingSet_iff_fin _ d).mp hd
   rw [isVertexCover_iff_goodEdges]
   intro q hq h1 h2
   obtain ⟨e, helt, heq⟩ := List.getElem_of_mem hq
@@ -511,14 +460,14 @@ theorem isVertexCover_of_isDominatingSet (x : GraphTy.denote)
     rw [List.getElem?_eq_getElem helt, heq]
   obtain ⟨w, hw, hor⟩ := hd' ⟨x.1.length + e, htiplt⟩
   -- in either case the collapse of `w` is an endpoint of `q`
-  have hcol : ((collapse x w : ℕ)) = q.1 ∨ ((collapse x w : ℕ)) = q.2 := by
+  have hcol : (collapse x w : ℕ) = q.1 ∨ (collapse x w : ℕ) = q.2 := by
     rcases hor with heqw | hadj
     · left
-      have hwval : ((w : ℕ)) = x.1.length + e := by rw [heqw]
-      have hge : x.1.length ≤ ((w : ℕ)) := by omega
-      have hlt : ((w : ℕ)) - x.1.length < (goodEdges.eval x).length := by omega
+      have hwval : (w : ℕ) = x.1.length + e := by rw [heqw]
+      have hge : x.1.length ≤ (w : ℕ) := by omega
+      have hlt : (w : ℕ) - x.1.length < (goodEdges.eval x).length := by omega
       rw [collapse_val_of_ge x w hge hlt]
-      have hee : ((w : ℕ)) - x.1.length = e := by omega
+      have hee : (w : ℕ) - x.1.length = e := by omega
       simp only [hee, heq]
     · have hge : x.1.length ≤
           ((⟨x.1.length + e, htiplt⟩ : Fin (vcToDomSetCode.eval x).1.length) : ℕ) :=
@@ -527,8 +476,8 @@ theorem isVertexCover_of_isDominatingSet (x : GraphTy.denote)
       have hee : ((⟨x.1.length + e, htiplt⟩ : Fin (vcToDomSetCode.eval x).1.length) : ℕ)
           - x.1.length = e := by simp
       rw [hee, hqget] at hq'
-      obtain rfl : q' = q := (Option.some_inj.mp hq').symm ▸ rfl
-      have hwlt : ((w : ℕ)) < x.1.length := by
+      obtain rfl : q' = q := (Option.some_inj.mp hq').symm
+      have hwlt : (w : ℕ) < x.1.length := by
         rcases hor2 with hh | hh
         · exact hh ▸ h1
         · exact hh ▸ h2
@@ -539,7 +488,7 @@ theorem isVertexCover_of_isDominatingSet (x : GraphTy.denote)
   have hnotiso : collapse x w ∉ isoIn x := by
     rw [isoIn, Finset.mem_filter]
     rintro ⟨-, hiso⟩
-    obtain ⟨-, hnot⟩ := (mem_isolatedList x _).mp hiso
+    obtain ⟨-, hnot⟩ := (mem_isolatedList_eval x _).mp hiso
     rcases hcol with hh | hh
     · exact (hnot q hq).1 hh.symm
     · exact (hnot q hq).2 hh.symm
@@ -565,6 +514,8 @@ theorem isoIn_subset_image (x : GraphTy.denote)
   refine Finset.mem_image.mpr ⟨inEmb x s, isoOut_subset_of_isDominatingSet x d hd hmem, ?_⟩
   rw [collapse_of_lt x (inEmb x s) s.isLt]
   exact Fin.ext rfl
+
+end VcToDomSetCode
 
 /-- **The bridged reduction**: the program `vcToDomSetCode` is a correct
 VERTEX COVER → DOMINATING SET reduction on concrete instances. Polynomial cost

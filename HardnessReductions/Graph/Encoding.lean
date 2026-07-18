@@ -86,24 +86,16 @@ theorem memEdge_eval_false (p : ℕ × ℕ) (es : List (ℕ × ℕ)) :
 def positions : Code GraphTy (.list .nat) :=
   .comp gVertices (.comp .listEnum (.listMap .snd))
 
-/-- Membership in the position list is exactly range membership. -/
-theorem mem_positions_eval (x : GraphTy.denote) (i : ℕ) :
-    i ∈ positions.eval x ↔ i < x.1.length := by
-  have h : positions.eval x = x.1.zipIdx.map fun p ↦ p.2 := rfl
-  rw [h, List.mem_map]
-  constructor
-  · rintro ⟨p, hp, rfl⟩
-    exact (mem_zipIdx_bounds hp).2
-  · intro hi
-    refine ⟨(x.1[i]'hi, i), ?_, rfl⟩
-    rw [List.mem_zipIdx_iff_getElem?]
-    exact List.getElem?_eq_getElem hi
-
 /-- The position list of a concrete graph instance is literally `range n`. -/
 theorem positions_eval (x : GraphTy.denote) : positions.eval x = List.range x.1.length := by
   have h : positions.eval x = x.1.zipIdx.map Prod.snd := rfl
   rw [h]
   simp [List.zipIdx_map_snd, List.range_eq_range']
+
+/-- Membership in the position list is exactly range membership. -/
+theorem mem_positions_eval (x : GraphTy.denote) (i : ℕ) :
+    i ∈ positions.eval x ↔ i < x.1.length := by
+  rw [positions_eval, List.mem_range]
 
 /-- The keep-or-drop idiom computes a filter: mapping a `branch` that emits
 `[a]` or `[]` and flattening is exactly `List.filter`. (`listFilter`'s
@@ -139,7 +131,7 @@ def keepGood : Code (.pair .nat (.pair .nat .nat)) .bool :=
 
 /-- `keepGood` decides in-range non-diagonality (`a < n ↔ ¬ n ≤ a`, and the
 negation of `n ≤ a ∨ n ≤ b` gives `a < n ∧ b < n`). -/
-theorem keepGood_eval (n : ℕ) (q : ℕ × ℕ) :
+theorem keepGood_eval_true (n : ℕ) (q : ℕ × ℕ) :
     keepGood.eval (n, q) = true ↔ q.1 < n ∧ q.2 < n ∧ q.1 ≠ q.2 := by
   obtain ⟨a, b⟩ := q
   have h : keepGood.eval (n, (a, b)) =
@@ -164,7 +156,7 @@ def goodEdges : Code GraphTy (.list (.pair .nat .nat)) :=
 
 /-- Membership in `goodEdges`: exactly the raw edges that are in range and off
 the diagonal. -/
-theorem mem_goodEdges (x : GraphTy.denote) (a b : ℕ) :
+theorem mem_goodEdges_eval (x : GraphTy.denote) (a b : ℕ) :
     (a, b) ∈ goodEdges.eval x ↔
       (a, b) ∈ x.2.1 ∧ a < x.1.length ∧ b < x.1.length ∧ a ≠ b := by
   have h : goodEdges.eval x =
@@ -177,13 +169,13 @@ theorem mem_goodEdges (x : GraphTy.denote) (a b : ℕ) :
     by_cases hk : keepGood.eval (x.1.length, q) = true
     · rw [if_pos hk] at hmem
       obtain rfl : (a, b) = q := List.mem_singleton.mp hmem
-      obtain ⟨h1, h2, h3⟩ := (keepGood_eval x.1.length (a, b)).mp hk
+      obtain ⟨h1, h2, h3⟩ := (keepGood_eval_true x.1.length (a, b)).mp hk
       exact ⟨hq, h1, h2, h3⟩
     · rw [if_neg hk] at hmem
       simp at hmem
   · rintro ⟨hmem, h1, h2, h3⟩
     have hk : keepGood.eval (x.1.length, (a, b)) = true :=
-      (keepGood_eval x.1.length (a, b)).mpr ⟨h1, h2, h3⟩
+      (keepGood_eval_true x.1.length (a, b)).mpr ⟨h1, h2, h3⟩
     exact ⟨[(a, b)], List.mem_map.mpr ⟨(a, b), hmem, by rw [if_pos hk]⟩,
       List.mem_singleton.mpr rfl⟩
 
@@ -191,7 +183,7 @@ theorem mem_goodEdges (x : GraphTy.denote) (a b : ℕ) :
 theorem goodEdges_spec (x : GraphTy.denote) {p : ℕ × ℕ} (hp : p ∈ goodEdges.eval x) :
     p ∈ x.2.1 ∧ p.1 < x.1.length ∧ p.2 < x.1.length ∧ p.1 ≠ p.2 := by
   obtain ⟨a, b⟩ := p
-  exact (mem_goodEdges x a b).mp hp
+  exact (mem_goodEdges_eval x a b).mp hp
 
 /-- Decode a concrete graph instance `(vs, (es, k))`. Vertices are the
 positions of `vs` (entries are mere labels; the list supplies the domain size),
@@ -202,6 +194,23 @@ def decodeGraph (x : GraphTy.denote) : GraphThresholdInstance where
   G := SimpleGraph.fromRel fun i j ↦ (i.val, j.val) ∈ x.2.1
   k := x.2.2
 
+/-- Adjacency in a decoded graph, unfolded: distinct positions joined by a raw
+edge in either orientation. Every proof about a decoded graph starts by
+unfolding `fromRel`; this lemma does it once and for all. -/
+theorem decodeGraph_adj (x : GraphTy.denote) (u v : (decodeGraph x).V) :
+    (decodeGraph x).G.Adj u v ↔
+      u ≠ v ∧ ((u.val, v.val) ∈ x.2.1 ∨ (v.val, u.val) ∈ x.2.1) := by
+  rw [show (decodeGraph x).G = SimpleGraph.fromRel
+    (fun i j : Fin x.1.length ↦ (i.val, j.val) ∈ x.2.1) from rfl, SimpleGraph.fromRel_adj]
+  exact Iff.rfl
+
+/-- An adjacency of the decoded graph, from a sanitized edge. -/
+theorem adj_of_mem_goodEdges (x : GraphTy.denote) {q : ℕ × ℕ} (hq : q ∈ goodEdges.eval x)
+    (h1 : q.1 < x.1.length) (h2 : q.2 < x.1.length) :
+    (decodeGraph x).G.Adj ⟨q.1, h1⟩ ⟨q.2, h2⟩ := by
+  obtain ⟨hmem, -, -, hne⟩ := goodEdges_spec x hq
+  exact (decodeGraph_adj x _ _).mpr ⟨fun hh ↦ hne (congrArg Fin.val hh), Or.inl hmem⟩
+
 /-- A vertex cover of the decoded graph is exactly a set of positions meeting
 every sanitized edge. -/
 theorem isVertexCover_iff_goodEdges (x : GraphTy.denote) (c : Finset (decodeGraph x).V) :
@@ -210,30 +219,31 @@ theorem isVertexCover_iff_goodEdges (x : GraphTy.denote) (c : Finset (decodeGrap
         (⟨q.1, h1⟩ : (decodeGraph x).V) ∈ c ∨ (⟨q.2, h2⟩ : (decodeGraph x).V) ∈ c := by
   constructor
   · intro hc q hq h1 h2
-    obtain ⟨hmem, -, -, hne⟩ := goodEdges_spec x hq
-    have hadj : (decodeGraph x).G.Adj ⟨q.1, h1⟩ ⟨q.2, h2⟩ := by
-      rw [show (decodeGraph x).G = SimpleGraph.fromRel
-        (fun i j : Fin x.1.length ↦ (i.val, j.val) ∈ x.2.1) from rfl,
-        SimpleGraph.fromRel_adj]
-      exact ⟨fun hh ↦ hne (congrArg Fin.val hh), Or.inl hmem⟩
-    exact hc hadj
+    exact hc (adj_of_mem_goodEdges x hq h1 h2)
   · intro hgood i j hadj
-    rw [show (decodeGraph x).G = SimpleGraph.fromRel
-      (fun a b : Fin x.1.length ↦ (a.val, b.val) ∈ x.2.1) from rfl,
-      SimpleGraph.fromRel_adj] at hadj
+    rw [decodeGraph_adj] at hadj
     obtain ⟨hne, hor⟩ := hadj
     have hne' : i.1 ≠ j.1 := fun hh ↦ hne (Fin.val_injective hh)
     rcases hor with hm | hm
     · have hq : (i.1, j.1) ∈ goodEdges.eval x :=
-        (mem_goodEdges x i.1 j.1).mpr ⟨hm, i.isLt, j.isLt, hne'⟩
+        (mem_goodEdges_eval x i.1 j.1).mpr ⟨hm, i.isLt, j.isLt, hne'⟩
       have hres := hgood _ hq i.isLt j.isLt
       rw [Finset.mem_coe, Finset.mem_coe]
       exact hres
     · have hq : (j.1, i.1) ∈ goodEdges.eval x :=
-        (mem_goodEdges x j.1 i.1).mpr ⟨hm, j.isLt, i.isLt, hne'.symm⟩
+        (mem_goodEdges_eval x j.1 i.1).mpr ⟨hm, j.isLt, i.isLt, hne'.symm⟩
       have hres := hgood _ hq j.isLt i.isLt
       rw [Finset.mem_coe, Finset.mem_coe]
       exact hres.symm
+
+/-- Dominating sets of a decoded graph, with the vertex type unfolded to `Fin`:
+the `∀ v` of `IsDominatingSet` ranges over the opaque `.V`, which blocks
+`Fin`-valued reasoning about positions; this restatement unblocks it. -/
+theorem isDominatingSet_iff_fin (x : GraphTy.denote) (d : Finset (decodeGraph x).V) :
+    IsDominatingSet (decodeGraph x).G d ↔
+      ∀ v : Fin x.1.length, ∃ w : Fin x.1.length,
+        w ∈ d ∧ (w = v ∨ (decodeGraph x).G.Adj w v) := by
+  constructor <;> exact fun hd v ↦ hd v
 
 namespace Concrete
 
