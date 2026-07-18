@@ -13,6 +13,11 @@ discipline of explicit representations.
 A yes-instance is one where the sets at some `≤ k` positions jointly cover
 the whole ground set; instances whose family does not cover the ground set
 at all are simply no-instances.
+
+Hardness proof (in `SetCover/`): from VERTEX COVER (`FromVertexCover.lean`,
+covering the edges by vertex stars; certified in
+`FromVertexCover/Certified.lean`, where correctness is proved directly on the
+concrete encoding rather than transported).
 -/
 
 namespace Hardness
