@@ -1,0 +1,345 @@
+# Style and proof-engineering guide
+
+The accumulated lore of this library: how to state a reduction, how to build a
+gadget, how to write a certificate annex, and the tactic failures that recur
+here often enough to be worth naming. `CLAUDE.md` holds what is true of every
+session — build, architecture, file layout, the handful of conventions that
+shape every file. This holds what is true of a *particular* job.
+
+Read the relevant section before starting:
+
+| Doing this | Read |
+| --- | --- |
+| Adding a catalog entry (a new problem) | [Stating a problem](#stating-a-problem) |
+| Writing a reduction's correctness proof | [Stating a reduction](#stating-a-reduction) |
+| Building a gadget (a new graph/set/formula from an old one) | [Building a gadget](#building-a-gadget) |
+| Writing a `Code.lean` / `Adequacy.lean` / `Certified.lean` | [Certificate annexes](#certificate-annexes) |
+| Anything, when a tactic misbehaves | [Tactic failure modes](#tactic-failure-modes) |
+| Adding a `Code` constructor | [Adding a `Code` primitive](#adding-a-code-primitive) |
+
+New lessons land here, not in `CLAUDE.md`, and land at the same time as the
+work that taught them. A lesson is worth writing down when it cost more than a
+few minutes and would cost that again; cite the precedent that taught it, so
+the next reader can go look at working code.
+
+## Stating a problem
+
+A catalog entry owes its *future* gadgets two lemmas. Both get crossed twice by
+every reduction into the problem, so stating them once at the entry is what
+keeps them out of the annexes.
+
+- **A renaming-invariance lemma**, whenever a gadget will *tag* the problem's
+  elements (`matching3D_iff_of_equiv`, `exactCover3_iff_of_equiv`,
+  `colorable_iff_of_equiv`). This is what lets a certificate transport a tagged
+  construction onto positions, and it is reusable by every later reduction into
+  that problem. State it with the adjacency/membership correspondence as a
+  hypothesis rather than as a bundled iso — that is the form certificates
+  produce.
+- **An unbundling lemma**, whenever mathlib offers only a bundled form.
+  `colorable_iff_exists_fun` turns mathlib's `Colorable` (a `Nonempty` of a
+  graph hom into a complete graph) into the bare separating function that both
+  directions of every proof actually use.
+
+When several catalog entries ask *different questions of the same
+Garey–Johnson instance*, they share one instance type and one encoding, and
+each entry file holds only its question (`SetSystemInstance` serving SET COVER,
+HITTING SET and SET PACKING; `GraphThresholdInstance` serving the threshold
+problems and, with `k` read as the palette size, K-COLORABILITY).
+
+## Stating a reduction
+
+State the mathematical content as a standalone lemma over **unbundled data**
+(`exists_indepSet_iff_exists_vertexCover`, `satisfiable_iff_colorable`), then
+define the `Reduction` with a trivial glue proof. This avoids fighting
+structure projections and keeps the interesting mathematics reusable.
+
+- The *direction* of a threshold decides what must be proved about the naming
+  maps. Minimization targets (`s.card ≤ k`) transport selections with
+  `Finset.card_image_le` and need nothing else; maximization targets
+  (`k ≤ s.card`) need the transfer maps to be **injective**
+  (`Finset.card_image_of_injective`). One construction can serve both — the
+  vertex-star system covers for VERTEX COVER and packs for INDEPENDENT SET — so
+  state the injectivity next to the construction, not inside one reduction.
+
+## Building a gadget
+
+Fresh names are *tagged tuples of input objects*, realized as dependent pairs
+or sum types (`CNF.Occ φ` = clause index × position), never generated counters.
+Beyond that:
+
+- **Present a gadget's edges (or sets, or triples) as an explicit list with a
+  `mem_…` characterization** (`colorEdges` / `mem_colorEdges`), not as a
+  `Prop`-valued relation. A list makes adjacency plain membership, matches the
+  size-model discipline, and is already the shape the certificate must
+  reproduce. A relation runs into instance search immediately: it cannot decide
+  `∃ k, P k ∧ Q` when `Q` does not mention the binder, which a relation-shaped
+  edge set hits on its very first family. Precedents for the list form were
+  there all along — `edgeEndsFamily`, `tripleSet`.
+- Build each family of such a list with `flatMap` of a list literal, never
+  `List.map`: `List.mem_map` produces `f a = p`, the *reversed* orientation,
+  while `List.mem_cons` produces `p = a`. Keep every family in one orientation
+  and the characterization closes by `simp only [… , exists_or, or_assoc]`
+  alone. Mismatched orientation is what forces a call to `tauto`, which then
+  times out on a fifteen-way disjunction.
+- **Name the `Fintype` and `DecidableEq` instances of a structured gadget
+  type** (`instFintypeExt` and friends; `instDecidableEqColVtx`). Search finds
+  `DecidableEq X` and then fails on `DecidableEq (X × X)` — the budget is spent
+  on the first copy. Note also that list membership is decided through
+  `LawfulBEq`, which is *not* reachable for such types even when `DecidableEq`
+  is: decide the equivalent bounded existential instead
+  (`decidable_of_iff (∃ p ∈ l, p = a) …`).
+- **Seed a chain at a fresh vertex forced to the constant, not at the constant
+  itself.** Spending one vertex on the seed turns the degenerate case into a
+  genuine edge rather than an inexpressible self-loop, and the whole
+  construction stays uniform: it is what lets SAT → 3-COLORABILITY start from
+  *unrestricted* SAT, handling the empty clause (which completes the palette to
+  a `K₄`) with no width restriction and no case split anywhere.
+- **Describe a chain positionally, not recursively** (`chainAt i j`), even when
+  the mathematics is inductive. The construction then stays flat — so the
+  `Code` program is a straight-line enumeration — and the induction lives only
+  in the correctness proof, which is where it belongs.
+- When the mathematical layer *does* build a gadget by structural recursion
+  (`chainSplit`), a `Code` program cannot follow it: programs enumerate, they
+  do not recurse. Add a *closed form* over positions to the reduction file
+  (`splitClause_eq`, proved by the same `fun_induction`) and have the
+  certificate match that. The closed form is honest mathematics, reusable and
+  worth stating on its own, and it leaves the recursion's correctness proofs
+  untouched.
+- **Carry the position data the certificate will need.** The language has no
+  prefix-sum scan, so a program cannot recover where a clause's block of
+  occurrences starts. Anything a chained gadget needs to know about an
+  occurrence — its position within its clause, its clause's width — must ride
+  *in the enumerated list*, and then "opens the chain" (`j = 0`) and "closes
+  it" (`j + 1 = width`) are arithmetic and the previous link is the previous
+  *number*. Decide this when designing the gadget, not when writing the
+  certificate: it is the difference between one `branch` and an unexpressible
+  scan (precedent: `occPos`, and `Logic/Sat/Encoding.lean` is where it lives).
+
+## Certificate annexes
+
+### Structure and naming
+
+- Spec lemma names: `foo_eval_true` for `foo.eval x = true ↔ …` boolean specs,
+  `mem_foo_eval` for `_ ∈ foo.eval x ↔ …` membership specs (precedents:
+  `memEdge_eval_true`, `mem_positions_eval`).
+- Wrap helper programs, their specs, and proof apparatus in a namespace named
+  after the program (`ComplementCode`, `VcToDomSetCode`), reopening it after
+  the top-level program definition when later lemmas mention it. Only
+  program-qualified names live at `Hardness.Cert` level — this is what prevents
+  clashes under parallel authoring (two subagents once both defined
+  `touchTest`). The same rule governs `Adequacy.lean`: naming maps, closed-form
+  spec lemmas, and unbundled-data combinatorics go inside the program namespace
+  (`open` it once at the top; additions made later in the file are still
+  visible through that `open`), leaving only the final correctness theorem, the
+  `CertifiedReduction`, and the closing `example` at `Hardness.Cert` level
+  (precedents: `Split3Code`, `VcToSubsetSumCode`; `Clique/FromSat/Adequacy.lean`
+  predates the rule).
+- Annex template: module docstring citing the generic theorem for the free
+  bounds, `rfl` examples exercising the program (include junk input where
+  instructive), spec lemmas, correctness, the `CertifiedReduction`, and a
+  closing sanity `example` projecting to `⟶ᵣ`.
+- **Look for it before you write it.** Annexes accumulate material that later
+  turns out to be shared, so the first move on a new certificate is to grep the
+  existing ones for what it needs. SAT → 3-COLORABILITY needed `varSlot` as a
+  program, a deduplicated variable list, and flattened-list indexing; all three
+  already existed inside the 3DM and CLIQUE annexes and were promoted to
+  `Logic/Sat/Encoding.lean` rather than rewritten.
+- **Generic material must not hide in annexes**: derived combinators go in the
+  derived-combinators section of `Cert/Language.lean` (`Code.cross`,
+  `Code.cons`), encodings/decoders/accessors/`Concrete.*` problems in the
+  domain's `Encoding.lean`, and any decoded-instance lemma needed twice gets
+  promoted to the toolkit (`decodeGraph_adj`, `isVertexCover_iff_goodEdges`,
+  `isDominatingSet_iff_fin`).
+
+### Naming the gadget's objects in the concrete world
+
+Concrete instances carry only `ℕ` labels, so a gadget's tagged fresh names have
+to be realized as numbers. Only *injectivity* of the realization is ever
+needed, so prove that and nothing more.
+
+- For **formula** gadgets: `Code.natPair` for the tuple, plus a parity split to
+  keep gadget labels off the input's (`splitVar`). `CNF.satisfiable_relabel`
+  and `CNF.width_relabel` transport everything else, so state the adequacy
+  lemma "up to relabelling" rather than on the nose.
+- For **structured element types** (sums/products of `Fin`, as in 3DM's
+  `Ext`/`Slot`): a **positional numbering**, the set analogue of relabelling.
+  Give the tags a mixed-radix number (`extIdx`, `slotIdx`), prove injectivity
+  only (`mulAdd_inj` is the one arithmetic fact needed), and upgrade to a
+  bijection for free with `Fintype.bijective_iff_injective_and_card` — the
+  element list has exactly as many positions as there are tags. The problem
+  then transports along the entry's renaming-invariance lemma, so the
+  mathematical layer never learns that elements are numbers.
+- For **occurrence-indexed** tag types, do *not* reach for a mixed radix.
+  `CNF.Occ` is a **sigma** of `Fin`s — clauses differ in width — so there is no
+  radix to use, and padding to the maximum width would cost surjectivity and
+  with it the free bijection. mathlib's `finSigmaFinEquiv` is already the
+  bijection wanted: take the numbering to *be* it (`occNum`), and injectivity,
+  the bound, and the count all come free from the equiv. What is left to prove
+  is one indexing lemma saying the program's list agrees with it
+  (`occPosList_getElem?_finSigma`), which is the shared `flatten_getElem?_sum_take`
+  plus `finSigmaFinEquiv_apply`. Precedent: SAT → 3-COLORABILITY.
+- A vertex/element type that is a **sum of blocks** numbers most cheaply as
+  *contiguous ranges*: one `_ge` and one `_lt` lemma per block, and then the
+  n×n injectivity case split is `omega` on every off-diagonal case and a small
+  arithmetic fact on each diagonal one. State the block bounds as standalone
+  lemmas over `ℕ`, never inline (precedent: `varN_ge`/`varN_lt`/`gadN_ge`/`gadN_lt`).
+- Define a certificate's naming map as the program's own evaluation
+  (`occName := Code.natPair.eval …`, precedent `Occ3Code`): the bridging proofs
+  then match syntactically with no under-binder eval rewrites, and only the
+  map's injectivity — one `natPair_eval` rewrite — is ever proved about it.
+- Pipeline stages can be certified independently "up to injective relabelling"
+  and composed freely, provided every property transported between stages
+  (satisfiability, widths, occurrence bounds) is relabel-invariant. No stage
+  needs to know how the previous one named its variables (precedent:
+  `occ3Code`).
+
+### Assembling a many-way disjunction
+
+A gadget's edge/membership correspondence is an iff between two disjunctions
+with a dozen or more families, and the cost is all in the bookkeeping.
+
+- Emit the program's families **in the order the mathematical layer lists
+  them**, so the two sides match one by one and no reordering lemma is needed.
+- Going *into* the abstract disjunction, build the `Or.inr` chain with `<|`
+  rather than nested parentheses — a paren slip in a fourteen-deep chain is a
+  minute of squinting, and `<|` cannot slip.
+- Going *into* the concrete side, do not flatten it at all: keep the program's
+  edge list as its `++` tree and use nested `List.mem_append_left/right`, which
+  is only as deep as the number of *families* (five), not the number of
+  disjuncts (fifteen).
+- Coming *out* of either side, `rcases` with an explicit fifteen-way pattern
+  and let `subst` do the rest; `simp`/`tauto` on the whole disjunction is what
+  times out (precedent: `mem_edgesCode_eval`).
+
+### Sanitizing
+
+**Sanitize when the tag space is smaller than the position space.** Junk input
+that names nothing in the *source* instance can still name something in the
+target: a 3DM index out of range for its own coordinate is often still a
+position of the concatenated element list, so it would name a spurious 3-set.
+Whenever the certificate's numbering is not onto the target's positions from
+raw input alone, the program must filter first (`goodEdges` is the older
+instance of the same obligation). The tell is that the transport lemma's `↔`
+fails in the backward direction.
+
+### Combinators to reach for
+
+- Environment-dependent filtering is `Code.filterMapEnv` / `Code.filterEnv`
+  (spec: `filterMapEnv_eval`, `mem_filterMapEnv_eval`) — do not hand-roll
+  `listMapEnv`-of-`branch`-then-`listJoin` again. Applied forms exist for the
+  common point-free noise too: `Code.add`, `Code.mul`, `Code.lt`, `Code.and`,
+  `Code.append`. Note the split: the *combinators* live in `namespace Code`,
+  their *spec lemmas* do not (`Code.filterMapEnv` but `mem_filterMapEnv_eval`).
+  A few annexes still hand-roll the idiom (`keepOrDrop`, `isolatedKeepOrDrop`,
+  `keepVar`, `keepEq`) — those are leftovers, not the pattern to copy; their
+  spec proofs already route through `flatten_map_ite_eq_*`, so converting them
+  buys nothing but diff.
+- When only a *length* matters — element lists whose entries are ignored
+  labels — build the list with `Code.cross` from lists already in hand
+  (`length_cross_eval`). The language has no `range`; `Code.indices` gets the
+  positions when the numbers themselves are wanted.
+
+## Tactic failure modes
+
+The recurring ones, with the fix that works. Most are the same underlying
+story: `rw` fails its motive check when the rewrite would move something a
+dependent proof mentions, and the fix is term mode.
+
+### `rw` motive-check failures
+
+- `rw` with `decodeGraph`/`Ty.denote`-flavored iff lemmas can fail at instance
+  transparency; fall back to term-mode `Iff.trans` chains, `change`, or a
+  closing `exact Iff.rfl`.
+- Lemmas of the shape `(∀ i : Fin l.length, p l[i]) ↔ ∀ a ∈ l, p a` are
+  higher-order and `rw` will not match them — apply them with the predicate
+  given explicitly (`(forall_getElem_iff_forall_mem _ fun S ↦ …).trans`).
+- `Finset` lemmas about a *decoded* family (`Finset.disjoint_left`,
+  `Finset.not_disjoint_iff`) fail the instance-transparency check under `rw` —
+  use `.mp`/`.mpr` instead.
+- `rw` fails the motive check on `l[i]` when it would move the *list* or the
+  *index* (the `i < l.length` proof depends on both). Rewrite with lemmas that
+  eliminate the `getElem` (`List.getElem_append_left`, `getElem_map`,
+  `getElem_range`, `getElem_zipIdx`) first, then fix up the leftover index
+  arithmetic — by then the goal is non-dependent and `rw`/`omega` work.
+- A decoded instance's type fields are only *definitionally* `Fin _`
+  (`(decodeMatching3D x).W`), so `(t.1 : ℕ)` fails to elaborate and `rw` fails
+  its motive check on anything mentioning them. Ascribe the binder type in the
+  statement (`∃ t : Fin x.1.length × …, t ∈ (decode… x).triples ∧ …`) and close
+  with term-mode `Eq.trans`/`Iff.trans`.
+- A plain `def` has no equation lemma to `rw` with; ship a `foo_eq` proved by
+  `rfl` when proofs must see through it (`litVtx_eq`).
+- `rw [decide_eq_true_iff]` **inside an `ite`** fails the motive check: the
+  branch's `Decidable` instance mentions the very term being rewritten. Do not
+  rewrite — split instead, `by_cases h : c` then `rw [if_pos (decide_eq_true h),
+  if_pos h]` and the `if_neg` mirror (precedent: `chainSrc_eval`).
+- `rw` of a *list length* fails whenever a dependent `Fin` in the goal is
+  bounded by it — the `Occ` on the other side of the equation mentions the
+  bound. `chainAt`'s index is a plain `ℕ`, so `congrArg (chainAt φ vs i) h` in
+  term mode does the same rewrite with no motive at all (precedent:
+  `lastOut_of_last`). Reach for `congrArg` whenever the function being applied
+  is non-dependent in the argument you want to change.
+- Local `Ty` synonyms used as `Code` indices must be `abbrev`, not `def`
+  (precedents: `SatTy`, `PlacedTy`); at `def` transparency `rw` fails to match
+  across the synonym.
+
+### Stating things so `rw` does not have to
+
+- State a decoded family's shape as a **quantifier translation**
+  (`forall_mem_family : (∀ S ∈ (decodeX …).family, P S) ↔ ∀ q ∈ …, P (…)`), not
+  as a list equality to be rewritten with: prove it by `have h : … := Iff.rfl`
+  down into the raw concrete lists first, then rewrite there. Rewriting a
+  `decodeX (code.eval x)`-flavored list equation *in place* unfolds `Ty.denote`
+  and leaves the goal ill-typed for every later tactic.
+- Closed forms with *computed* element indices (`(p + 1) % k`) should read
+  elements with `getD`, not `getElem`: the index is then a plain `ℕ` argument,
+  so `rw`/`omega` work on it without motive trouble, and `List.getElem_eq_getD`
+  converts at the end (precedent: `cycleOf_eq`).
+
+### `decide` and `Decidable`
+
+- Never rewrite selectively inside `decide`'s Prop argument (`simp only` with
+  projection lemmas, say): simp skips the `Decidable` *instance* argument, the
+  term desyncs internally, and afterwards nothing — `rw`, `simp`, `kabstract` —
+  matches it. Keep composite forms (`Prod.map …`) uniform instead, resolve a
+  Bool `ite` by rewriting the whole `decide …` atom via
+  `decide_eq_true`/`decide_eq_false`, and let the closing `rfl` absorb the
+  defeq projections.
+- `decide` cannot prove a goal mentioning free variables: reduce with
+  `simp [theRelevantFunction]` first, and let `decide` handle only closed
+  numeric facts.
+- `decide` of a bounded `∀ _ ∈ l.zipIdx …` can fail `Decidable` synthesis
+  outright (an elaboration-order metavariable in the `Membership` instance);
+  state list predicates Bool-natively with `List.all` and reason via
+  `List.all_eq_true`.
+- `∀ a b c d : Fin 3, …` overruns `Decidable` synthesis — do `Fin` pigeonhole
+  through `.isLt` and `omega` (`fin3_pin`).
+- `Code.branch` yields a *Bool*-conditioned `ite`; relating it to a `Prop` `ite`
+  (a closed form like `next_val`) fails `rw`'s motive check on the `Decidable`
+  instance. Split with `by_cases` and close each side by
+  `if_pos (decide_eq_true h)` / `if_neg`.
+
+### `simp`, `omega`, and mathlib shapes
+
+- `simp only [foo_iff]` on an `↔` goal rewrites **both** sides, so witnesses
+  afterwards must be supplied in the rewritten form (`Or.inl ⟨_, _, rfl⟩`
+  rather than the membership lemma). Conversely `rw` with an iff cannot fire
+  under a binder — `∃ T ∈ S, …` needs `simp only`.
+- `omega` ignores hypotheses over variables typed `Ty.nat.denote` (reducible ≠
+  syntactic `ℕ`).
+- `simp` will not rewrite inside instance arguments — use term-mode defeq
+  (`Fintype.card_fin _`, plain `exact`) instead.
+- mathlib's `isClique_compl`/`isIndepSet_compl` take `G` explicitly, so
+  dot-notation `.mp` fails on them — write `(isClique_compl G).mp`.
+
+## Adding a `Code` primitive
+
+Rare, and deliberately expensive. A new constructor needs: the constructor with
+a docstring saying *why it cannot break the blanket theorem*, an `eval` case, a
+`cost` case charging at least the naive interpreter's work, a private
+`..._case` lemma stated over plain `ℕ` (so the induction case closes by
+`exact`, as for `natAdd_case`), and its case in `cost_size_le_polyBound`.
+
+Prefer deriving: `Code.powEnum` is a derived combinator precisely so that only
+`natPowLen` (`b ^ l.length`) had to be trusted. The rule an aggregate must
+satisfy is that its output size is bounded by the input's bit content — which
+is why there is no general fold and no value-indexed exponentiation.

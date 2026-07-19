@@ -99,6 +99,8 @@ flowchart LR
     IS["INDEPENDENT SET"]
     VC["VERTEX COVER"]
     DS["DOMINATING SET"]
+    COL["K-COLORABILITY"]
+    COL3["3-COLORABILITY"]
   end
   subgraph Sets
     SC["SET COVER"]
@@ -131,6 +133,9 @@ flowchart LR
   CLIQUE -. ✓ .-> SP
   VC -- ✓ --> SS
   SS -- ✓ --> PART
+  SAT -- ✓ --> COL3
+  SAT3 -. ✓ .-> COL3
+  COL3 -- ✓ --> COL
 ```
 
 - **SAT** ([`Logic/Sat.lean`](HardnessReductions/Logic/Sat.lean)) — the root
@@ -156,6 +161,32 @@ flowchart LR
   — hard from VERTEX COVER ✓ (edge-vertex gadget; the certificate redoes the
   argument directly on concrete graphs, since duplicate edges rule out
   transporting the abstract one).
+- **GRAPH K-COLORABILITY** and **GRAPH 3-COLORABILITY**
+  ([`Graph/Colorability.lean`](HardnessReductions/Graph/Colorability.lean),
+  [`Graph/Colorability3/FromSat.lean`](HardnessReductions/Graph/Colorability3/FromSat.lean),
+  [`FromSat/Code.lean`](HardnessReductions/Graph/Colorability3/FromSat/Code.lean),
+  [`FromSat/Adequacy.lean`](HardnessReductions/Graph/Colorability3/FromSat/Adequacy.lean))
+  — 3-COLORABILITY is hard from SAT ✓, and hence from 3SAT ✓; K-COLORABILITY is
+  hard from 3-COLORABILITY by weakening ✓ (a program tests the palette size, as
+  the 3SAT → SAT weakening tests clause width). The two problems ask different
+  questions of one Garey–Johnson instance (a graph and a number, the number
+  being the palette size), so they share `GraphThresholdInstance` and its
+  encoding, and 3-COLORABILITY is the `k = 3` restriction, promoted to its own
+  entry as 3SAT is. The construction is the palette gadget: a `T`/`F`/`B`
+  triangle names the three colours, a polarity pair per variable *is* the
+  assignment, and a chain of OR components per clause checks it. Unusually for
+  this reduction it starts from *unrestricted* SAT: seeding each clause's chain
+  at a fresh vertex forced to `F`'s colour, instead of at the clause's first
+  literal, makes clauses of every width — including the empty clause, which
+  completes the palette to a `K₄` — uniform, with no width restriction and no
+  case split. The chain is described positionally rather than recursively,
+  which is what lets the certificate be a straight-line enumeration: the
+  occurrence list carries each occurrence's position within its clause and its
+  clause's width, so "opens the chain" and "closes it" are arithmetic rather
+  than a prefix-sum scan the language cannot express. Occurrences form a
+  *sigma* of `Fin`s rather than a rectangle — clauses differ in width — so the
+  numbering is mathlib's `finSigmaFinEquiv` rather than a mixed radix, and its
+  injectivity comes free.
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
   — hard from VERTEX COVER ✓ (cover the edges by vertex stars).
 - **HITTING SET** ([`Sets/HittingSet.lean`](HardnessReductions/Sets/HittingSet.lean))
@@ -193,12 +224,13 @@ flowchart LR
 - **PARTITION** ([`Numbers/Partition.lean`](HardnessReductions/Numbers/Partition.lean))
   — hard from SUBSET SUM ✓.
 
-Fourteen problems and twenty-six reductions, all twenty-six certified end to end. The
-correctness graph and the certified-reduction graph — the subgraph of ✓
-edges — are deliberately tracked as distinct objects, and as of now they
-coincide: every hardness proof in the catalog carries a certificate. The
-certified graph is closed under composition, because certified reductions
-compose — the certificate of a composite is the composite program.
+Sixteen problems and thirty reductions, all of them certified end to end. The
+correctness graph and the certified-reduction graph — the subgraph of ✓ edges —
+are deliberately tracked as distinct objects, and they currently coincide;
+keeping them equal is the standing milestone, so a new entry lands with its
+certificate or acquires one before the next entry starts. The certified graph
+is closed under composition, because certified reductions compose — the
+certificate of a composite is the composite program.
 
 ## What exactly is proven
 
@@ -284,6 +316,12 @@ lake build
 
 CI builds every push. API documentation is generated with doc-gen4 and
 published at <https://dominikpeters.github.io/HardnessReductionsLean/>.
+
+Three documents carry the working conventions:
+[`CLAUDE.md`](CLAUDE.md) for the architecture and file layout,
+[`STYLE.md`](STYLE.md) for how to state a reduction, build a gadget, write a
+certificate annex, and get past the tactic failures that recur here, and
+[`ROADMAP.md`](ROADMAP.md) for what is next.
 
 ## Roadmap
 

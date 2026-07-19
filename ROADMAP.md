@@ -1,17 +1,16 @@
 # Roadmap
 
 The prioritized work queue. When an item lands, delete it here; distilled
-style rules go to `CLAUDE.md`, outward-facing summaries to `README.md`.
+style rules go to `STYLE.md`, outward-facing summaries to `README.md`.
 Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-19.
 
-Current state: fourteen problems and twenty-six reductions, **all twenty-six
-certified end to end** — the certified subgraph reached the whole graph on
-2026-07-19 with the bounded-occurrence 3SAT certificates, and 3-DIMENSIONAL
-MATCHING, EXACT COVER BY 3-SETS, HITTING SET and SET PACKING all landed with
-their certificates the same day. The standing milestone is to keep it that way
-as the catalog grows.
+Current state: sixteen problems and thirty reductions, **all of them certified
+end to end**. The certified subgraph is again the whole graph: GRAPH
+K-COLORABILITY and GRAPH 3-COLORABILITY landed with their mathematical layer
+only on 2026-07-19 and acquired their certificates the same day. The standing
+milestone is that the two graphs coincide; keep it that way.
 
 ## How items are ordered
 
@@ -50,12 +49,10 @@ Roughly in order:
    restriction] ← NAE3SAT: a new Logic entry plus the first genuinely
    quantitative graph problem, in the smallest dose (unit weights; the
    weighted version can wait for a weights convention).
-2. **GRAPH 3-COLORABILITY** [GT4] ← 3SAT: the certificate needs nothing new
-   (graph → graph); the novelty is the problem statement (existence of a
-   proper coloring — mathlib has `SimpleGraph.Coloring`).
-3. **CLIQUE COVER** [GT17] ← 3-COLORABILITY: complement construction; the
-   certified `complementCode` is reusable as-is.
-4. **KNAPSACK (0-1 decision form)** [MP9] ← SUBSET SUM: near-trivial filler;
+2. **CLIQUE COVER** [GT17] ← 3-COLORABILITY: complement construction; the
+   certified `complementCode` is reusable as-is. Unblocked — 3-COLORABILITY
+   has landed with its certificate, so the source is certified.
+3. **KNAPSACK (0-1 decision form)** [MP9] ← SUBSET SUM: near-trivial filler;
    first two-list `Numbers/` instance type.
 
 ## P2 — the big constructions
