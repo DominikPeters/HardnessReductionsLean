@@ -94,13 +94,11 @@ for a cost model designed to be honest (see the size discipline below).
 ## The catalog
 
 Reductions are filed under their **target** problem — each is a proof that the
-target is hard. Solid arrows are direct constructions, ✓ marks reductions
-certified in the `Code` layer, and dotted arrows are one-line compositions.
-Eight further edges exist in the library but are omitted from the picture to
-keep it readable: seven one-line composites (six with source SAT, plus
-VERTEX COVER → CLIQUE) and the weakening 3SAT → SAT. All eight are certified —
-composites of certified reductions are certified, and the weakening is an
-instance of `CertifiedReduction.ofRestrict` (its width test is a program).
+target is hard, and every reduction in the catalog is certified in the `Code`
+layer. The picture keeps one arrow per construction; fifteen further edges
+exist in the library as one-line derivations — composites, and the weakening
+3SAT → SAT (an instance of `CertifiedReduction.ofRestrict`, whose width test
+is a program) — and are omitted to keep it readable.
 
 ```mermaid
 flowchart LR
@@ -131,64 +129,57 @@ flowchart LR
     PART["PARTITION"]
     KNAP["KNAPSACK"]
   end
-  SAT -- ✓ --> SAT3
-  SAT -- ✓ --> OCC3
-  SAT3 -. ✓ .-> OCC3
-  SAT -- ✓ --> M3D
-  SAT3 -. ✓ .-> M3D
-  M3D -- ✓ --> X3C
-  SAT -. ✓ .-> X3C
-  SAT3 -. ✓ .-> X3C
-  SAT -- ✓ --> CLIQUE
-  CLIQUE -- ✓ --> IS
-  IS -- ✓ --> CLIQUE
-  IS -- ✓ --> VC
-  VC -- ✓ --> IS
-  VC -- ✓ --> DS
-  VC -- ✓ --> SC
-  VC -- ✓ --> HS
-  IS -- ✓ --> SP
-  CLIQUE -. ✓ .-> SP
-  VC -- ✓ --> SS
-  SS -- ✓ --> PART
-  SS -- ✓ --> KNAP
-  SAT3 -- ✓ --> NAE3
-  SAT -- ✓ --> COL3
-  SAT3 -. ✓ .-> COL3
-  COL3 -- ✓ --> COL
-  COL -- ✓ --> CC
-  COL3 -. ✓ .-> CC
+  SAT --> SAT3
+  SAT --> OCC3
+  SAT --> M3D
+  M3D --> X3C
+  SAT --> CLIQUE
+  CLIQUE --> IS
+  IS --> CLIQUE
+  IS --> VC
+  VC --> IS
+  VC --> DS
+  VC --> SC
+  VC --> HS
+  IS --> SP
+  VC --> SS
+  SS --> PART
+  SS --> KNAP
+  SAT3 --> NAE3
+  SAT --> COL3
+  COL3 --> COL
+  COL --> CC
 ```
 
 - **SAT** ([`Logic/Sat.lean`](HardnessReductions/Logic/Sat.lean)) — the root
   of the catalog.
 - **3SAT** ([`Logic/Sat3.lean`](HardnessReductions/Logic/Sat3.lean)) — hard
-  from SAT ✓ (clause splitting along a chain of fresh variables).
+  from SAT (clause splitting along a chain of fresh variables).
 - **3SAT with clauses of length 2 or 3 and at most 3 occurrences per
   variable** ([`Logic/Sat3/BoundedOcc.lean`](HardnessReductions/Logic/Sat3/BoundedOcc.lean))
-  — hard from SAT ✓ and from 3SAT ✓ (one fresh variable per occurrence,
+  — hard from SAT and from 3SAT (one fresh variable per occurrence,
   linked by an implication cycle). Length-2 clauses are essential: by
   Tovey's theorem, the exactly-length-3 variant is always satisfiable.
 - **NOT-ALL-EQUAL 3SAT** ([`Logic/Nae3Sat.lean`](HardnessReductions/Logic/Nae3Sat.lean))
-  — hard from 3SAT ✓ (one fresh variable per clause plus one global variable
+  — hard from 3SAT (one fresh variable per clause plus one global variable
   standing in for the constant `false`). Its restriction is clause width
   *exactly* three, where 3SAT's is at most three: each entry states the
   sharpest restriction its own construction delivers.
 - **CLIQUE** ([`Graph/Clique.lean`](HardnessReductions/Graph/Clique.lean)) —
-  hard from SAT ✓, from INDEPENDENT SET ✓, from VERTEX COVER ✓.
+  hard from SAT, from INDEPENDENT SET, from VERTEX COVER.
 - **INDEPENDENT SET** ([`Graph/IndepSet.lean`](HardnessReductions/Graph/IndepSet.lean))
-  — hard from CLIQUE ✓, from VERTEX COVER ✓, from SAT ✓.
+  — hard from CLIQUE, from VERTEX COVER, from SAT.
 - **VERTEX COVER** ([`Graph/VertexCover.lean`](HardnessReductions/Graph/VertexCover.lean))
-  — hard from INDEPENDENT SET ✓, from SAT ✓.
+  — hard from INDEPENDENT SET, from SAT.
 - **DOMINATING SET** ([`Graph/DominatingSet.lean`](HardnessReductions/Graph/DominatingSet.lean))
-  — hard from VERTEX COVER ✓ (edge-vertex gadget).
+  — hard from VERTEX COVER (edge-vertex gadget).
 - **GRAPH K-COLORABILITY** and **GRAPH 3-COLORABILITY**
   ([`Graph/Colorability.lean`](HardnessReductions/Graph/Colorability.lean),
   [`Graph/Colorability3/FromSat.lean`](HardnessReductions/Graph/Colorability3/FromSat.lean),
   [`FromSat/Code.lean`](HardnessReductions/Graph/Colorability3/FromSat/Code.lean),
   [`FromSat/Adequacy.lean`](HardnessReductions/Graph/Colorability3/FromSat/Adequacy.lean))
-  — 3-COLORABILITY is hard from SAT ✓, and hence from 3SAT ✓; K-COLORABILITY is
-  hard from 3-COLORABILITY by weakening ✓ (a program tests the palette size, as
+  — 3-COLORABILITY is hard from SAT, and hence from 3SAT; K-COLORABILITY is
+  hard from 3-COLORABILITY by weakening (a program tests the palette size, as
   the 3SAT → SAT weakening tests clause width). The two problems ask different
   questions of one Garey–Johnson instance — a graph and a number, the number
   read as the palette size — so they share `GraphThresholdInstance`, and
@@ -201,8 +192,8 @@ flowchart LR
   which completes the palette to a `K₄` — uniform, with no width restriction
   and no case split.
 - **CLIQUE COVER** ([`Graph/CliqueCover.lean`](HardnessReductions/Graph/CliqueCover.lean))
-  — hard from K-COLORABILITY ✓ (complementation), and hence from
-  3-COLORABILITY ✓ and SAT ✓. Garey–Johnson call it PARTITION INTO CLIQUES
+  — hard from K-COLORABILITY (complementation), and hence from
+  3-COLORABILITY and SAT. Garey–Johnson call it PARTITION INTO CLIQUES
   [GT15]; it is the third catalog entry asking a question of the graph-plus-
   number instance. A clique of `Gᶜ` is an independent set of `G`, so splitting
   `Gᶜ` into `k` cliques is colouring `G` with `k` colours. The predicate is
@@ -210,43 +201,41 @@ flowchart LR
   defining it the second way would make the reduction true by definition and
   prove nothing.
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
-  — hard from VERTEX COVER ✓ (cover the edges by vertex stars).
+  — hard from VERTEX COVER (cover the edges by vertex stars).
 - **HITTING SET** ([`Sets/HittingSet.lean`](HardnessReductions/Sets/HittingSet.lean))
-  — hard from VERTEX COVER ✓ (a vertex cover *is* a hitting set of the edge
+  — hard from VERTEX COVER (a vertex cover *is* a hitting set of the edge
   system). SET COVER's dual, over the same instance type: the two problem
   statements are each other's with the roles of positions and elements
   exchanged.
 - **SET PACKING** ([`Sets/SetPacking.lean`](HardnessReductions/Sets/SetPacking.lean))
-  — hard from INDEPENDENT SET ✓ and from CLIQUE ✓. The construction is the
+  — hard from INDEPENDENT SET and from CLIQUE. The construction is the
   *same* vertex-star system that SET COVER uses, read the other way round: two
   distinct vertices are non-adjacent exactly when their stars are disjoint.
   Composed with complementation, CLIQUE → SET PACKING is Karp's original
   reduction, whose ground elements are the non-edges.
 - **3-DIMENSIONAL MATCHING** ([`Sets/Matching3D.lean`](HardnessReductions/Sets/Matching3D.lean))
-  — hard from SAT ✓ and from 3SAT ✓ (Garey–Johnson's truth-setting /
+  — hard from SAT and from 3SAT (Garey–Johnson's truth-setting /
   satisfaction-testing / garbage-collection construction, the catalog's first
   genuinely multi-part gadget).
 - **EXACT COVER BY 3-SETS** ([`Sets/ExactCover3.lean`](HardnessReductions/Sets/ExactCover3.lean))
-  — hard from 3-DIMENSIONAL MATCHING ✓, and hence from SAT ✓ and 3SAT ✓ (merge
+  — hard from 3-DIMENSIONAL MATCHING, and hence from SAT and 3SAT (merge
   the three coordinate sets into a disjoint union; the sets are automatically
   3-element because the three coordinates land in three different summands).
 - **SUBSET SUM** ([`Numbers/SubsetSum.lean`](HardnessReductions/Numbers/SubsetSum.lean))
-  — hard from VERTEX COVER ✓ (Karp's base-4 digit construction).
+  — hard from VERTEX COVER (Karp's base-4 digit construction).
 - **PARTITION** ([`Numbers/Partition.lean`](HardnessReductions/Numbers/Partition.lean))
-  — hard from SUBSET SUM ✓.
+  — hard from SUBSET SUM.
 - **KNAPSACK** ([`Numbers/Knapsack.lean`](HardnessReductions/Numbers/Knapsack.lean))
-  — hard from SUBSET SUM ✓ (sizes and values both the given numbers, so the
+  — hard from SUBSET SUM (sizes and values both the given numbers, so the
   capacity bounds from above exactly what the goal bounds from below).
 
 Nineteen problems and thirty-five reductions, all of them certified end to
-end. The
-correctness graph and the certified-reduction graph — the subgraph of ✓ edges —
-are deliberately tracked as distinct objects, and they currently coincide;
-keeping them equal is the standing milestone, so a new entry lands with its
-certificate or acquires one before the next entry starts. The certified graph
-is closed under composition, because certified reductions compose — the
-certificate of a composite is the composite program. Every entry additionally
-carries its representation theorems (`<Domain>/Representation.lean`, all four
+end. Keeping the correctness catalog and the certified catalog equal is the
+standing milestone — the library's thesis is that certification is cheap
+enough to be universal — so a new entry lands with its certificate or
+acquires one before the next entry starts. Certified reductions compose (the
+certificate of a composite is the composite program), and every entry carries
+its representation theorems (`<Domain>/Representation.lean`, all four
 domains): each abstract problem reduces to its concrete encoding and back, so
 the certified pipeline's conclusions transfer to the abstract problems by
 composition.
@@ -260,7 +249,7 @@ For every reduction in the catalog:
   thresholds exceeding the vertex count). There are no well-formedness side
   conditions and no "WLOG".
 
-For the certified reductions, additionally:
+For the certified reductions — today, all of them — additionally:
 
 - the instance map is a program of the `Code` language, correct with respect
   to total decoding of concrete instances, and therefore of polynomially
