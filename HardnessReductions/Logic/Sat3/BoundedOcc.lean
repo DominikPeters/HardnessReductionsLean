@@ -45,6 +45,78 @@ theorem CNF.varOccs_flatMap [DecidableEq V] {ι : Type*} (t : List ι)
     rw [List.flatMap_cons, List.map_cons, List.sum_cons, ← ih]
     exact CNF.varOccs_append ..
 
+/-- Occurrence counts of a relabeled formula, as counts on the original: the
+relabeled formula counts a label `w` wherever the original carries a variable
+that `f` sends to `w`. -/
+theorem CNF.varOccs_relabel_eq_countP [DecidableEq W] (f : V → W) (φ : CNF V)
+    (w : W) :
+    (φ.relabel f).varOccs w
+      = (φ.map fun c ↦ c.countP fun l ↦ decide (f l.var = w)).sum := by
+  unfold CNF.varOccs CNF.relabel
+  rw [List.map_map]
+  refine congrArg List.sum (List.map_congr_left fun c _ ↦ ?_)
+  rw [Function.comp_apply, List.countP_map]
+  rfl
+
+/-- A variable that does not occur is counted zero times. -/
+theorem CNF.varOccs_eq_zero_of_notMem [DecidableEq V] {φ : CNF V} {v : V}
+    (hv : v ∉ φ.vars) : φ.varOccs v = 0 := by
+  refine List.sum_eq_zero fun n hn ↦ ?_
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hn
+  exact List.countP_eq_zero.mpr fun l hl h ↦
+    hv (of_decide_eq_true h ▸ CNF.mem_vars hc hl)
+
+/-- A label carried by no occurring variable is counted zero times in the
+relabeled formula. -/
+theorem CNF.varOccs_relabel_eq_zero [DecidableEq W] {f : V → W} {φ : CNF V}
+    {w : W} (hw : ∀ v ∈ φ.vars, f v ≠ w) : (φ.relabel f).varOccs w = 0 := by
+  rw [CNF.varOccs_relabel_eq_countP]
+  refine List.sum_eq_zero fun n hn ↦ ?_
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hn
+  exact List.countP_eq_zero.mpr fun l hl h ↦
+    hw l.var (CNF.mem_vars hc hl) (of_decide_eq_true h)
+
+/-- At the label of an occurring variable, the relabeled count is that
+variable's own count — provided `f` separates the occurring variables. -/
+theorem CNF.varOccs_relabel_of_mem [DecidableEq V] [DecidableEq W] {f : V → W}
+    {φ : CNF V} (hf : Set.InjOn f φ.vars) {v : V} (hv : v ∈ φ.vars) :
+    (φ.relabel f).varOccs (f v) = φ.varOccs v := by
+  rw [CNF.varOccs_relabel_eq_countP]
+  unfold CNF.varOccs
+  refine congrArg List.sum (List.map_congr_left fun c hc ↦ ?_)
+  refine List.countP_congr fun l hl ↦ ?_
+  have hlv : l.var ∈ φ.vars := CNF.mem_vars hc hl
+  simp only [decide_eq_true_eq]
+  exact ⟨fun h ↦ hf hlv hv h, fun h ↦ congrArg f h⟩
+
+/-- **Relabeling preserves and reflects every occurrence bound**, provided the
+map separates the occurring variables. Reflection needs the two lemmas above
+together: a label carried by no occurring variable is counted zero times, and
+a variable that does not occur is itself counted zero times, so neither side
+can hide an excess from the other.
+
+This is the form a representation theorem needs; the corollary
+`CNF.varOccs_relabel_le` is the one gadget certificates use, transporting an
+occurrence bound across the realization of tagged fresh names as numbers. -/
+theorem CNF.forall_varOccs_relabel_le [DecidableEq V] [DecidableEq W] {f : V → W}
+    {φ : CNF V} (hf : Set.InjOn f φ.vars) (m : ℕ) :
+    (∀ w, (φ.relabel f).varOccs w ≤ m) ↔ ∀ v, φ.varOccs v ≤ m := by
+  classical
+  constructor
+  · intro h v
+    by_cases hv : v ∈ φ.vars
+    · rw [← CNF.varOccs_relabel_of_mem hf hv]
+      exact h _
+    · rw [CNF.varOccs_eq_zero_of_notMem hv]
+      exact Nat.zero_le m
+  · intro h w
+    by_cases hw : ∃ v ∈ φ.vars, f v = w
+    · obtain ⟨v, hv, rfl⟩ := hw
+      rw [CNF.varOccs_relabel_of_mem hf hv]
+      exact h v
+    · rw [CNF.varOccs_relabel_eq_zero (fun v hv hfv ↦ hw ⟨v, hv, hfv⟩)]
+      exact Nat.zero_le m
+
 /-- Relabeling along an injection cannot increase occurrence counts: `f v`
 occurs in the relabeled formula exactly as often as `v` in the original, and
 labels outside the range of `f` do not occur at all. This is what transports
@@ -52,27 +124,8 @@ the occurrence bound of a gadget across the realization of its tagged fresh
 names as numbers. -/
 theorem CNF.varOccs_relabel_le [DecidableEq V] [DecidableEq W] {f : V → W}
     (hf : Function.Injective f) {φ : CNF V} {m : ℕ}
-    (h : ∀ v, φ.varOccs v ≤ m) (w : W) : (φ.relabel f).varOccs w ≤ m := by
-  have hrw : (φ.relabel f).varOccs w
-      = (φ.map fun c ↦ c.countP fun l ↦ decide (f l.var = w)).sum := by
-    unfold CNF.varOccs CNF.relabel
-    rw [List.map_map]
-    refine congrArg List.sum (List.map_congr_left fun c _ ↦ ?_)
-    rw [Function.comp_apply, List.countP_map]
-    rfl
-  by_cases hw : ∃ v, f v = w
-  · obtain ⟨v, rfl⟩ := hw
-    have hv : (φ.map fun c ↦ c.countP fun l ↦ decide (f l.var = f v)).sum
-        = φ.varOccs v := by
-      unfold CNF.varOccs
-      refine congrArg List.sum (List.map_congr_left fun c _ ↦ ?_)
-      exact List.countP_congr fun l _ ↦ by simp [hf.eq_iff]
-    rw [hrw, hv]
-    exact h v
-  · rw [hrw, List.sum_eq_zero fun x hx ↦ ?_]
-    · exact Nat.zero_le m
-    · obtain ⟨c, -, rfl⟩ := List.mem_map.mp hx
-      exact List.countP_eq_zero.mpr fun l _ hl ↦ hw ⟨l.var, of_decide_eq_true hl⟩
+    (h : ∀ v, φ.varOccs v ≤ m) (w : W) : (φ.relabel f).varOccs w ≤ m :=
+  (CNF.forall_varOccs_relabel_le hf.injOn m).mpr h w
 
 /-- 3SAT, restricted to clauses of length *two or three* with every variable
 occurring at most three times — the bounded-occurrence version of 3SAT, in

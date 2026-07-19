@@ -1,6 +1,7 @@
 import Mathlib.Data.List.Basic
 import Mathlib.Data.List.Dedup
 import Mathlib.Data.List.ProdSigma
+import Mathlib.Data.Set.Function
 import Mathlib.Logic.Function.Basic
 import HardnessReductions.Core
 
@@ -99,6 +100,18 @@ offer, so the tags must be realized as numbers. Relabeling along an injection
 is the passage between the two views, and it changes nothing that either
 problem can see: widths are untouched and satisfiability is preserved. -/
 
+/-- The variables *occurring* in a formula. A formula is a finite object, so
+this is a finite set however large `V` is — which is what makes a concrete
+encoding possible at all: only these variables need labels. `cnfVars` is the
+computable listing of exactly this set (`mem_cnfVars_iff`). -/
+def CNF.vars (φ : CNF V) : Set V :=
+  {v | ∃ c ∈ φ, ∃ l ∈ c, l.var = v}
+
+/-- The variable of a literal of a clause of `φ` occurs in `φ`. -/
+theorem CNF.mem_vars {φ : CNF V} {c : Clause V} (hc : c ∈ φ) {l : Literal V}
+    (hl : l ∈ c) : l.var ∈ φ.vars :=
+  ⟨c, hc, l, hl, rfl⟩
+
 /-- Rename the variable of a literal along `f`. -/
 def Literal.relabel (f : V → W) (l : Literal V) : Literal W :=
   ⟨f l.var, l.polarity⟩
@@ -131,15 +144,22 @@ theorem CNF.width_relabel {f : V → W} {φ : CNF V} {n : ℕ} (h : ∀ c ∈ φ
     ∀ c ∈ φ.relabel f, c.length ≤ n :=
   CNF.forall_length_relabel (P := (· ≤ n)).mpr h
 
-/-- Relabeling along an *injective* map preserves and reflects satisfiability.
+/-- Relabeling preserves and reflects satisfiability as soon as the map is
+injective *on the variables that occur* — nothing is asked of it elsewhere,
+since the formula cannot see the difference.
 
-Reflection is free — precompose the assignment with `f`. Preservation needs
-injectivity: a satisfying assignment of `φ` is transported along `f` by
-`Function.extend`, which agrees with it on the image exactly because `f` is
-injective. (Without injectivity the statement is false: collapsing a variable
-with its negation makes `[[x], [¬y]]` unsatisfiable.) -/
-theorem CNF.satisfiable_relabel {f : V → W} (hf : Function.Injective f) (φ : CNF V) :
-    (φ.relabel f).Satisfiable ↔ φ.Satisfiable := by
+Reflection is free — precompose the assignment with `f`. Preservation needs the
+injectivity: a satisfying assignment of `φ` is transported along `f` by reading
+each label back to the unique occurring variable carrying it. (Without
+injectivity on `φ.vars` the statement is false: collapsing a variable with its
+negation makes `[[x], [¬y]]` unsatisfiable.)
+
+This is the form a *representation* theorem needs, where the labelling is the
+position in a list of the occurring variables and so is defined — but not
+injective — on all of `V`. Gadget certificates, whose naming maps are injective
+outright, use the corollary `CNF.satisfiable_relabel`. -/
+theorem CNF.satisfiable_relabel_of_injOn {f : V → W} {φ : CNF V}
+    (hf : Set.InjOn f φ.vars) : (φ.relabel f).Satisfiable ↔ φ.Satisfiable := by
   classical
   constructor
   · rintro ⟨τ, hτ⟩
@@ -148,13 +168,24 @@ theorem CNF.satisfiable_relabel {f : V → W} (hf : Function.Injective f) (φ : 
     obtain ⟨l₀, hl₀, rfl⟩ := List.mem_map.mp hl
     exact ⟨l₀, hl₀, hh⟩
   · rintro ⟨σ, hσ⟩
-    refine ⟨Function.extend f σ (fun _ ↦ false), fun c hc ↦ ?_⟩
+    refine ⟨fun w ↦ if h : ∃ v ∈ φ.vars, f v = w then σ h.choose else false,
+      fun c hc ↦ ?_⟩
     obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
     obtain ⟨l, hl, hh⟩ := hσ d hd
     refine ⟨l.relabel f, List.mem_map_of_mem hl, ?_⟩
-    change Function.extend f σ (fun _ ↦ false) (f l.var) = l.polarity
-    rw [hf.extend_apply]
+    have hv : l.var ∈ φ.vars := CNF.mem_vars hd hl
+    have hex : ∃ v ∈ φ.vars, f v = f l.var := ⟨l.var, hv, rfl⟩
+    change (if h : ∃ v ∈ φ.vars, f v = f l.var then σ h.choose else false)
+      = l.polarity
+    rw [dif_pos hex, hf hex.choose_spec.1 hv hex.choose_spec.2]
     exact hh
+
+/-- Relabeling along an *injective* map preserves and reflects satisfiability:
+the corollary of `CNF.satisfiable_relabel_of_injOn` that gadget certificates
+use, their naming maps being injective on all of `V`. -/
+theorem CNF.satisfiable_relabel {f : V → W} (hf : Function.Injective f) (φ : CNF V) :
+    (φ.relabel f).Satisfiable ↔ φ.Satisfiable :=
+  CNF.satisfiable_relabel_of_injOn hf.injOn
 
 /-- The type of literal occurrences of a CNF formula: a clause index together
 with a position inside that clause. Gadget reductions use occurrences as fresh
@@ -216,6 +247,18 @@ theorem mem_cnfVars [DecidableEq V] {φ : CNF V} {c : Clause V} (hc : c ∈ φ)
 /-- `cnfVars` has no duplicates. -/
 theorem nodup_cnfVars [DecidableEq V] (φ : CNF V) : (cnfVars φ).Nodup :=
   List.nodup_dedup _
+
+/-- `cnfVars` lists exactly the occurring variables: it is the computable face
+of `CNF.vars`, and nothing else is on it. Keeping the two tied means a
+construction may index by the list and reason about the set. -/
+theorem mem_cnfVars_iff [DecidableEq V] {φ : CNF V} {v : V} :
+    v ∈ cnfVars φ ↔ v ∈ φ.vars := by
+  constructor
+  · intro hv
+    obtain ⟨o, -, rfl⟩ := List.mem_map.mp (List.mem_dedup.mp hv)
+    exact CNF.mem_vars (List.getElem_mem o.1.isLt) (CNF.occLit_mem φ o)
+  · rintro ⟨c, hc, l, hl, rfl⟩
+    exact mem_cnfVars hc hl
 
 /-! ### Variable slots
 
