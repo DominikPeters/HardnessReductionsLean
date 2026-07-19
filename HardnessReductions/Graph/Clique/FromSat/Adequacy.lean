@@ -20,17 +20,27 @@ open SatCliqueCode
 
 /-! ## Spec lemmas: the program's evaluation as plain list operations -/
 
-/-- The clause blocks of the occurrence list: for each clause (in order), its
-literals tagged with the clause index. -/
-def occsBlocks (x : SatTy.denote) : List (List OccTy.denote) :=
-  x.zipIdx.map fun p ↦ p.1.map fun l ↦ (p.2, l)
-
 /-- The occurrence list produced by `occs`: the literals of each clause tagged
 with the clause index, in clause-by-clause order. -/
 def occsList (x : SatTy.denote) : List OccTy.denote :=
-  (occsBlocks x).flatten
+  (x.zipIdx.map fun p ↦ p.1.map fun l ↦ (p.2, l)).flatten
 
 theorem occs_eval (x : SatTy.denote) : occs.eval x = occsList x := rfl
+
+/-- This reduction needs no more of an occurrence than its clause index and
+its literal, so its list is the shared enumeration (`occPosList`) with the
+position data dropped. Stated as an equation rather than taken as the
+definition, because the definition above is what the program computes *on the
+nose*, and several proofs below rely on that. Everything this file needs about
+the occurrence list is inherited through this one equation. -/
+theorem occsList_eq_map (x : SatTy.denote) :
+    occsList x = (occPosList x).map fun q ↦ (q.1.1, q.2.2) := by
+  rw [occsList, occPosList, occPosBlocks, List.map_flatten, List.map_map]
+  refine congrArg List.flatten (List.map_congr_left fun p _ ↦ ?_)
+  simp only [Function.comp_def, List.map_map]
+  conv_lhs => rw [← List.zipIdx_map_fst 0 p.1]
+  rw [List.map_map]
+  rfl
 
 theorem edges_eval (l : List OccTy.denote) :
     edges.eval l =
@@ -85,54 +95,24 @@ theorem mem_edges_eval {l : List OccTy.denote} {a b : ℕ} :
 
 /-! ## The occurrence list, block by block -/
 
-/-- Blockwise lengths of the occurrence list agree with the clause lengths. -/
-theorem occsBlocks_map_length (x : SatTy.denote) :
-    (occsBlocks x).map List.length = x.map List.length := by
-  apply List.ext_getElem <;> simp [occsBlocks]
-
 theorem length_occsList (x : SatTy.denote) :
     (occsList x).length = (x.map List.length).sum := by
-  rw [occsList, List.length_flatten, occsBlocks_map_length]
+  rw [occsList_eq_map, List.length_map, length_occPosList]
 
 theorem length_decodeSat_φ (x : SatTy.denote) :
     (decodeSat x).φ.length = x.length := by
   simp [decodeSat]
 
 /-- **The key indexing lemma**: position `finSigmaFinEquiv o` of the occurrence
-list holds the clause index and literal of the occurrence `o`. -/
+list holds the clause index and literal of the occurrence `o`. Inherited from
+the shared enumeration, which carries strictly more data. -/
 theorem occsList_getElem?_finSigma (x : SatTy.denote) (o : CNF.Occ (decodeSat x).φ) :
     (occsList x)[(finSigmaFinEquiv o : ℕ)]? =
       some (o.1.val, (((decodeSat x).φ.occLit o).var,
         ((decodeSat x).φ.occLit o).polarity)) := by
-  obtain ⟨i, j⟩ := o
-  have hix : i.val < x.length := length_decodeSat_φ x ▸ i.isLt
-  have hjx : j.val < (x[i.val]'hix).length := by
-    simpa [decodeSat] using j.isLt
-  have hLlen : i.val < (occsBlocks x).length := by
-    simpa [occsBlocks] using hix
-  have hblock : (occsBlocks x)[i.val]'hLlen
-      = (x[i.val]'hix).map fun l ↦ (i.val, l) := by
-    simp [occsBlocks]
-  have hj' : j.val < ((occsBlocks x)[i.val]'hLlen).length := by
-    rw [hblock]; simpa using hjx
-  have hkey := flatten_getElem?_sum_take (occsBlocks x) i.val hLlen j.val hj'
-  have hidx : (finSigmaFinEquiv (⟨i, j⟩ : CNF.Occ (decodeSat x).φ) : ℕ)
-      = (((occsBlocks x).map List.length).take i.val).sum + j.val := by
-    rw [finSigmaFinEquiv_apply]
-    congr 1
-    rw [occsBlocks_map_length,
-      sum_take_eq_sum_fin i.val (x.map List.length) (by simpa using hix.le)]
-    refine Finset.sum_congr rfl fun k _ ↦ ?_
-    simp [decodeSat]
-  have hvar : ((decodeSat x).φ.occLit (⟨i, j⟩ : CNF.Occ (decodeSat x).φ)).var
-      = ((x[i.val]'hix)[j.val]'hjx).1 := by
-    simp [CNF.occLit, decodeSat]
-  have hpol : ((decodeSat x).φ.occLit (⟨i, j⟩ : CNF.Occ (decodeSat x).φ)).polarity
-      = ((x[i.val]'hix)[j.val]'hjx).2 := by
-    simp [CNF.occLit, decodeSat]
-  rw [hidx, hvar, hpol, occsList, hkey]
-  simp only [hblock, List.getElem_map]
-  rfl
+  have hkey := occPosList_getElem?_finSigma x o
+  rw [occsList_eq_map, List.getElem?_map]
+  exact congrArg (Option.map fun q ↦ (q.1.1, q.2.2)) hkey
 
 /-- The number of occurrences equals the number of vertices of the produced
 graph, in the exact `Finset.sum` shape of `finSigmaFinEquiv`'s target. -/
