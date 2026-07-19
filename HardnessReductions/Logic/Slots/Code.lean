@@ -238,5 +238,35 @@ theorem widthsOkTest_eval (x : SatTy.denote) :
     rw [decide_eq_true h1, decide_eq_true h2]
     simp
 
+/-! ## Reading one slot
+
+The two steps inside `slotEntry_eval` that a client building something other
+than a table needs on their own: the program's position agrees with `slotPos`,
+and the clause read at that position is the mathematical layer's `slotLit?`.
+Together they let a client evaluate `Code.listNth` against the clause and land
+directly on `slotLit?`, in both of its branches at once. -/
+
+/-- The program reads the position `slotPos` prescribes. -/
+theorem readPos_eval (x : SatTy.denote) {k : ℕ} (hk : k < (decodeCNF x).length)
+    {t : ℕ} (ht : t < 3) (hkx : k < x.length) :
+    (readPos t).eval (x[k]'hkx, k)
+      = slotPos (decodeCNF x) ((⟨k, hk⟩ : Fin (decodeCNF x).length), ⟨t, ht⟩) := by
+  have hlen : ((decodeCNF x)[k]'hk).length = (x[k]'hkx).length := by
+    rw [getElem_decodeCNF x k hk, List.length_map]
+  have h : (readPos t).eval (x[k]'hkx, k)
+      = if Code.natLt.eval (t, (x[k]'hkx).length) = true then t else 0 := rfl
+  rw [h, natLt_eval, slotPos, hlen]
+  by_cases hc : t < (x[k]'hkx).length
+  · rw [if_pos (decide_eq_true hc), if_pos hc]
+  · rw [if_neg (by simp [hc]), if_neg hc]
+
+/-- The literal a slot reads is the concrete clause read at that position. -/
+theorem slotLit?_eq_getElem? (x : SatTy.denote) {k : ℕ} (hk : k < (decodeCNF x).length)
+    {t : ℕ} (ht : t < 3) (hkx : k < x.length) :
+    slotLit? (decodeCNF x) ((⟨k, hk⟩ : Fin (decodeCNF x).length), ⟨t, ht⟩)
+      = ((x[k]'hkx)[slotPos (decodeCNF x)
+          ((⟨k, hk⟩ : Fin (decodeCNF x).length), ⟨t, ht⟩)]?).map litOf := by
+  rw [slotLit?, getElem_decodeCNF x k hk, List.getElem?_map]
+
 end Cert
 end Hardness
