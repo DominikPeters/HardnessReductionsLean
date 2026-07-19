@@ -110,27 +110,48 @@ theorem IsExactSetCover.image {Z Z' : Type*} [DecidableEq Z']
     have hw : w = e.symm z' := by rw [← hwz, Equiv.symm_apply_apply]
     exact congrArg (Finset.image e) (huniq S₀ ⟨hS₀C, hw ▸ hwS₀⟩)
 
-/-- Renaming the ground set along a bijection preserves yes-instances. -/
+/-- Renaming the ground set along a bijection preserves yes-instances. The
+available sets need only correspond at *cardinality three*: a set of any other
+size is never usable, since the question asks for a cover by 3-sets. -/
 theorem exactCover3_of_equiv {I J : ExactCover3Instance} (e : I.Z ≃ J.Z)
-    (h : ∀ S : Finset I.Z, S ∈ I.sets → S.image e ∈ J.sets) :
+    (h : ∀ S : Finset I.Z, S.card = 3 → S ∈ I.sets → S.image e ∈ J.sets) :
     EXACT_COVER_3 I → EXACT_COVER_3 J := by
   rintro ⟨C, hC, hcard, hex⟩
   refine ⟨C.image (Finset.image e), ?_, ?_, hex.image e⟩
   · intro S hS
     obtain ⟨S₀, hS₀, rfl⟩ := Finset.mem_image.mp hS
-    exact h S₀ (hC hS₀)
+    exact h S₀ (hcard S₀ hS₀) (hC hS₀)
   · intro S hS
     obtain ⟨S₀, hS₀, rfl⟩ := Finset.mem_image.mp hS
     rw [Finset.card_image_of_injective _ e.injective]
     exact hcard S₀ hS₀
 
+/-- **Renaming invariance, in the form the concrete encoding needs**: instances
+whose *3-element* available sets correspond under a bijection of the ground set
+have the same answer, whatever either does with sets of other sizes.
+
+The strengthening over `exactCover3_iff_of_equiv` is what makes X3C
+representable at all. A concrete instance names each available set by three
+element indices, so it can express nothing else; the encoding may therefore
+drop every set of size other than three, and this lemma is the proof that
+dropping them is free. That is precisely the design choice recorded at the top
+of this file — the `card = 3` condition sits in the *question* rather than on
+the instance type — collecting its interest. -/
+theorem exactCover3_iff_of_equiv_card3 {I J : ExactCover3Instance} (e : I.Z ≃ J.Z)
+    (h : ∀ S : Finset I.Z, S.card = 3 → (S ∈ I.sets ↔ S.image e ∈ J.sets)) :
+    EXACT_COVER_3 I ↔ EXACT_COVER_3 J := by
+  refine ⟨exactCover3_of_equiv e fun S hc hS ↦ (h S hc).mp hS,
+    exactCover3_of_equiv e.symm fun S' hc' hS' ↦ ?_⟩
+  have hc : (S'.image e.symm).card = 3 := by
+    rwa [Finset.card_image_of_injective _ e.symm.injective]
+  refine (h (S'.image e.symm) hc).mpr ?_
+  rwa [Finset.image_image, Equiv.self_comp_symm, Finset.image_id]
+
 /-- **Renaming invariance**: instances that agree up to a bijection of the
 ground set have the same answer. -/
 theorem exactCover3_iff_of_equiv {I J : ExactCover3Instance} (e : I.Z ≃ J.Z)
     (h : ∀ S : Finset I.Z, S ∈ I.sets ↔ S.image e ∈ J.sets) :
-    EXACT_COVER_3 I ↔ EXACT_COVER_3 J := by
-  refine ⟨exactCover3_of_equiv e fun S hS ↦ (h S).mp hS,
-    exactCover3_of_equiv e.symm fun S' hS' ↦ (h (S'.image e.symm)).mpr ?_⟩
-  rwa [Finset.image_image, Equiv.self_comp_symm, Finset.image_id]
+    EXACT_COVER_3 I ↔ EXACT_COVER_3 J :=
+  exactCover3_iff_of_equiv_card3 e fun S _ ↦ h S
 
 end Hardness
