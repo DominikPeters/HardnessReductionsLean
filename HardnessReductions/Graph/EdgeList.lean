@@ -1,3 +1,4 @@
+import Mathlib.Combinatorics.SimpleGraph.VertexCover
 import Mathlib.Combinatorics.SimpleGraph.Finite
 
 /-!
@@ -63,6 +64,29 @@ instance edgeListDecidableRel [DecidableEq W] (l : List (W × W)) :
 instance [DecidableEq W] (l : List (W × W)) : DecidableRel (ofEdgeList l).Adj := by
   unfold ofEdgeList
   infer_instance
+
+/-! ## Vertex covers
+
+A cover of a list-presented graph is exactly a set meeting every entry — the
+convenient statement in both directions, since a construction verifies its
+cover family by family and a proof consumes it entry by entry. The `≠` side
+condition on the consuming direction is what a loop entry costs; a gadget that
+emits none never notices it. -/
+
+/-- Meeting every entry of the list is enough to cover the graph. -/
+theorem isVertexCover_ofEdgeList {l : List (W × W)} {c : Set W}
+    (h : ∀ p ∈ l, p.1 ∈ c ∨ p.2 ∈ c) : (ofEdgeList l).IsVertexCover c := by
+  intro u w hadj
+  rcases ((ofEdgeList_adj l u w).mp hadj).2 with hp | hp
+  · exact h _ hp
+  · exact (h _ hp).symm
+
+/-- A cover of the graph meets every entry of the list — every entry that is
+not a loop, the graph having no loops to meet. -/
+theorem mem_or_mem_of_isVertexCover {l : List (W × W)} {c : Set W}
+    (hc : (ofEdgeList l).IsVertexCover c) {u w : W} (hp : (u, w) ∈ l) (hne : u ≠ w) :
+    u ∈ c ∨ w ∈ c :=
+  hc (adj_of_mem_ofEdgeList hne hp)
 
 /-! ## Degrees -/
 

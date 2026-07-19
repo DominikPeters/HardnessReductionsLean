@@ -104,6 +104,25 @@ theorem countP_le_one_of_pairwise {α : Type*} {p : α → Bool} {l : List α}
     · rw [if_neg hpa, Nat.add_zero]
       exact ih hl
 
+/-- A `countP` over a duplicate-free list whose predicate cannot hold at two
+different elements is at most one. The form that needs no *name* for the
+matching element — which is what an edge family chained by a rotation offers:
+the match is unique because the rotation is injective, not because anyone can
+say where it is. -/
+theorem countP_le_one_of_unique {α : Type*} {p : α → Bool} {l : List α}
+    (hnd : l.Nodup) (h : ∀ a ∈ l, ∀ b ∈ l, p a = true → p b = true → a = b) :
+    l.countP p ≤ 1 :=
+  countP_le_one_of_pairwise
+    (hnd.imp_of_mem fun ha hb hne hp ↦ hne (h _ ha _ hb hp.1 hp.2))
+
+/-- A `countP` over a duplicate-free list whose predicate confines the matching
+element to a given list is bounded by that list's length. -/
+theorem countP_le_of_nodup {α : Type*} {p : α → Bool} {l t : List α}
+    (hnd : l.Nodup) (h : ∀ a ∈ l, p a = true → a ∈ t) : l.countP p ≤ t.length := by
+  rw [List.countP_eq_length_filter]
+  exact ((hnd.filter p).subperm fun a ha ↦
+    h a (List.mem_filter.mp ha).1 (List.mem_filter.mp ha).2).length_le
+
 /-- Bounding a sum over a duplicate-free list when the function vanishes
 everywhere except possibly at `a₀`. The shape of every "only one group touches
 this name" argument. -/
