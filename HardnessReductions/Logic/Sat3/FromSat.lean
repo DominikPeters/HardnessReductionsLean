@@ -383,38 +383,6 @@ theorem splitClause_eq (y : ℕ → V) (d : Clause V) (hd : 3 ≤ d.length)
 
 /-! ## Splitting a formula -/
 
-/-- Embed a literal into a sum variable type; used to inject the original
-variables of a formula into the extended variable set of its splitting. -/
-def Literal.embed (l : Literal V) : Literal (V ⊕ W) :=
-  ⟨Sum.inl l.var, l.polarity⟩
-
-/-- Satisfaction of an embedded clause only depends on the assignment's
-restriction to the original variables. -/
-theorem Clause.sat_map_embed (c : Clause V) (τ : V ⊕ W → Bool) :
-    Clause.Sat τ (c.map Literal.embed) ↔ Clause.Sat (fun v ↦ τ (Sum.inl v)) c := by
-  constructor
-  · rintro ⟨l', hl', hh⟩
-    obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hl'
-    exact ⟨l, hl, hh⟩
-  · rintro ⟨l, hl, hh⟩
-    exact ⟨l.embed, List.mem_map.mpr ⟨l, hl, rfl⟩, hh⟩
-
-/-- Satisfaction of a clause only depends on the assignment's values at the
-variables of the clause. -/
-theorem Clause.sat_congr {c : Clause V} {τ τ' : V → Bool}
-    (h : ∀ l ∈ c, τ l.var = τ' l.var) : Clause.Sat τ c ↔ Clause.Sat τ' c := by
-  constructor
-  · rintro ⟨l, hl, hh⟩
-    refine ⟨l, hl, ?_⟩
-    change τ' l.var = l.polarity
-    rw [← h l hl]
-    exact hh
-  · rintro ⟨l, hl, hh⟩
-    refine ⟨l, hl, ?_⟩
-    change τ l.var = l.polarity
-    rw [h l hl]
-    exact hh
-
 /-- The clause-splitting map on formulas: every clause of `φ` is split into
 clauses of width at most three. The chain variables of the clause with index
 `i` are the tagged tuples `Sum.inr (i, k)`. -/

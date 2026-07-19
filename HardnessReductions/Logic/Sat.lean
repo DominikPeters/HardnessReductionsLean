@@ -40,6 +40,21 @@ def Literal.Holds (σ : V → Bool) (l : Literal V) : Prop :=
 instance {σ : V → Bool} {l : Literal V} : Decidable (l.Holds σ) := by
   unfold Literal.Holds; infer_instance
 
+/-- Whether a literal holds depends on the assignment only at its own
+variable. -/
+theorem Literal.holds_congr {σ τ : V → Bool} {l : Literal V} (h : σ l.var = τ l.var) :
+    l.Holds σ ↔ l.Holds τ := by
+  unfold Literal.Holds
+  rw [h]
+
+/-- Under the complementary assignment a literal holds exactly when it failed.
+This is the symmetry that makes not-all-equal satisfaction (`Logic/Nae3Sat.lean`)
+invariant under flipping every variable. -/
+theorem Literal.holds_not {σ : V → Bool} {l : Literal V} :
+    l.Holds (fun v ↦ !σ v) ↔ ¬l.Holds σ := by
+  unfold Literal.Holds
+  cases hσ : σ l.var <;> cases l.polarity <;> simp [hσ]
+
 /-- Two literals conflict if they assert opposite polarities of one variable. -/
 def Literal.Conflicts (l₁ l₂ : Literal V) : Prop :=
   l₁.var = l₂.var ∧ l₁.polarity ≠ l₂.polarity
@@ -75,6 +90,13 @@ theorem Clause.sat_pair_iff {σ : V → Bool} {l₁ l₂ : Literal V} :
   · rintro (h | h)
     · exact ⟨l₁, List.mem_cons_self, h⟩
     · exact ⟨l₂, List.mem_cons_of_mem _ (List.mem_singleton_self _), h⟩
+
+/-- Satisfaction of a clause only depends on the assignment's values at the
+variables of the clause. -/
+theorem Clause.sat_congr {c : Clause V} {τ τ' : V → Bool}
+    (h : ∀ l ∈ c, τ l.var = τ' l.var) : Clause.Sat τ c ↔ Clause.Sat τ' c :=
+  ⟨fun ⟨l, hl, hh⟩ ↦ ⟨l, hl, (Literal.holds_congr (h l hl)).mp hh⟩,
+    fun ⟨l, hl, hh⟩ ↦ ⟨l, hl, (Literal.holds_congr (h l hl)).mpr hh⟩⟩
 
 /-- A CNF formula is satisfied if every clause is. -/
 def CNF.Sat (σ : V → Bool) (φ : CNF V) : Prop :=
@@ -144,6 +166,51 @@ theorem CNF.width_relabel {f : V → W} {φ : CNF V} {n : ℕ} (h : ∀ c ∈ φ
     ∀ c ∈ φ.relabel f, c.length ≤ n :=
   CNF.forall_length_relabel (P := (· ≤ n)).mpr h
 
+/-- Embed a literal into a sum variable type: `Literal.relabel Sum.inl` under
+another name, used by gadget constructions to inject a formula's original
+variables into the extended variable set they build over. -/
+def Literal.embed (l : Literal V) : Literal (V ⊕ W) :=
+  ⟨Sum.inl l.var, l.polarity⟩
+
+/-- Satisfaction of an embedded clause only depends on the assignment's
+restriction to the original variables. -/
+theorem Clause.sat_map_embed (c : Clause V) (τ : V ⊕ W → Bool) :
+    Clause.Sat τ (c.map Literal.embed) ↔ Clause.Sat (fun v ↦ τ (Sum.inl v)) c := by
+  constructor
+  · rintro ⟨l', hl', hh⟩
+    obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hl'
+    exact ⟨l, hl, hh⟩
+  · rintro ⟨l, hl, hh⟩
+    exact ⟨l.embed, List.mem_map.mpr ⟨l, hl, rfl⟩, hh⟩
+
+/-- A relabeled literal holds under an assignment of the labels exactly when
+the original holds under an assignment agreeing with it at that variable. -/
+theorem Literal.holds_relabel {f : V → W} {τ : W → Bool} {σ : V → Bool}
+    {l : Literal V} (h : τ (f l.var) = σ l.var) :
+    (l.relabel f).Holds τ ↔ l.Holds σ := by
+  unfold Literal.Holds Literal.relabel
+  rw [h]
+
+/-- **Assignments transport along a labelling that separates the occurring
+variables**: some assignment of the labels gives every variable of `φ` the
+value it had. The one place the injectivity hypothesis is used, and therefore
+the one lemma each notion of satisfaction has to be pushed through — plain
+satisfaction (`CNF.satisfiable_relabel_of_injOn`) and not-all-equal
+satisfaction (`CNF.naeSatisfiable_relabel_of_injOn`) both reduce to it.
+
+Labels carried by no occurring variable are given `false`; nothing observes
+them. (Without injectivity on `φ.vars` no such assignment need exist:
+collapsing a variable with its negation makes `[[x], [¬y]]` unsatisfiable.) -/
+theorem CNF.exists_relabel_assignment {f : V → W} {φ : CNF V}
+    (hf : Set.InjOn f φ.vars) (σ : V → Bool) :
+    ∃ τ : W → Bool, ∀ v ∈ φ.vars, τ (f v) = σ v := by
+  classical
+  refine ⟨fun w ↦ if h : ∃ v ∈ φ.vars, f v = w then σ h.choose else false,
+    fun v hv ↦ ?_⟩
+  have hex : ∃ u ∈ φ.vars, f u = f v := ⟨v, hv, rfl⟩
+  change (if h : ∃ u ∈ φ.vars, f u = f v then σ h.choose else false) = σ v
+  rw [dif_pos hex, hf hex.choose_spec.1 hv hex.choose_spec.2]
+
 /-- Relabeling preserves and reflects satisfiability as soon as the map is
 injective *on the variables that occur* — nothing is asked of it elsewhere,
 since the formula cannot see the difference.
@@ -160,7 +227,6 @@ injective — on all of `V`. Gadget certificates, whose naming maps are injectiv
 outright, use the corollary `CNF.satisfiable_relabel`. -/
 theorem CNF.satisfiable_relabel_of_injOn {f : V → W} {φ : CNF V}
     (hf : Set.InjOn f φ.vars) : (φ.relabel f).Satisfiable ↔ φ.Satisfiable := by
-  classical
   constructor
   · rintro ⟨τ, hτ⟩
     refine ⟨fun v ↦ τ (f v), fun c hc ↦ ?_⟩
@@ -168,17 +234,12 @@ theorem CNF.satisfiable_relabel_of_injOn {f : V → W} {φ : CNF V}
     obtain ⟨l₀, hl₀, rfl⟩ := List.mem_map.mp hl
     exact ⟨l₀, hl₀, hh⟩
   · rintro ⟨σ, hσ⟩
-    refine ⟨fun w ↦ if h : ∃ v ∈ φ.vars, f v = w then σ h.choose else false,
-      fun c hc ↦ ?_⟩
+    obtain ⟨τ, hτ⟩ := CNF.exists_relabel_assignment hf σ
+    refine ⟨τ, fun c hc ↦ ?_⟩
     obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
     obtain ⟨l, hl, hh⟩ := hσ d hd
-    refine ⟨l.relabel f, List.mem_map_of_mem hl, ?_⟩
-    have hv : l.var ∈ φ.vars := CNF.mem_vars hd hl
-    have hex : ∃ v ∈ φ.vars, f v = f l.var := ⟨l.var, hv, rfl⟩
-    change (if h : ∃ v ∈ φ.vars, f v = f l.var then σ h.choose else false)
-      = l.polarity
-    rw [dif_pos hex, hf hex.choose_spec.1 hv hex.choose_spec.2]
-    exact hh
+    exact ⟨l.relabel f, List.mem_map_of_mem hl,
+      (Literal.holds_relabel (hτ l.var (CNF.mem_vars hd hl))).mpr hh⟩
 
 /-- Relabeling along an *injective* map preserves and reflects satisfiability:
 the corollary of `CNF.satisfiable_relabel_of_injOn` that gadget certificates
