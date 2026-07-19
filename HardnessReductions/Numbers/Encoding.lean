@@ -1,6 +1,7 @@
 import HardnessReductions.Cert.Language
 import HardnessReductions.Numbers.SubsetSum
 import HardnessReductions.Numbers.Partition
+import HardnessReductions.Numbers.Knapsack
 
 /-!
 # Concrete encoding of number-problem instances
@@ -38,6 +39,16 @@ abbrev PartitionTy : Ty := .list .nat
 repackaging. -/
 def decodePartition (x : PartitionTy.denote) : PartitionInstance := ⟨x⟩
 
+/-- Concrete KNAPSACK instances: `((items, capacity), goal)`, an item being a
+`(size, value)` pair. Junk-free, and deliberately so: carrying sizes and values
+as *one* list of pairs is what keeps it junk-free, where two parallel lists
+would have to agree in length (`Numbers/Knapsack.lean`). -/
+abbrev KnapsackTy : Ty := .pair (.pair (.list (.pair .nat .nat)) .nat) .nat
+
+/-- Decode a concrete KNAPSACK instance. Total, and junk-free: a plain
+repackaging. -/
+def decodeKnapsack (x : KnapsackTy.denote) : KnapsackInstance := ⟨x.1.1, x.1.2, x.2⟩
+
 /-! ### Accessors -/
 
 /-- The numbers of a concrete SUBSET SUM instance. -/
@@ -58,6 +69,10 @@ def SUBSET_SUM : Problem SubsetSumTy.denote :=
 /-- PARTITION on concrete instances. -/
 def PARTITION : Problem PartitionTy.denote :=
   Hardness.PARTITION.comap decodePartition
+
+/-- KNAPSACK on concrete instances. -/
+def KNAPSACK : Problem KnapsackTy.denote :=
+  Hardness.KNAPSACK.comap decodeKnapsack
 
 end Concrete
 
