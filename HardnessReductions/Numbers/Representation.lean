@@ -1,5 +1,6 @@
 import HardnessReductions.Numbers.Encoding
 import HardnessReductions.Numbers.Partition.FromSubsetSum.Certified
+import HardnessReductions.Numbers.Knapsack.FromSubsetSum.Certified
 
 /-!
 # Representation: the bundled number problems are their concrete encodings
@@ -74,6 +75,33 @@ def partitionToConcrete : PARTITION ⟶ᵣ Concrete.PARTITION :=
 def concreteToPartition : Concrete.PARTITION ⟶ᵣ PARTITION :=
   ⟨decodePartition, fun _ ↦ Iff.rfl⟩
 
+/-! ## KNAPSACK -/
+
+/-- Encode a bundled KNAPSACK instance: repackage the items and the two
+thresholds. Carrying sizes and values as one list of pairs is what keeps this a
+repackaging — two parallel lists would have to be zipped, and their length
+agreement is exactly the well-formedness condition the instance type was chosen
+to avoid. -/
+def encodeKnapsack (x : KnapsackInstance) : KnapsackTy.denote :=
+  ((x.items, x.capacity), x.goal)
+
+/-- **The round trip**: decoding the encoding returns the very same
+instance. -/
+theorem decodeKnapsack_encodeKnapsack (x : KnapsackInstance) :
+    decodeKnapsack (encodeKnapsack x) = x := rfl
+
+/-- The other round trip: the encoding is a bijection here too. -/
+theorem encodeKnapsack_decodeKnapsack (y : KnapsackTy.denote) :
+    encodeKnapsack (decodeKnapsack y) = y := rfl
+
+/-- KNAPSACK is faithfully represented by its concrete encoding. -/
+def knapsackToConcrete : KNAPSACK ⟶ᵣ Concrete.KNAPSACK :=
+  ⟨encodeKnapsack, fun _ ↦ Iff.rfl⟩
+
+/-- Concrete KNAPSACK interprets back: definitional. -/
+def concreteToKnapsack : Concrete.KNAPSACK ⟶ᵣ KNAPSACK :=
+  ⟨decodeKnapsack, fun _ ↦ Iff.rfl⟩
+
 /-! ## The loop, closed -/
 
 /-- The abstract SUBSET SUM → PARTITION reduction, recovered from the certified
@@ -81,6 +109,12 @@ padding program. -/
 example : SUBSET_SUM ⟶ᵣ PARTITION :=
   subsetSumToConcrete.comp
     (subsetSumToPartitionCertified.toReduction.comp concreteToPartition)
+
+/-- The abstract SUBSET SUM → KNAPSACK reduction, recovered from the certified
+duplication program. -/
+example : SUBSET_SUM ⟶ᵣ KNAPSACK :=
+  subsetSumToConcrete.comp
+    (ssToKnapsackCertified.toReduction.comp concreteToKnapsack)
 
 end Cert
 end Hardness
