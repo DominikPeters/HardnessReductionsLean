@@ -76,3 +76,4 @@ import HardnessReductions.Numbers.SubsetSum.FromVertexCover.Adequacy
 import HardnessReductions.Numbers.Partition
 import HardnessReductions.Numbers.Partition.FromSubsetSum
 import HardnessReductions.Numbers.Partition.FromSubsetSum.Certified
+import HardnessReductions.Numbers.Representation

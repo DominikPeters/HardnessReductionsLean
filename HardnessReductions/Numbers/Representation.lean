@@ -1,0 +1,86 @@
+import HardnessReductions.Numbers.Encoding
+import HardnessReductions.Numbers.Partition.FromSubsetSum.Certified
+
+/-!
+# Representation: the bundled number problems are their concrete encodings
+
+The `Numbers/` instalment of the representation theorems
+(`Graph/Representation.lean` explains the triangle), and the degenerate one:
+here the encodings are *bijections*, and both legs are `rfl`.
+
+That is not luck, and it is worth saying why, because it locates where the
+other domains' work actually went. A bundled graph, set system or SAT instance
+carries an abstract carrier type — `V`, `U`, `x.V` — with a `Fintype` or a
+`DecidableEq` and nothing else, so the concrete side has to *name* its elements
+by numbers, and the representation theorem is the proof that the naming loses
+nothing. A `SubsetSumInstance` has no carrier: it is a list of naturals and a
+target, which is already first-order data. Encoding is repackaging.
+
+The honesty that the other domains buy with `Fintype.equivFin` is bought here
+by the size model instead — numbers are charged by bit length (`Nat.size`), so
+a "trivial" encoding is still not a free lunch, it is just not a *naming*
+problem. Hence `decodeSubsetSum_encodeSubsetSum` and its three companions:
+the four `rfl`s are the whole content, and stating them is the point.
+-/
+
+namespace Hardness
+namespace Cert
+
+/-! ## SUBSET SUM -/
+
+/-- Encode a bundled SUBSET SUM instance: repackage the numbers and the
+target. -/
+def encodeSubsetSum (x : SubsetSumInstance) : SubsetSumTy.denote :=
+  (x.nums, x.target)
+
+/-- **The round trip**: decoding the encoding returns the very same instance —
+not merely one isomorphic to it, as in every other domain. -/
+theorem decodeSubsetSum_encodeSubsetSum (x : SubsetSumInstance) :
+    decodeSubsetSum (encodeSubsetSum x) = x := rfl
+
+/-- The other round trip: encoding the decoding returns the very same concrete
+instance. The encoding is a bijection, so nothing is lost in either
+direction. -/
+theorem encodeSubsetSum_decodeSubsetSum (y : SubsetSumTy.denote) :
+    encodeSubsetSum (decodeSubsetSum y) = y := rfl
+
+/-- SUBSET SUM is faithfully represented by its concrete encoding. -/
+def subsetSumToConcrete : SUBSET_SUM ⟶ᵣ Concrete.SUBSET_SUM :=
+  ⟨encodeSubsetSum, fun _ ↦ Iff.rfl⟩
+
+/-- Concrete SUBSET SUM interprets back: definitional. -/
+def concreteToSubsetSum : Concrete.SUBSET_SUM ⟶ᵣ SUBSET_SUM :=
+  ⟨decodeSubsetSum, fun _ ↦ Iff.rfl⟩
+
+/-! ## PARTITION -/
+
+/-- Encode a bundled PARTITION instance: its list of numbers. -/
+def encodePartition (x : PartitionInstance) : PartitionTy.denote := x.nums
+
+/-- **The round trip**: decoding the encoding returns the very same
+instance. -/
+theorem decodePartition_encodePartition (x : PartitionInstance) :
+    decodePartition (encodePartition x) = x := rfl
+
+/-- The other round trip: the encoding is a bijection here too. -/
+theorem encodePartition_decodePartition (y : PartitionTy.denote) :
+    encodePartition (decodePartition y) = y := rfl
+
+/-- PARTITION is faithfully represented by its concrete encoding. -/
+def partitionToConcrete : PARTITION ⟶ᵣ Concrete.PARTITION :=
+  ⟨encodePartition, fun _ ↦ Iff.rfl⟩
+
+/-- Concrete PARTITION interprets back: definitional. -/
+def concreteToPartition : Concrete.PARTITION ⟶ᵣ PARTITION :=
+  ⟨decodePartition, fun _ ↦ Iff.rfl⟩
+
+/-! ## The loop, closed -/
+
+/-- The abstract SUBSET SUM → PARTITION reduction, recovered from the certified
+padding program. -/
+example : SUBSET_SUM ⟶ᵣ PARTITION :=
+  subsetSumToConcrete.comp
+    (subsetSumToPartitionCertified.toReduction.comp concreteToPartition)
+
+end Cert
+end Hardness
