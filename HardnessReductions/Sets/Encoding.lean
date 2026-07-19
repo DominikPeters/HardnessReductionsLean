@@ -33,7 +33,7 @@ namespace Cert
 /-- Concrete set-system instances: `(elements, (family, k))`. The ground
 elements are the positions of the element list; the family is a list of lists
 of element indices; `k` is the threshold. -/
-def SetSystemTy : Ty := .pair (.list .nat) (.pair (.list (.list .nat)) .nat)
+abbrev SetSystemTy : Ty := .pair (.list .nat) (.pair (.list (.list .nat)) .nat)
 
 /-- Decode a concrete set system `(elements, (family, k))`. The ground set is
 `Fin elements.length` (entries are mere labels; the list supplies the domain

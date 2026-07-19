@@ -31,7 +31,7 @@ namespace Hardness
 namespace Cert
 
 /-- Concrete graph-with-threshold instances: `(vertices, (edges, k))`. -/
-def GraphTy : Ty := .pair (.list .nat) (.pair (.list (.pair .nat .nat)) .nat)
+abbrev GraphTy : Ty := .pair (.list .nat) (.pair (.list (.pair .nat .nat)) .nat)
 
 /-- The vertex list of a concrete graph instance. -/
 def gVertices : Code GraphTy (.list .nat) := .fst

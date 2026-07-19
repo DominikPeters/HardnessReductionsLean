@@ -336,12 +336,7 @@ dependent proof mentions, and the fix is term mode.
 
 - `rw` with `decodeGraph`/`Ty.denote`-flavored iff lemmas can fail at instance
   transparency; fall back to term-mode `Iff.trans` chains, `change`, or a
-  closing `exact Iff.rfl`. The tell is a "not type-correct under the
-  `instances` transparency level" note naming a `Ty.denote` projection: the
-  domain's type code is a `def` (`SetSystemTy`, `GraphTy`) rather than an
-  `abbrev`, so `.1`/`.2` do not reduce for `rw`'s unifier though they do for
-  `exact`. Pull the step out as a `have … : _ ↔ _ := by rw [decoder lemma];
-  exact (membership lemma) _ _`, then `rw` with that.
+  closing `exact Iff.rfl`.
 - Lemmas of the shape `(∀ i : Fin l.length, p l[i]) ↔ ∀ a ∈ l, p a` are
   higher-order and `rw` will not match them — apply them with the predicate
   given explicitly (`(forall_getElem_iff_forall_mem _ fun S ↦ …).trans`).
@@ -353,6 +348,16 @@ dependent proof mentions, and the fix is term mode.
   eliminate the `getElem` (`List.getElem_append_left`, `getElem_map`,
   `getElem_range`, `getElem_zipIdx`) first, then fix up the leftover index
   arithmetic — by then the goal is non-dependent and `rw`/`omega` work.
+- The same story on the *membership* side: rewriting with a decoder's
+  `getElem` lemma can leave a goal that is not type-correct at `instances`
+  transparency, reported as a mismatch between `Membership α (Finset
+  (decode x).U)` and `Membership (Fin …) (Finset (decode x).U)` — because
+  `(decode x).U` is `Fin …` only definitionally, so the elaborated instance
+  and the term disagree syntactically. Do not chase the `Ty` code's
+  reducibility; it is irrelevant (making it an `abbrev` changes nothing).
+  Pull the step out as `have … : _ ↔ _ := by rw [decoder lemma]; exact
+  (membership lemma) _ _`, whose `exact` closes at default transparency, then
+  `rw` with that (`mem_encodeSetSystem_family`).
 - A decoded instance's type fields are only *definitionally* `Fin _`
   (`(decodeMatching3D x).W`), so `(t.1 : ℕ)` fails to elaborate and `rw` fails
   its motive check on anything mentioning them. Ascribe the binder type in the

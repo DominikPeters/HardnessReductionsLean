@@ -24,7 +24,7 @@ namespace Cert
 
 /-- Concrete SUBSET SUM instances: `(nums, target)`. Junk-free: every value
 of this type is a meaningful instance. -/
-def SubsetSumTy : Ty := .pair (.list .nat) .nat
+abbrev SubsetSumTy : Ty := .pair (.list .nat) .nat
 
 /-- Decode a concrete SUBSET SUM instance. Total, and junk-free: a plain
 repackaging. -/
@@ -32,7 +32,7 @@ def decodeSubsetSum (x : SubsetSumTy.denote) : SubsetSumInstance := ‚ü®x.1, x.2‚
 
 /-- Concrete PARTITION instances: the explicit list of numbers. Junk-free:
 every value of this type is a meaningful instance. -/
-def PartitionTy : Ty := .list .nat
+abbrev PartitionTy : Ty := .list .nat
 
 /-- Decode a concrete PARTITION instance. Total, and junk-free: a plain
 repackaging. -/

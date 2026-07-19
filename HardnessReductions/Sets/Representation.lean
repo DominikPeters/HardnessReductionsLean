@@ -82,8 +82,9 @@ theorem mem_encodeSetSystem_family (x : SetSystemInstance) (i : ℕ)
       setSystemEquiv x u ∈ (decodeSetSystem (encodeSetSystem x)).family[i]'hi' := by
   have hix : i < (encodeSetSystem x).2.1.length := by
     rw [← decodeSetSystem_family_length]; exact hi'
-  -- `SetSystemTy` is a `def`, so its projections do not reduce at the
-  -- transparency `rw` unifies at: get to a plain list membership by `exact`.
+  -- `(decodeSetSystem _).U` is only *definitionally* `Fin _`, so the goal
+  -- produced by the decoder lemma is not type-correct at the transparency
+  -- `rw` unifies at; get to a plain list membership by `exact` instead.
   have hfil : setSystemEquiv x u ∈ (decodeSetSystem (encodeSetSystem x)).family[i]'hi'
       ↔ (setSystemEquiv x u : ℕ) ∈ (encodeSetSystem x).2.1[i]'hix := by
     rw [decodeSetSystem_family_getElem]
