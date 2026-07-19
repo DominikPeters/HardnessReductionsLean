@@ -5,6 +5,8 @@ import HardnessReductions.Logic.Sat
 import HardnessReductions.Logic.Sat.Encoding
 import HardnessReductions.Logic.Sat3
 import HardnessReductions.Logic.Sat3.FromSat
+import HardnessReductions.Logic.Sat3.FromSat.Code
+import HardnessReductions.Logic.Sat3.FromSat.Adequacy
 import HardnessReductions.Logic.Sat3.BoundedOcc
 import HardnessReductions.Logic.Sat3.BoundedOcc.FromSat
 import HardnessReductions.Graph.Defs
@@ -38,6 +40,8 @@ import HardnessReductions.Sets.SetCover.FromVertexCover.Certified
 import HardnessReductions.Numbers.Encoding
 import HardnessReductions.Numbers.SubsetSum
 import HardnessReductions.Numbers.SubsetSum.FromVertexCover
+import HardnessReductions.Numbers.SubsetSum.FromVertexCover.Code
+import HardnessReductions.Numbers.SubsetSum.FromVertexCover.Adequacy
 import HardnessReductions.Numbers.Partition
 import HardnessReductions.Numbers.Partition.FromSubsetSum
 import HardnessReductions.Numbers.Partition.FromSubsetSum.Certified

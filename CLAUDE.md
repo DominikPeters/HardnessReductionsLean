@@ -111,6 +111,38 @@ that the target is hard.
 - `rw` with `decodeGraph`/`Ty.denote`-flavored iff lemmas can fail the motive
   check at instance transparency; fall back to term-mode `Iff.trans` chains,
   `change`, or a closing `exact Iff.rfl`.
+- `rw` also fails the motive check on `l[i]` when it would move the *list* or
+  the *index* (the `i < l.length` proof depends on both). Rewrite with lemmas
+  that eliminate the `getElem` (`List.getElem_append_left`, `getElem_map`,
+  `getElem_range`, `getElem_zipIdx`) first, then fix up the leftover index
+  arithmetic — by then the goal is non-dependent and `rw`/`omega` work.
+- Local `Ty` synonyms used as `Code` indices must be `abbrev`, not `def`
+  (precedents: `SatTy`, `PlacedTy`); at `def` transparency `rw` fails to match
+  across the synonym.
+- A `Code` program enumerates; it cannot recurse. When the mathematical layer
+  builds a gadget by structural recursion (`chainSplit`), add a *closed form*
+  over positions to the reduction file (`splitClause_eq`, proved by the same
+  `fun_induction`) and have the certificate match that. The closed form is
+  honest mathematics, reusable and worth stating on its own, and it leaves the
+  recursion's correctness proofs untouched.
+- Concrete instances carry only `ℕ` labels, so the tagged fresh names of a
+  gadget have to be realized as numbers: `Code.natPair` for the tuple, plus a
+  parity split to keep gadget labels off the input's (`splitVar`). Only
+  *injectivity* of the realization is ever needed — `CNF.satisfiable_relabel`
+  and `CNF.width_relabel` transport everything else — so prove that and state
+  the adequacy lemma "up to relabelling" rather than on the nose.
+
+### Adding a `Code` primitive
+
+Rare, and deliberately expensive. A new constructor needs: the constructor
+with a docstring saying *why it cannot break the blanket theorem*, an `eval`
+case, a `cost` case charging at least the naive interpreter's work, a private
+`..._case` lemma stated over plain `ℕ` (so the induction case closes by
+`exact`, as for `natAdd_case`), and its case in `cost_size_le_polyBound`.
+Prefer deriving: `Code.powEnum` is a derived combinator precisely so that only
+`natPowLen` (`b ^ l.length`) had to be trusted. The rule an aggregate must
+satisfy is that its output size is bounded by the input's bit content — which
+is why there is no general fold and no value-indexed exponentiation.
 
 ## Known deviations / lint
 

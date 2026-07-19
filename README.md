@@ -104,7 +104,7 @@ flowchart LR
     SS["SUBSET SUM"]
     PART["PARTITION"]
   end
-  SAT --> SAT3
+  SAT -- ✓ --> SAT3
   SAT --> OCC3
   SAT3 -.-> OCC3
   SAT -- ✓ --> CLIQUE
@@ -114,14 +114,16 @@ flowchart LR
   VC -- ✓ --> IS
   VC -- ✓ --> DS
   VC -- ✓ --> SC
-  VC --> SS
+  VC -- ✓ --> SS
   SS -- ✓ --> PART
 ```
 
 - **SAT** ([`Logic/Sat.lean`](HardnessReductions/Logic/Sat.lean)) — the root
   of the catalog.
 - **3SAT** ([`Logic/Sat3.lean`](HardnessReductions/Logic/Sat3.lean)) — hard
-  from SAT.
+  from SAT ✓ (clause splitting; the certificate builds the chain by
+  enumerating clause positions, since `Code` cannot recurse, and realizes the
+  tagged chain variables as odd labels).
 - **3SAT with clauses of length 2 or 3 and at most 3 occurrences per
   variable** ([`Logic/Sat3/BoundedOcc.lean`](HardnessReductions/Logic/Sat3/BoundedOcc.lean))
   — hard from SAT and from 3SAT. Length-2 clauses are essential: by Tovey's
@@ -139,11 +141,13 @@ flowchart LR
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
   — hard from VERTEX COVER ✓ (cover the edges by vertex stars).
 - **SUBSET SUM** ([`Numbers/SubsetSum.lean`](HardnessReductions/Numbers/SubsetSum.lean))
-  — hard from VERTEX COVER (Karp's base-4 digit construction).
+  — hard from VERTEX COVER ✓ (Karp's base-4 digit construction; the
+  certificate assigns one digit position per *occurrence* in the edge list,
+  since concrete inputs may repeat an edge).
 - **PARTITION** ([`Numbers/Partition.lean`](HardnessReductions/Numbers/Partition.lean))
   — hard from SUBSET SUM ✓.
 
-Ten problems and sixteen reductions, eleven of them certified end to end. The
+Ten problems and sixteen reductions, thirteen of them certified end to end. The
 correctness graph and the certified-reduction graph are deliberately kept
 visibly distinct: the latter is the subgraph of ✓ edges. It is closed under
 composition, because certified reductions compose — the certificate of a
@@ -187,11 +191,17 @@ convenient:
   a succinct proxy.
 - **Numbers cost their bit length**, and no `Code` combinator can iterate a
   number of times given by a number's *value* — only list lengths drive
-  iteration.
+  iteration. Exponentiation is the sharp case: `natPowLen` takes its exponent
+  from a list, never from a number, so a program wanting `b ^ j` must exhibit
+  a list of length `j`. Base-4 place values are therefore exponentially large
+  numbers of only linearly many bits.
 - **Fresh names are tagged tuples.** Gadget constructions never generate
   fresh objects from a counter; a fresh vertex or variable is a tagged tuple
   of input objects (an occurrence is "clause × position within it"), so
-  instance maps stay structural.
+  instance maps stay structural. A concrete instance has only `ℕ` labels, so
+  a certificate has to *realize* those tags as numbers; it does so with an
+  injective pairing (`Code.natPair`), and the reduction proof asks nothing of
+  the realization but injectivity (`CNF.satisfiable_relabel`).
 - **Junk-tolerant decoding.** Concrete instances decode *totally*: a graph's
   vertices are the positions of its vertex list, its edges are the in-range
   index pairs, everything else is ignored. Every value means something, so no
@@ -236,11 +246,12 @@ The library is a growing prototype. On the near-term list:
   an unrestricted fold would break the once-and-for-all polynomial theorem,
   since accumulators can grow exponentially. Instead, bounded aggregates are
   added one at a time, each paying for its own case of the polynomial theorem.
-  The first, `listSum`, has landed (its output's bit length is bounded by the
-  list's total bit content) and certifies SUBSET SUM → PARTITION. Next is
-  length-indexed exponentiation, which is what VERTEX COVER → SUBSET SUM needs
-  for its base-4 weights — safe because the exponent is a list *length*, never
-  a binary-encoded value.
+  Two have landed: `listSum` (its output's bit length is bounded by the list's
+  total bit content), which certifies SUBSET SUM → PARTITION, and
+  length-indexed exponentiation `natPowLen`, which certifies VERTEX COVER →
+  SUBSET SUM. Further aggregates will be admitted on the same terms: an
+  operation is eligible exactly when its output size is bounded by the input's
+  bit content, and it must carry its own case of the blanket theorem.
 - **More catalog entries and restrictions** — 3-DIMENSIONAL MATCHING,
   HAMILTONIAN CYCLE, degree-bounded and other "hard even if" variants.
 - **The machine-model bridge**, once mathlib has a formalization of
