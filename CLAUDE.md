@@ -146,6 +146,31 @@ that the target is hard.
   *injectivity* of the realization is ever needed — `CNF.satisfiable_relabel`
   and `CNF.width_relabel` transport everything else — so prove that and state
   the adequacy lemma "up to relabelling" rather than on the nose.
+- Pipeline stages can be certified independently "up to injective
+  relabelling" and composed freely, provided every property transported
+  between stages (satisfiability, widths, occurrence bounds) is
+  relabel-invariant — no stage needs to know how the previous one named its
+  variables (precedent: `occ3Code`).
+- Define a certificate's naming map as the program's own evaluation
+  (`occName := Code.natPair.eval …`, precedent `Occ3Code`): the bridging
+  proofs then match syntactically with no under-binder eval rewrites, and
+  only the map's injectivity — one `natPair_eval` rewrite — is ever proved
+  about it.
+- Never rewrite selectively inside `decide`'s Prop argument (`simp only`
+  with projection lemmas, say): simp skips the Decidable *instance*
+  argument, the term desyncs internally, and afterwards nothing — `rw`,
+  `simp`, `kabstract` — matches it. Keep composite forms (`Prod.map …`)
+  uniform instead, resolve a Bool `ite` by rewriting the whole `decide …`
+  atom via `decide_eq_true`/`decide_eq_false`, and let the closing `rfl`
+  absorb the defeq projections.
+- `decide` of a bounded `∀ _ ∈ l.zipIdx …` can fail `Decidable` synthesis
+  outright (an elaboration-order metavariable in the `Membership` instance);
+  state list predicates Bool-natively with `List.all` and reason via
+  `List.all_eq_true`.
+- Closed forms with *computed* element indices (`(p + 1) % k`) should read
+  elements with `getD`, not `getElem`: the index is then a plain `ℕ`
+  argument, so `rw`/`omega` work on it without motive trouble, and
+  `List.getElem_eq_getD` converts at the end (precedent: `cycleOf_eq`).
 
 ### Adding a `Code` primitive
 

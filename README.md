@@ -80,9 +80,11 @@ for a cost model designed to be honest (see the size discipline below).
 Reductions are filed under their **target** problem — each is a proof that the
 target is hard. Solid arrows are direct constructions, ✓ marks reductions
 certified in the `Code` layer, and dotted arrows are one-line compositions.
-Three further edges exist in the library but are omitted from the picture to
-keep it readable — SAT → INDEPENDENT SET, SAT → VERTEX COVER and VERTEX COVER →
-CLIQUE — and all three are certified, since certified reductions compose.
+Four further edges exist in the library but are omitted from the picture to
+keep it readable — SAT → INDEPENDENT SET, SAT → VERTEX COVER, VERTEX COVER →
+CLIQUE, and the weakening 3SAT → SAT — and all four are certified: the first
+three are composites of certified reductions, and the weakening is an instance
+of `CertifiedReduction.ofRestrict` (its width test is a program).
 
 ```mermaid
 flowchart LR
@@ -105,8 +107,8 @@ flowchart LR
     PART["PARTITION"]
   end
   SAT -- ✓ --> SAT3
-  SAT --> OCC3
-  SAT3 -.-> OCC3
+  SAT -- ✓ --> OCC3
+  SAT3 -. ✓ .-> OCC3
   SAT -- ✓ --> CLIQUE
   CLIQUE -- ✓ --> IS
   IS -- ✓ --> CLIQUE
@@ -126,8 +128,11 @@ flowchart LR
   tagged chain variables as odd labels).
 - **3SAT with clauses of length 2 or 3 and at most 3 occurrences per
   variable** ([`Logic/Sat3/BoundedOcc.lean`](HardnessReductions/Logic/Sat3/BoundedOcc.lean))
-  — hard from SAT and from 3SAT. Length-2 clauses are essential: by Tovey's
-  theorem, the exactly-length-3 variant is always satisfiable.
+  — hard from SAT ✓ and from 3SAT ✓ (the certificate's deduplication is a
+  last-occurrence filter, its implication cycles a branch-and-successor
+  enumeration, and the occurrence bound needs no counting at all — it holds
+  for every output by construction). Length-2 clauses are essential: by
+  Tovey's theorem, the exactly-length-3 variant is always satisfiable.
 - **CLIQUE** ([`Graph/Clique.lean`](HardnessReductions/Graph/Clique.lean)) —
   hard from SAT ✓, from INDEPENDENT SET ✓, from VERTEX COVER ✓.
 - **INDEPENDENT SET** ([`Graph/IndepSet.lean`](HardnessReductions/Graph/IndepSet.lean))
@@ -147,11 +152,12 @@ flowchart LR
 - **PARTITION** ([`Numbers/Partition.lean`](HardnessReductions/Numbers/Partition.lean))
   — hard from SUBSET SUM ✓.
 
-Ten problems and sixteen reductions, thirteen of them certified end to end. The
-correctness graph and the certified-reduction graph are deliberately kept
-visibly distinct: the latter is the subgraph of ✓ edges. It is closed under
-composition, because certified reductions compose — the certificate of a
-composite is the composite program.
+Ten problems and sixteen reductions, all sixteen certified end to end. The
+correctness graph and the certified-reduction graph — the subgraph of ✓
+edges — are deliberately tracked as distinct objects, and as of now they
+coincide: every hardness proof in the catalog carries a certificate. The
+certified graph is closed under composition, because certified reductions
+compose — the certificate of a composite is the composite program.
 
 ## What exactly is proven
 
@@ -253,10 +259,9 @@ prioritized queue. The standing themes:
   SUBSET SUM. Further aggregates will be admitted on the same terms: an
   operation is eligible exactly when its output size is bounded by the input's
   bit content, and it must carry its own case of the blanket theorem.
-- **More catalog entries and restrictions** — next up are certifying the
-  two remaining uncertified edges (the bounded-occurrence 3SAT hardness
-  proofs), then 3-DIMENSIONAL MATCHING and HAMILTONIAN CIRCUIT, the two
-  members of Garey–Johnson's "six basic problems" the catalog is still
-  missing, and degree-bounded "hard even if" variants.
+- **More catalog entries and restrictions** — next up are 3-DIMENSIONAL
+  MATCHING and HAMILTONIAN CIRCUIT, the two members of Garey–Johnson's "six
+  basic problems" the catalog is still missing, and degree-bounded
+  "hard even if" variants.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.

@@ -6,16 +6,18 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-19.
 
-Current state: ten problems, sixteen reductions, thirteen certified end to
-end. The uncertified reductions are exactly the two hardness proofs of the
-bounded-occurrence 3SAT restriction.
+Current state: ten problems and sixteen reductions, **all sixteen certified
+end to end** — the certified subgraph reached the whole graph on 2026-07-19
+with the bounded-occurrence 3SAT certificates. The standing milestone is now
+to keep it that way as the catalog grows.
 
 ## How items are ordered
 
 1. **Keep the certified subgraph equal to the whole graph.** The library's
    thesis is that certification is cheap enough to be universal; a growing
    gap between the correctness catalog and the certified catalog would
-   refute it. Closing the OCC3 gap outranks new entries.
+   refute it. New entries should land with their certificates, or acquire
+   them before the next entry starts.
 2. **Each new entry should stress something new** — a new instance shape, a
    new domain folder, a new combinator, a new proof pattern. A tenth
    graph-to-graph subset problem teaches nothing.
@@ -26,25 +28,6 @@ bounded-occurrence 3SAT restriction.
 4. **Engine features on demand only.** A combinator or primitive lands with
    the first certificate that needs it, never speculatively — the same
    discipline that keeps the blanket theorem's induction tractable.
-
-## P0 — close the certification gap
-
-- **Certify SAT → 3SAT-OCC3.** The pipeline is split3 → pad → relabelCycles,
-  and the split3 stage is already certified. Needs: closed forms for `pad`
-  and `relabelCycles` over positions (same `fun_induction` technique as
-  `splitClause_eq`); occurrence *counting* on concrete instances
-  (expressible today as filter + `listLen`; promote `countP`-flavored spec
-  lemmas to the toolkit). Fresh names are already `CNF.Occ` tags; realize
-  them with `Code.natPair` as for the chain variables.
-- **Certified restriction weakening.** `Reduction.ofRestrict` branches on a
-  decidable predicate; its certificate needs a `Code` decider for the
-  restriction plus a fixed no-instance. Build the generic
-  `CertifiedReduction` version once in `Cert/Bridge.lean`. Certified
-  3SAT → SAT falls out (the width test is a program), and certified
-  3SAT → 3SAT-OCC3 is then `CertifiedReduction.comp` through SAT.
-
-Milestone: every reduction in the catalog certified — worth stating in the
-README when it happens.
 
 ## P1 — first structural "hard even if": degree-bounded VERTEX COVER
 
@@ -112,15 +95,8 @@ Roughly in order:
 
 - **Keep-or-drop as a combinator**: derived `Code.filterEnv` /
   `Code.filterMapEnv` + spec lemmas, replacing the mapped-branch-plus-join
-  boilerplate now hand-rolled in three annexes. First client: any P0/P1
+  boilerplate now hand-rolled in several annexes. First client: any P1
   certificate.
-- **Position lookup**: generalize the Sat3 annex's `nthLit` pattern (filter
-  the enumeration to an index; `filter_zipIdx_eq_singleton`) into a toolkit
-  combinator — every closed-form certificate with boundary positions wants
-  it.
-- **Counting**: `countP` = filter + length, with spec lemmas. First client:
-  the OCC3 certificate's occurrence bounds.
-- **Certified restriction toolkit**: see P0.
 - **New aggregates**, per the standing admission rule (output size bounded
   by input bit content; own case of the blanket theorem). Known-eligible
   candidate: `listProd` (product's bit length ≤ total bit content), whose
