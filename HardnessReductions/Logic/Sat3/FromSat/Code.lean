@@ -23,7 +23,8 @@ and `Code.natPair` keeps distinct `(i, k)` apart. The naming map is injective,
 which is all the adequacy proof asks of it (`Adequacy.lean`).
 
 Reading the first and last literal of a clause needs a word of explanation:
-the language has no indexing primitive, so `nthLit` filters the *enumerated*
+the language has no indexing primitive, so `nthLit` (`Sat/Encoding.lean`, where
+it is shared with the other SAT gadget programs) filters the *enumerated*
 clause down to the wanted position and returns the result as a one-element
 list — which is also exactly the shape in which the emitted clause wants it.
 -/
@@ -46,11 +47,6 @@ namespace Split3Code
 The label scheme is the shared one of `Sat/Encoding.lean`: original variables
 are doubled (`embedLit`), the chain variable tagged `(i, k)` gets the odd
 label `2 * ⟨i, k⟩ + 1` (`oddVar`). -/
-
-/-- The `k`-th literal of a clause, embedded, as a one-element list — empty if
-`k` is out of range (`Code.listNth`). -/
-def nthLit : Code (.pair ClauseTy .nat) ClauseTy :=
-  .comp Code.listNth (.listMap embedLit)
 
 /-! ### Accessors of the per-position map -/
 

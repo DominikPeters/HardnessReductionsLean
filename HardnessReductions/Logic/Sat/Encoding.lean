@@ -128,6 +128,33 @@ theorem oddVar_eval (i k : ℕ) : oddVar.eval (i, k) = oddLabel i k := by
   rw [h, natPair_eval]
   rfl
 
+/-! ### Reading a literal out of a clause
+
+The language has no indexing primitive, so `Code.listNth` filters the
+enumeration down to the wanted position and returns the result as a
+*one-element list* — empty when the position is out of range. That shape is
+not a nuisance, it is the useful one: gadget programs assemble clauses by
+concatenation, so a literal already wrapped in a list is ready to be appended,
+and appending a default before reading position `0` is how a program takes a
+`getD` (clients: `split3Code`, `naeCode`). -/
+
+/-- The `k`-th literal of a clause, embedded (doubled label), as a one-element
+list — empty if `k` is out of range. -/
+def nthLit : Code (.pair ClauseTy .nat) ClauseTy :=
+  .comp Code.listNth (.listMap embedLit)
+
+/-- Reading the literal at an in-range position. -/
+theorem nthLit_eval {d : ClauseTy.denote} {k : ℕ} (h : k < d.length) :
+    nthLit.eval (d, k) = [embedLit.eval d[k]] := by
+  have h1 : nthLit.eval (d, k) = (Code.listNth.eval (d, k)).map embedLit.eval := rfl
+  rw [h1, listNth_eval h, List.map_cons, List.map_nil]
+
+/-- Reading nothing at an out-of-range position. -/
+theorem nthLit_eval_of_le {d : ClauseTy.denote} {k : ℕ} (h : d.length ≤ k) :
+    nthLit.eval (d, k) = [] := by
+  have h1 : nthLit.eval (d, k) = (Code.listNth.eval (d, k)).map embedLit.eval := rfl
+  rw [h1, listNth_eval_of_le h, List.map_nil]
+
 /-! ### The variable list
 
 A gadget with one component per *variable* indexes it by a list of labels. A

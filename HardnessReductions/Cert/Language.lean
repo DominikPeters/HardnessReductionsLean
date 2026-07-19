@@ -1175,6 +1175,23 @@ theorem listNth_eval {τ : Ty} {l : List τ.denote} {k : ℕ} (h : k < l.length)
   rw [h1, flatten_map_ite_eq_filter, filter_zipIdx_eq_singleton h, List.map_cons,
     List.map_nil]
 
+/-- `Code.listNth` reads *nothing* at an out-of-range position. The companion
+of `listNth_eval`, and what makes the combinator a total `getElem?`: appending
+a default to the result and reading position `0` of that is the language's
+`getD`, which is how a program pads a short list (precedent: `padLit`, the
+padding of a clause to three literals in `Nae3Sat/FromSat3/Code.lean`). -/
+theorem listNth_eval_of_le {τ : Ty} {l : List τ.denote} {k : ℕ} (h : l.length ≤ k) :
+    (Code.listNth (τ := τ)).eval (l, k) = [] := by
+  have h1 : (Code.listNth (τ := τ)).eval (l, k) =
+      ((l.zipIdx.map fun q ↦ if decide (q.2 = k) = true then [q] else []).flatten).map
+        Prod.fst := rfl
+  have hnil : (l.zipIdx.filter fun q ↦ decide (q.2 = k)) = [] :=
+    List.filter_eq_nil_iff.mpr fun q hq hd ↦ by
+      have hb := (mem_zipIdx_bounds hq).2
+      have hk : q.2 = k := of_decide_eq_true hd
+      omega
+  rw [h1, flatten_map_ite_eq_filter, hnil, List.map_nil]
+
 /-- `Code.dedupBy` computes mathlib's `List.dedup` whenever its parameter
 computes equality (as `natEq` does, by `rfl`). -/
 theorem dedupBy_eval {τ : Ty} [DecidableEq τ.denote] {eq : Code (.pair τ τ) .bool}

@@ -54,12 +54,6 @@ theorem splitVar_injective (n : ℕ) : Function.Injective (splitVar n) := by
 
 /-! ## What the program computes -/
 
-/-- Reading the literal at a position (`Code.listNth`), embedded. -/
-theorem nthLit_eval {d : ClauseTy.denote} {k : ℕ} (h : k < d.length) :
-    nthLit.eval (d, k) = [embedLit.eval d[k]] := by
-  have h1 : nthLit.eval (d, k) = (Code.listNth.eval (d, k)).map embedLit.eval := rfl
-  rw [h1, listNth_eval h, List.map_cons, List.map_nil]
-
 theorem splitEnv_eval (d : ClauseTy.denote) (i : ℕ) :
     splitEnv.eval (d, i) =
       ((i, d.length), (nthLit.eval (d, 0), nthLit.eval (d, d.length - 1))) := rfl
