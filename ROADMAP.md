@@ -127,6 +127,19 @@ for it. Full text of the paper: `materials/gjs-1976/markdown.md`.
 
 ## Engine and convenience features (each lands with its first client)
 
+- **`Graph/EdgeList.lean`** — the list-based gadget-graph helper, decided in
+  preference to the relation-based one the Hamiltonicity survey once
+  suggested (see the survey's addendum for why the relation interface
+  loses): `ofEdgeList` = `fromRel` of membership in an explicit pair list,
+  with the adjacency lemma, the generic `DecidableRel` via
+  `decidable_of_iff (∃ p ∈ l, p = (u, v))`, and — the actual payoff —
+  neighbour-set/degree lemmas over the list, with `fromRel`'s collapsing of
+  duplicates and reversed orientations handled once. Build it when
+  degree-bounded VERTEX COVER starts: that is the second client of the
+  construction shape (`satColorGraph` is the first — promote it onto the
+  helper in the same commit) and the first client of the counting half,
+  which SIMPLE MAX CUT (cut sizes) and HAMILTONIAN CIRCUIT (degree-2
+  forcing) then reuse.
 - **New aggregates**, per the standing admission rule (output size bounded
   by input bit content; own case of the blanket theorem). Known-eligible
   candidate: `listProd` (product's bit length ≤ total bit content), whose
