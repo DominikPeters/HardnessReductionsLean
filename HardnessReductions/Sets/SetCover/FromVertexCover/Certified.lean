@@ -1,7 +1,7 @@
 import Mathlib.Data.Fin.SuccPred
 import HardnessReductions.Cert.Bridge
 import HardnessReductions.Graph.Encoding
-import HardnessReductions.Sets.SetCover.Encoding
+import HardnessReductions.Sets.Encoding
 
 /-!
 # Vertex Cover → Set Cover, certified
@@ -21,7 +21,7 @@ the pairs that name genuine adjacencies of the decoded graph); each ground
 element is an edge *position*. The family has one set per vertex position: the
 *star* of `p`, i.e. the list of edge indices incident to `p`. The threshold is
 unchanged. The concrete SET COVER encoding and its (total) decoder live in
-`Sets/SetCover/Encoding.lean`.
+`Sets/Encoding.lean`.
 -/
 
 namespace Hardness
@@ -86,7 +86,7 @@ open VcToSetCoverCode
 
 /-- The Vertex Cover → Set Cover instance map as a program: cover the
 (sanitized) edges of the graph by vertex stars, keeping the threshold. -/
-def vcToSetCoverCode : Code GraphTy SetCoverTy :=
+def vcToSetCoverCode : Code GraphTy SetSystemTy :=
   .pair elementsCode (.pair familyCode gThreshold)
 
 /-- Three vertices (labels `5, 7, 9` ignored — vertices are positions), the
@@ -109,11 +109,11 @@ theorem elements_length (x : GraphTy.denote) :
 
 /-- The decoded family, explicitly: one star per vertex position. -/
 theorem decoded_family_eq (x : GraphTy.denote) :
-    (decodeSetCover (vcToSetCoverCode.eval x)).family =
+    (decodeSetSystem (vcToSetCoverCode.eval x)).family =
       (List.range x.1.length).map fun p ↦
         (Finset.univ.filter fun j : Fin (vcToSetCoverCode.eval x).1.length ↦
           (j : ℕ) ∈ starCode.eval (goodEdges.eval x, p)) := by
-  have h : (decodeSetCover (vcToSetCoverCode.eval x)).family =
+  have h : (decodeSetSystem (vcToSetCoverCode.eval x)).family =
       ((positions.eval x).map fun p ↦ starCode.eval (goodEdges.eval x, p)).map
         fun ixs ↦ (Finset.univ.filter fun j : Fin (vcToSetCoverCode.eval x).1.length ↦
           (j : ℕ) ∈ ixs) := rfl
@@ -122,8 +122,8 @@ theorem decoded_family_eq (x : GraphTy.denote) :
 
 /-- The decoded family has one set per vertex position. -/
 theorem family_length (x : GraphTy.denote) :
-    (decodeSetCover (vcToSetCoverCode.eval x)).family.length = x.1.length := by
-  have h1 : (decodeSetCover (vcToSetCoverCode.eval x)).family.length
+    (decodeSetSystem (vcToSetCoverCode.eval x)).family.length = x.1.length := by
+  have h1 : (decodeSetSystem (vcToSetCoverCode.eval x)).family.length
       = (vcToSetCoverCode.eval x).2.1.length := List.length_map _
   rw [h1]
   change ((positions.eval x).map fun p ↦ starCode.eval (goodEdges.eval x, p)).length = _
@@ -141,15 +141,15 @@ theorem concrete_family_getElem? (x : GraphTy.denote) (i : ℕ) (hi : i < x.1.le
 position `u` belongs to the star of `i` exactly when the `u`-th sanitized edge
 has `i` as an endpoint. -/
 theorem mem_decoded_family (x : GraphTy.denote) (i : ℕ)
-    (hi : i < (decodeSetCover (vcToSetCoverCode.eval x)).family.length)
+    (hi : i < (decodeSetSystem (vcToSetCoverCode.eval x)).family.length)
     (u : Fin (vcToSetCoverCode.eval x).1.length) :
-    u ∈ (decodeSetCover (vcToSetCoverCode.eval x)).family[i] ↔
+    u ∈ (decodeSetSystem (vcToSetCoverCode.eval x)).family[i] ↔
       ∃ q : ℕ × ℕ, (goodEdges.eval x)[(u : ℕ)]? = some q ∧ (q.1 = i ∨ q.2 = i) := by
-  have hlen : (decodeSetCover (vcToSetCoverCode.eval x)).family.length
+  have hlen : (decodeSetSystem (vcToSetCoverCode.eval x)).family.length
       = (vcToSetCoverCode.eval x).2.1.length := List.length_map _
   have hi2 : i < (vcToSetCoverCode.eval x).2.1.length := hlen ▸ hi
   have hi' : i < x.1.length := family_length x ▸ hi
-  have hset : (decodeSetCover (vcToSetCoverCode.eval x)).family[i] =
+  have hset : (decodeSetSystem (vcToSetCoverCode.eval x)).family[i] =
       (Finset.univ.filter fun j : Fin (vcToSetCoverCode.eval x).1.length ↦
         (j : ℕ) ∈ (vcToSetCoverCode.eval x).2.1[i]) := List.getElem_map _
   have hc := concrete_family_getElem? x i hi'
@@ -176,15 +176,15 @@ def vcToSetCoverCertified :
   code := vcToSetCoverCode
   correct x := by
     classical
-    have hfl : (decodeSetCover (vcToSetCoverCode.eval x)).family.length = x.1.length :=
+    have hfl : (decodeSetSystem (vcToSetCoverCode.eval x)).family.length = x.1.length :=
       family_length x
     have hUl : (vcToSetCoverCode.eval x).1.length = (goodEdges.eval x).length :=
       elements_length x
     change (∃ c : Finset (decodeGraph x).V,
         (decodeGraph x).G.IsVertexCover ↑c ∧ c.card ≤ x.2.2) ↔
-      ∃ s : Finset (Fin (decodeSetCover (vcToSetCoverCode.eval x)).family.length),
+      ∃ s : Finset (Fin (decodeSetSystem (vcToSetCoverCode.eval x)).family.length),
         (∀ u : Fin (vcToSetCoverCode.eval x).1.length,
-            ∃ i ∈ s, u ∈ (decodeSetCover (vcToSetCoverCode.eval x)).family[i.1]) ∧
+            ∃ i ∈ s, u ∈ (decodeSetSystem (vcToSetCoverCode.eval x)).family[i.1]) ∧
           s.card ≤ x.2.2
     constructor
     · rintro ⟨c, hc, hcard⟩

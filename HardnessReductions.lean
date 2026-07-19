@@ -35,8 +35,9 @@ import HardnessReductions.Graph.VertexCover.FromIndepSet
 import HardnessReductions.Graph.VertexCover.FromIndepSet.Certified
 import HardnessReductions.Graph.VertexCover.FromSat
 import HardnessReductions.Graph.VertexCover.FromSat.Certified
+import HardnessReductions.Sets.Defs
+import HardnessReductions.Sets.Encoding
 import HardnessReductions.Sets.SetCover
-import HardnessReductions.Sets.SetCover.Encoding
 import HardnessReductions.Sets.SetCover.FromVertexCover
 import HardnessReductions.Sets.SetCover.FromVertexCover.Certified
 import HardnessReductions.Sets.Matching3D
