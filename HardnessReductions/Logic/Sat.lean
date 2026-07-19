@@ -217,6 +217,58 @@ theorem mem_cnfVars [DecidableEq V] {φ : CNF V} {c : Clause V} (hc : c ∈ φ)
 theorem nodup_cnfVars [DecidableEq V] (φ : CNF V) : (cnfVars φ).Nodup :=
   List.nodup_dedup _
 
+/-! ### Variable slots
+
+A gadget with one component per variable indexes it by a position in a variable
+list. The indexing map must be *total* — defined on every `v : V`, not only on
+those that occur — or a membership proof rides along into the gadget's vertex
+names and infects every statement about them. `varSlot` buys totality with one
+dummy slot; injectivity, all a construction ever needs, survives on variables
+that really do occur. -/
+
+/-- The variable slot of `v`: its position in `vs`, or the dummy slot
+`vs.length` when `v` does not occur in `vs`. Total by construction — the
+dummy slot exists precisely so that no proof obligation rides along. -/
+def varSlot [DecidableEq V] (vs : List V) (v : V) : Fin (vs.length + 1) :=
+  ⟨min (vs.idxOf v) vs.length, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
+
+/-- A variable of the list lands on its own position, not on the dummy. -/
+theorem varSlot_val_of_mem [DecidableEq V] {vs : List V} {v : V} (h : v ∈ vs) :
+    (varSlot vs v).1 = vs.idxOf v := by
+  have hlt : vs.idxOf v < vs.length := List.idxOf_lt_length_of_mem h
+  have h0 : (varSlot vs v).1 = min (vs.idxOf v) vs.length := rfl
+  rw [h0]
+  omega
+
+/-- Distinct variables of the list get distinct slots. -/
+theorem varSlot_inj [DecidableEq V] {vs : List V} {u v : V} (hu : u ∈ vs) (hv : v ∈ vs)
+    (h : varSlot vs u = varSlot vs v) : u = v := by
+  have hu' := varSlot_val_of_mem hu
+  have hv' := varSlot_val_of_mem hv
+  have hidx : vs.idxOf u = vs.idxOf v := by
+    rw [← hu', ← hv', h]
+  have h1 : vs[vs.idxOf u]'(List.idxOf_lt_length_of_mem hu) = u := List.getElem_idxOf _
+  have h2 : vs[vs.idxOf v]'(List.idxOf_lt_length_of_mem hv) = v := List.getElem_idxOf _
+  rw [← h1, ← h2]
+  simp only [hidx]
+
+/-- The truth value an assignment gives to a variable *slot*: the value of the
+variable sitting there, and an arbitrary value at the dummy slot. The companion
+of `varSlot` — a gadget indexed by slots reads its assignment through this.
+Phrased through `getElem?` rather than `getElem` so that rewriting the index
+needs no motive. -/
+def slotValue (vs : List V) (σ : V → Bool) (i : Fin (vs.length + 1)) : Bool :=
+  (vs[i.1]?).elim true σ
+
+/-- At the slot of a variable that really occurs, `slotValue` is that
+variable's value. -/
+theorem slotValue_varSlot [DecidableEq V] {vs : List V} {σ : V → Bool} {v : V} (hv : v ∈ vs) :
+    slotValue vs σ (varSlot vs v) = σ v := by
+  have hlt : vs.idxOf v < vs.length := List.idxOf_lt_length_of_mem hv
+  have h0 : slotValue vs σ (varSlot vs v) = (vs[(varSlot vs v).1]?).elim true σ := rfl
+  rw [h0, varSlot_val_of_mem hv, List.getElem?_eq_getElem hlt, List.getElem_idxOf]
+  rfl
+
 /-- An instance of a satisfiability problem: a variable type with decidable
 equality, and a CNF formula over it. -/
 structure SatInstance : Type 1 where

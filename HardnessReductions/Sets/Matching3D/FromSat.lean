@@ -112,33 +112,6 @@ elements exactly consumed by the "all false" matching. -/
 theorem next_surjective {m : ℕ} : Function.Surjective (next (m := m)) :=
   Finite.surjective_of_injective next_injective
 
-/-! ## Variable slots -/
-
-/-- The variable slot of `v`: its position in `vs`, or the dummy slot
-`vs.length` when `v` does not occur in `vs`. Total by construction — the
-dummy slot exists precisely so that no proof obligation rides along. -/
-def varSlot [DecidableEq V] (vs : List V) (v : V) : Fin (vs.length + 1) :=
-  ⟨min (vs.idxOf v) vs.length, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
-
-/-- A variable of the list lands on its own position, not on the dummy. -/
-theorem varSlot_val_of_mem [DecidableEq V] {vs : List V} {v : V} (h : v ∈ vs) :
-    (varSlot vs v).1 = vs.idxOf v := by
-  have hlt : vs.idxOf v < vs.length := List.idxOf_lt_length_of_mem h
-  have h0 : (varSlot vs v).1 = min (vs.idxOf v) vs.length := rfl
-  rw [h0, Nat.min_eq_left hlt.le]
-
-/-- Distinct variables of the list get distinct slots. -/
-theorem varSlot_inj [DecidableEq V] {vs : List V} {u v : V} (hu : u ∈ vs) (hv : v ∈ vs)
-    (h : varSlot vs u = varSlot vs v) : u = v := by
-  have hu' := varSlot_val_of_mem hu
-  have hv' := varSlot_val_of_mem hv
-  have hidx : vs.idxOf u = vs.idxOf v := by
-    rw [← hu', ← hv', h]
-  have h1 : vs[vs.idxOf u]'(List.idxOf_lt_length_of_mem hu) = u := List.getElem_idxOf _
-  have h2 : vs[vs.idxOf v]'(List.idxOf_lt_length_of_mem hv) = v := List.getElem_idxOf _
-  rw [← h1, ← h2]
-  simp only [hidx]
-
 /-! ## The triples of the three components -/
 
 section Triples
@@ -417,20 +390,6 @@ containment `matchingOf ⊆ tripleSet` needs the slots to come from real
 literals. -/
 
 section Forward
-
-/-- The truth value of a variable slot: what the assignment says about its
-variable, with the dummy slot set arbitrarily. Phrased through `getElem?`
-rather than `getElem` so that rewriting the index needs no motive. -/
-def slotValue (vs : List V) (σ : V → Bool) (i : Fin (vs.length + 1)) : Bool :=
-  (vs[i.1]?).elim true σ
-
-/-- A real variable's slot carries that variable's value. -/
-theorem slotValue_varSlot {σ : V → Bool} {v : V} (hv : v ∈ vs) :
-    slotValue vs σ (varSlot vs v) = σ v := by
-  have hlt : vs.idxOf v < vs.length := List.idxOf_lt_length_of_mem hv
-  have h0 : slotValue vs σ (varSlot vs v) = (vs[(varSlot vs v).1]?).elim true σ := rfl
-  rw [h0, varSlot_val_of_mem hv, List.getElem?_eq_getElem hlt, List.getElem_idxOf]
-  rfl
 
 section Ring
 
