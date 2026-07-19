@@ -1,5 +1,6 @@
 import HardnessReductions.Logic.Sat.Encoding
 import HardnessReductions.Logic.Sat3.FromSat.Adequacy
+import HardnessReductions.Logic.Nae3Sat.FromSat3.Adequacy
 
 /-!
 # Representation: the bundled SAT problems are their concrete encodings
@@ -128,6 +129,24 @@ def sat3Occ3ToConcrete : SAT3_OCC3 ⟶ᵣ Concrete.SAT3_OCC3 :=
 def concreteToSat3Occ3 : Concrete.SAT3_OCC3 ⟶ᵣ SAT3_OCC3 :=
   ⟨decodeSat, fun _ ↦ Iff.rfl⟩
 
+/-! ## NAE3SAT -/
+
+/-- NAE3SAT is faithfully represented by its concrete encoding. The same
+encode function once more, and the same labelling lemma: what changes is only
+the question asked of the formula, so all that is needed is the not-all-equal
+transport lemma in place of the plain one. -/
+def nae3SatToConcrete : NAE_SAT3 ⟶ᵣ Concrete.NAE_SAT3 :=
+  ⟨encodeSat, fun x ↦ by
+    rw [Concrete.nae3Sat_iff]
+    change ((∀ c ∈ x.φ, c.length = 3) ∧ x.φ.NaeSatisfiable) ↔ _
+    refine and_congr (forall_length_encodeSat (P := (· = 3)) x).symm ?_
+    rw [decodeCNF_encodeSat,
+      CNF.naeSatisfiable_relabel_of_injOn (satLabel_injOn x)]⟩
+
+/-- Concrete NAE3SAT interprets back: definitional. -/
+def concreteToNae3Sat : Concrete.NAE_SAT3 ⟶ᵣ NAE_SAT3 :=
+  ⟨decodeSat, fun _ ↦ Iff.rfl⟩
+
 /-! ## The loop, closed -/
 
 /-- The payoff of the representation pairs: the abstract SAT → 3SAT reduction,
@@ -137,6 +156,11 @@ collapsed instances could not support this, since encode-then-decode has to
 reproduce every bundled formula up to relabeling. -/
 example : SAT ⟶ᵣ SAT3 :=
   satToConcrete.comp (split3Certified.toReduction.comp concreteToSat3)
+
+/-- The abstract 3SAT → NAE3SAT reduction, recovered from the certified
+gadget program the same way. -/
+example : SAT3 ⟶ᵣ NAE_SAT3 :=
+  sat3ToConcrete.comp (naeCertified.toReduction.comp concreteToNae3Sat)
 
 end Cert
 end Hardness

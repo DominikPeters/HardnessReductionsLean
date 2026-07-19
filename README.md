@@ -110,6 +110,7 @@ flowchart LR
     SAT
     SAT3["3SAT"]
     OCC3["3SAT, clauses of length 2–3,<br>≤3 occurrences per variable"]
+    NAE3["NOT-ALL-EQUAL 3SAT"]
   end
   subgraph Graphs
     CLIQUE
@@ -130,6 +131,7 @@ flowchart LR
   subgraph Numbers
     SS["SUBSET SUM"]
     PART["PARTITION"]
+    KNAP["KNAPSACK"]
   end
   SAT -- ✓ --> SAT3
   SAT -- ✓ --> OCC3
@@ -151,6 +153,8 @@ flowchart LR
   CLIQUE -. ✓ .-> SP
   VC -- ✓ --> SS
   SS -- ✓ --> PART
+  SS -- ✓ --> KNAP
+  SAT3 -- ✓ --> NAE3
   SAT -- ✓ --> COL3
   SAT3 -. ✓ .-> COL3
   COL3 -- ✓ --> COL
@@ -171,6 +175,13 @@ flowchart LR
   enumeration, and the occurrence bound needs no counting at all — it holds
   for every output by construction). Length-2 clauses are essential: by
   Tovey's theorem, the exactly-length-3 variant is always satisfiable.
+- **NOT-ALL-EQUAL 3SAT** ([`Logic/Nae3Sat.lean`](HardnessReductions/Logic/Nae3Sat.lean))
+  — hard from 3SAT ✓ (one fresh variable per clause plus one global variable
+  standing in for the constant `false`; the certificate's padding is the
+  language's `getD`, built by appending a default to the one-element list
+  `Code.listNth` returns). Its restriction is clause width *exactly* three,
+  where 3SAT's is at most three: each entry states the sharpest restriction its
+  own construction delivers.
 - **CLIQUE** ([`Graph/Clique.lean`](HardnessReductions/Graph/Clique.lean)) —
   hard from SAT ✓, from INDEPENDENT SET ✓, from VERTEX COVER ✓.
 - **INDEPENDENT SET** ([`Graph/IndepSet.lean`](HardnessReductions/Graph/IndepSet.lean))
@@ -255,8 +266,13 @@ flowchart LR
   since concrete inputs may repeat an edge).
 - **PARTITION** ([`Numbers/Partition.lean`](HardnessReductions/Numbers/Partition.lean))
   — hard from SUBSET SUM ✓.
+- **KNAPSACK** ([`Numbers/Knapsack.lean`](HardnessReductions/Numbers/Knapsack.lean))
+  — hard from SUBSET SUM ✓ (sizes and values both the given numbers, so the
+  capacity bounds from above exactly what the goal bounds from below). Sizes
+  and values ride as one list of pairs, not two parallel lists, which is what
+  keeps the encoding junk-free.
 
-Seventeen problems and thirty-three reductions, all of them certified end to
+Nineteen problems and thirty-five reductions, all of them certified end to
 end. The
 correctness graph and the certified-reduction graph — the subgraph of ✓ edges —
 are deliberately tracked as distinct objects, and they currently coincide;

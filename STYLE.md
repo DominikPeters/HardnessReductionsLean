@@ -42,6 +42,24 @@ keeps them out of the annexes.
   graph hom into a complete graph) into the bare separating function that both
   directions of every proof actually use.
 
+**State the sharpest restriction your construction actually delivers**, even
+when a sibling entry states a weaker one. 3SAT's restriction is width `≤ 3`
+because clause splitting keeps narrow clauses as they are; NAE3SAT's is width
+`= 3` because its gadget emits triples. The asymmetry looks like an
+inconsistency and is the opposite of one — a restriction is a *theorem about
+the reduction into it*, so weakening it to match a neighbour throws away
+hardness that was already proved, and the descendants (SIMPLE MAX CUT wants
+exactly three) would have to win it back. Say in the docstring why the two
+differ, since the next reader will wonder.
+
+**When an instance carries two functions on the same index set, carry one list
+of pairs, not two parallel lists.** Garey–Johnson's KNAPSACK has `s, v : U → ℕ`;
+two lists would represent that with a length agreement between them, which is a
+well-formedness condition, and the decoding discipline admits none. Pairing puts
+the agreement in the type, keeps decoding a total repackaging, and costs nothing
+in the size model. The payoff shows up twice over — the certificate needs no
+branch and the representation round trips are `rfl`.
+
 **Define the problem as the literature defines it, never as the thing the
 reduction into it proves.** CLIQUE COVER is a partition of the vertices into
 cliques; it is *equivalent* to `Gᶜ.Colorable k`, and defining it that way would
@@ -66,6 +84,17 @@ State the mathematical content as a standalone lemma over **unbundled data**
 define the `Reduction` with a trivial glue proof. This avoids fighting
 structure projections and keeps the interesting mathematics reusable.
 
+- **Reducing *from* a restricted problem: collapse the out-of-range case, do
+  not truncate it.** A gadget reading a bounded-size object (3SAT's clauses,
+  width `≤ 3`) must still be total, and the tempting reading — take the first
+  three literals — is wrong: a wide clause is a no-instance of the *source*,
+  but its first three literals may well be satisfiable, so the output would be
+  a spurious yes-instance. Send such an input to something the target rejects
+  instead (`pad3` collapses a wide clause to the constant triple, whose gadget
+  no assignment satisfies). The reward is that the restriction is then
+  *reflected* rather than assumed: the backward direction derives the width
+  bound instead of taking it as a hypothesis, and both conjuncts of the source
+  predicate come out of one argument (precedent: `naeSatisfiable_naeSplit_iff`).
 - The *direction* of a threshold decides what must be proved about the naming
   maps. Minimization targets (`s.card ≤ k`) transport selections with
   `Finset.card_image_le` and need nothing else; maximization targets
@@ -196,6 +225,13 @@ needed, so prove that and nothing more.
   n×n injectivity case split is `omega` on every off-diagonal case and a small
   arithmetic fact on each diagonal one. State the block bounds as standalone
   lemmas over `ℕ`, never inline (precedent: `varN_ge`/`varN_lt`/`gadN_ge`/`gadN_lt`).
+- **A one-dimensional tag space needs no pairing function.** `Nat.pair` earns
+  its keep when the tags are tuples, but `Option (Fin n)` — one global fresh
+  variable plus one per clause — is separated by arithmetic alone: original
+  labels doubled, the global one `1`, clause `i`'s `2 * i + 3`. Injectivity is
+  then one `omega` per case instead of a `Nat.pair_eq_pair` argument, and the
+  labels stay small enough to read in the annex's `rfl` examples (precedent:
+  `naeVar`).
 - Define a certificate's naming map as the program's own evaluation
   (`occName := Code.natPair.eval …`, precedent `Occ3Code`): the bridging proofs
   then match syntactically with no under-binder eval rewrites, and only the
@@ -247,6 +283,13 @@ fails in the backward direction.
   `keepVar`, `keepEq`) — those are leftovers, not the pattern to copy; their
   spec proofs already route through `flatten_map_ite_eq_*`, so converting them
   buys nothing but diff.
+- **`getD` is `listNth` with a default appended.** The language has no
+  indexing primitive and `Code.listNth` returns a *one-element list*, empty out
+  of range (`listNth_eval`, `listNth_eval_of_le`). Appending the default and
+  reading position `0` of the result is therefore exactly `List.getD` — which
+  is how a program pads a short list to a fixed width (precedent: `padLit`).
+  The one-element shape is then reused rather than unwrapped: an emitted clause
+  is the concatenation of three such lists.
 - When only a *length* matters — element lists whose entries are ignored
   labels — build the list with `Code.cross` from lists already in hand
   (`length_cross_eval`). The language has no `range`; `Code.indices` gets the
@@ -320,6 +363,16 @@ decoder by theorem rather than by inspection.
   theorems. What they record is where the other domains' work went: the
   representation theorem is a *naming* problem, and it only exists when the
   bundled instance has something abstract to name.
+- **A second notion of satisfaction on an existing instance type costs one
+  lemma, if the first one was factored.** NAE3SAT asks a new question of a
+  `SatInstance`, so it needs its own transport across the labelling — and the
+  injectivity hypothesis is used in exactly one place, which
+  `CNF.exists_relabel_assignment` now isolates ("some assignment of the labels
+  gives every occurring variable the value it had"). Both notions reduce to it,
+  the representation pair is a one-liner, and the encode function, the label
+  map and its injectivity proof are all reused untouched. Factor that lemma out
+  when the *second* client appears, not speculatively — but do factor it, and
+  in the same commit, so nothing is proved twice.
 - **The best closing example is cross-domain.** The pairs of two domains
   compose (`vertexCoverToConcrete.comp (vcToSetCoverCertified.toReduction.comp
   concreteToSetCover) : VERTEX_COVER ⟶ᵣ SET_COVER`), which is the claim the

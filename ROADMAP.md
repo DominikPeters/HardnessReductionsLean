@@ -6,11 +6,11 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-19.
 
-Current state: seventeen problems and thirty-three reductions, **all of them
-certified end to end**. The certified subgraph is again the whole graph: GRAPH
-K-COLORABILITY and GRAPH 3-COLORABILITY landed with their mathematical layer
-only on 2026-07-19 and acquired their certificates the same day. The standing
-milestone is that the two graphs coincide; keep it that way. Every problem
+Current state: nineteen problems and thirty-five reductions, **all of them
+certified end to end**. The certified subgraph is again the whole graph:
+NOT-ALL-EQUAL 3SAT and KNAPSACK landed on 2026-07-19 with their certificates
+and their representation pairs in the same batch. The standing milestone is
+that the two graphs coincide; keep it that way. Every problem
 additionally carries its representation theorems (2026-07-19, one
 `Representation.lean` per domain): every abstract problem provably interreduces
 with its concrete encoding, so certified conclusions transfer to the abstract
@@ -47,16 +47,15 @@ conflicts), tighten to the literature's degree 3 afterwards if the gadget
 cooperates. Establishes the pattern for every future graph restriction
 (planarity stays blocked on mathlib, see the last section).
 
-## P1 — catalog wave: the missing basic problems and cheap descendants
+## P1 — SIMPLE MAX CUT: the first quantitative graph problem
 
-Roughly in order:
-
-1. **NOT-ALL-EQUAL 3SAT** [LO3] ← 3SAT, then **SIMPLE MAX CUT** [ND16
-   restriction] ← NAE3SAT: a new Logic entry plus the first genuinely
-   quantitative graph problem, in the smallest dose (unit weights; the
-   weighted version can wait for a weights convention).
-2. **KNAPSACK (0-1 decision form)** [MP9] ← SUBSET SUM: near-trivial filler;
-   first two-list `Numbers/` instance type.
+**SIMPLE MAX CUT** [ND16 restriction] ← NAE3SAT, whose entry has landed with
+clause width *exactly* three — which is what this construction wants. Take it
+in the smallest dose: unit weights, the weighted version waiting for a weights
+convention. The obstacle is not the gadget but the *counting*: a cut's size has
+to be computed exactly, where every graph problem in the catalog so far only
+ever had to exhibit or bound a set. Expect the mathematical layer to be the
+expensive half for once, and budget for it.
 
 ## P2 — the big constructions
 
