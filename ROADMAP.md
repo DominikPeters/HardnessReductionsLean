@@ -7,16 +7,14 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 are GJ appendix numbers. Last revised 2026-07-19.
 
 Current state: nineteen problems and thirty-five reductions, **all of them
-certified end to end**. The certified subgraph is again the whole graph:
-NOT-ALL-EQUAL 3SAT and KNAPSACK landed on 2026-07-19 with their certificates
-and their representation pairs in the same batch. The standing milestone is
-that the two graphs coincide; keep it that way. Every problem
-additionally carries its representation theorems (2026-07-19, one
-`Representation.lean` per domain): every abstract problem provably interreduces
-with its concrete encoding, so certified conclusions transfer to the abstract
-problems by composition, across domains as well as within one. That debt is
-closed; keep new entries landing with their representation pair too, which is
-one line per problem once the domain's encoding exists.
+certified end to end**, and every problem carries its representation pair
+(one `Representation.lean` per domain): each abstract problem provably
+interreduces with its concrete encoding, so certified conclusions transfer to
+the abstract problems by composition, across domains as well as within one.
+The standing milestone is that the correctness catalog and the certified
+catalog coincide; keep it that way. A new entry lands with its certificate
+and its representation pair in the same batch — the pair is one line per
+problem once the domain's encoding exists.
 
 ## How items are ordered
 
@@ -49,8 +47,8 @@ cooperates. Establishes the pattern for every future graph restriction
 
 ## P1 — SIMPLE MAX CUT: the first quantitative graph problem
 
-**SIMPLE MAX CUT** [ND16 restriction] ← NAE3SAT, whose entry has landed with
-clause width *exactly* three — which is what this construction wants. Take it
+**SIMPLE MAX CUT** [ND16 restriction] ← NAE3SAT, whose entry states clause
+width *exactly* three — which is what this construction wants. Take it
 in the smallest dose: unit weights, the weighted version waiting for a weights
 convention. The obstacle is not the gadget but the *counting*: a cut's size has
 to be computed exactly, where every graph problem in the catalog so far only
@@ -59,28 +57,37 @@ expensive half for once, and budget for it.
 
 ## P2 — the big constructions
 
-1. **Digraph domain pilot: FEEDBACK VERTEX SET and FEEDBACK ARC SET**
-   [GT7, GT8] ← VERTEX COVER (Karp). Prerequisite for everything directed:
-   `Digraph/` (or `Graph/` growth) with instance types, concrete encoding,
-   decode. mathlib's digraph API is thin — expect to define what's needed
-   directly, as DOMINATING SET did for domination. These two constructions
-   are small; shake out the digraph encoding here, not on HC.
-2. **DIRECTED HAMILTONIAN CIRCUIT** [GT38] ← VERTEX COVER: the cover-testing
-   gadget, the largest single construction on this list.
-3. **UNDIRECTED HAMILTONIAN CIRCUIT** [GT37] ← directed (3-way vertex
-   split), **HAMILTONIAN PATH** [GT39], **TSP** [ND22] ← HC (unit
-   weights): all cheap once (2) lands.
-4. **STEINER TREE** [ND12] ← X3C (whose entry has landed): needs edge weights
-   and subtree/connectivity predicates (`SimpleGraph.Connected` exists).
-5. **3-PARTITION** [SP15] ← 3DM via 4-PARTITION (GJ §4.2). The numbers in
+1. **UNDIRECTED HAMILTONIAN CIRCUIT** [GT37] ← VERTEX COVER, by
+   Garey–Johnson's direct construction (Thm 3.4): a 12-vertex cover-testing
+   component per edge plus `k` selector vertices. The last of the "six basic
+   problems", and the largest single construction on this list. Deliberately
+   *not* Karp's route through DIRECTED HC: mathlib carries undirected
+   Hamiltonicity in full (`Walk.IsHamiltonianCycle`; the 2-factor theory is
+   `SimpleGraph.IsCycles`, hiding in `Matching.lean`) and directed graph
+   theory not at all. Survey — including the two graph lemmas to write first
+   and the size-model wrinkle (`k` arrives binary-encoded, so the program
+   needs a `k ≥ |V|` preprocessing branch, the first non-straight-line
+   certificate): `materials/mathlib-notes-hamiltonian-2026-07-19.md`.
+2. **HAMILTONIAN PATH** [GT39] and **TSP** [ND22] ← HC (unit weights): both
+   cheap once (1) lands.
+3. **STEINER TREE** [ND12] ← X3C: needs edge weights and
+   subtree/connectivity predicates (`SimpleGraph.Connected` exists).
+4. **3-PARTITION** [SP15] ← 3DM via 4-PARTITION (GJ §4.2). The numbers in
    the construction are polynomially bounded, so the reduction is honest in
    the bit-charged size model. The *strong* NP-hardness statement (hardness
    under unary encoding) is a theorem about a different encoding — treat as
    a deliberate size-model case study and record the design decision.
-6. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
+5. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
    the signed-number decision (a `Ty` extension vs. an inequality normal
    form avoiding negatives). Defer until a second client for signed weights
    appears.
+6. **The digraph domain: FEEDBACK VERTEX SET and FEEDBACK ARC SET**
+   [GT7, GT8] ← VERTEX COVER (Karp), and **DIRECTED HAMILTONIAN CIRCUIT**
+   [GT38]. A separate project, and *not* a prerequisite for HC: the
+   constructions themselves are small, but mathlib's `Digraph/` is a
+   lattice-theory file with no walk, cycle, or connectivity API, so the real
+   cost is building a directed walk stack (upstreamable — mathlib's own TODOs
+   ask for it). Undertake when digraphs are wanted for their own sake.
 
 ## Engine and convenience features (each lands with its first client)
 
