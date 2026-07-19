@@ -5,9 +5,11 @@ import HardnessReductions.Logic.Sat
 
 Satisfaction with a second demand: an assignment must not only make some
 literal of each clause true, it must also leave some literal of each clause
-false. Garey–Johnson's [LO3], and the source of choice for the quantitative
-graph problems — SIMPLE MAX CUT above all — because "not all equal" is
-literally a cut condition.
+false. Garey–Johnson's [LO3]. In the modern literature it is the source of
+choice for MAX CUT, "not all equal" being literally a cut condition — though
+that construction needs parallel edges, so this catalog reaches SIMPLE MAX
+CUT by Garey–Johnson–Stockmeyer's original route through MAX 2SAT instead,
+and NAE3SAT's natural descendant here is SET SPLITTING [SP4].
 
 Not-all-equal satisfaction has one structural property that plain satisfaction
 lacks, and every reduction from it or into it turns on it: it is invariant

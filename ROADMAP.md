@@ -45,15 +45,36 @@ conflicts), tighten to the literature's degree 3 afterwards if the gadget
 cooperates. Establishes the pattern for every future graph restriction
 (planarity stays blocked on mathlib, see the last section).
 
-## P1 — SIMPLE MAX CUT: the first quantitative graph problem
+## P1 — MAX 2SAT and SIMPLE MAX CUT: the first counting predicates
 
-**SIMPLE MAX CUT** [ND16 restriction] ← NAE3SAT, whose entry states clause
-width *exactly* three — which is what this construction wants. Take it
-in the smallest dose: unit weights, the weighted version waiting for a weights
-convention. The obstacle is not the gadget but the *counting*: a cut's size has
-to be computed exactly, where every graph problem in the catalog so far only
-ever had to exhibit or bound a set. Expect the mathematical layer to be the
-expensive half for once, and budget for it.
+The route is Garey–Johnson–Stockmeyer's original two-step proof — the
+transformation [ND16] itself files — not the modern NAE3SAT one:
+Papadimitriou's construction needs parallel edges, which `SimpleGraph`
+decoding collapses, and repairing it for simple graphs re-derives GJS's
+ladder machinery anyway. (NAE3SAT stays; its natural descendant here is SET
+SPLITTING [SP4].) The obstacle in both steps is not the gadget but the
+*counting*: every catalog predicate so far only exhibits or bounds a set.
+Expect the mathematical layer to be the expensive half for once, and budget
+for it. Full text of the paper: `materials/gjs-1976/markdown.md`.
+
+1. **MAX 2SAT** [LO5] ← 3SAT (GJS Theorem 1.1, line 87): per source clause,
+   ten clauses over one fresh variable, threshold `7m` — a satisfied clause
+   admits exactly seven of its ten, an unsatisfied one at most six. The
+   catalog's first counting predicate ("at least `k` clauses satisfied",
+   which is `List.countP`) in the cheapest possible setting: counting on
+   lists, before it entangles with graph structure. The paper's WLOG — pad a
+   short clause by repeating a literal — is exactly what the promise-free
+   discipline absorbs.
+2. **SIMPLE MAX CUT** [ND16 restriction] ← MAX 2SAT (GJS Theorem 1.2,
+   line 98): `T`/`F` rails of `3p + 1` nodes joined completely
+   bipartitely, a ladder of `3p + 1` disjoint 3-edge paths per variable,
+   two or three clause edges; threshold `|A₁| + 2k`. The amplification
+   argument — a partition breaking a rail or a ladder loses more than the
+   at most `3p` clause edges can repay — is arbitrary-witness reasoning
+   plus counting, in its simplest graph form. Unit weights only, the
+   weighted version waiting for a weights convention. Node families are
+   ranges and edge families rectangles, so the certificate is `Code.cross`
+   shapes despite the quadratic size.
 
 ## P2 — the big constructions
 
