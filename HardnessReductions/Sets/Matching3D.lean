@@ -100,4 +100,60 @@ def MATCHING_3D : Problem Matching3DInstance := fun I ↦
     IsExactCover M (fun t ↦ t.1) ∧
       IsExactCover M (fun t ↦ t.2.1) ∧ IsExactCover M (fun t ↦ t.2.2)
 
+/-! ## Invariance under renaming
+
+A 3-DIMENSIONAL MATCHING instance is only ever inspected through the
+incidence between triples and elements, so renaming the three coordinate sets
+along bijections changes nothing. This is the transport a *certificate* needs:
+the mathematical layer names elements by tagged tuples (`Ext`, `Slot` in
+`Matching3D/FromSat.lean`), while a concrete instance can only name them by
+*positions* of an element list, and the passage between the two views is a
+bijection on each coordinate — the 3DM analogue of `CNF.relabel` for SAT
+gadgets. -/
+
+/-- An exact cover transports along a bijection of the index type, provided
+the coordinate map does too. Injectivity of `f` is not needed separately: it
+comes with the equivalence, and it is `e`'s surjectivity that supplies a
+witness above every element of the new coordinate set. -/
+theorem IsExactCover.image {ι ι' Z Z' : Type*} [DecidableEq ι'] {M : Finset ι}
+    {p : ι → Z} {p' : ι' → Z'} (f : ι ≃ ι') (e : Z ≃ Z')
+    (hcomm : ∀ t, p' (f t) = e (p t)) (h : IsExactCover M p) :
+    IsExactCover (M.image f) p' := by
+  intro z'
+  obtain ⟨t, ⟨htM, hpt⟩, huniq⟩ := h (e.symm z')
+  refine ⟨f t, ⟨Finset.mem_image_of_mem _ htM, ?_⟩, ?_⟩
+  · rw [hcomm, hpt, Equiv.apply_symm_apply]
+  · rintro u ⟨hu, hpu⟩
+    obtain ⟨t₀, ht₀M, rfl⟩ := Finset.mem_image.mp hu
+    rw [hcomm] at hpu
+    exact congrArg f (huniq t₀ ⟨ht₀M, by rw [← hpu, Equiv.symm_apply_apply]⟩)
+
+/-- Renaming the three coordinate sets along bijections preserves
+yes-instances. -/
+theorem matching3D_of_equiv {I J : Matching3DInstance} (eW : I.W ≃ J.W)
+    (eX : I.X ≃ J.X) (eY : I.Y ≃ J.Y)
+    (h : ∀ t : I.W × I.X × I.Y, t ∈ I.triples →
+      (eW t.1, eX t.2.1, eY t.2.2) ∈ J.triples) :
+    MATCHING_3D I → MATCHING_3D J := by
+  classical
+  rintro ⟨M, hM, hW, hX, hY⟩
+  refine ⟨M.image (eW.prodCongr (eX.prodCongr eY)), ?_,
+    hW.image _ eW (fun _ ↦ rfl), hX.image _ eX (fun _ ↦ rfl),
+    hY.image _ eY (fun _ ↦ rfl)⟩
+  intro t ht
+  obtain ⟨t₀, ht₀, rfl⟩ := Finset.mem_image.mp ht
+  exact h t₀ (hM ht₀)
+
+/-- **Renaming invariance**: instances that agree up to bijections of the three
+coordinate sets have the same answer. -/
+theorem matching3D_iff_of_equiv {I J : Matching3DInstance} (eW : I.W ≃ J.W)
+    (eX : I.X ≃ J.X) (eY : I.Y ≃ J.Y)
+    (h : ∀ t : I.W × I.X × I.Y, t ∈ I.triples ↔
+      (eW t.1, eX t.2.1, eY t.2.2) ∈ J.triples) :
+    MATCHING_3D I ↔ MATCHING_3D J := by
+  refine ⟨matching3D_of_equiv eW eX eY fun t ht ↦ (h t).mp ht,
+    matching3D_of_equiv eW.symm eX.symm eY.symm fun t ht ↦ ?_⟩
+  refine (h (eW.symm t.1, eX.symm t.2.1, eY.symm t.2.2)).mpr ?_
+  rwa [Equiv.apply_symm_apply, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+
 end Hardness
