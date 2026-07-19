@@ -346,9 +346,9 @@ prioritized queue. The standing themes:
   admitted so far). An operation is eligible exactly when its output size is
   bounded by the input's bit content, and it must carry its own case of the
   blanket theorem.
-- **More catalog entries and restrictions** — next up are SIMPLE MAX CUT from
-  NAE3SAT, degree-bounded "hard even if" variants, and HAMILTONIAN CIRCUIT
-  (the last member of Garey–Johnson's "six basic problems" the catalog is
-  missing), each unlocking appendix descendants of its own.
+- **More catalog entries and restrictions** — next up are MAX 2SAT and
+  SIMPLE MAX CUT, degree-bounded "hard even if" variants, and HAMILTONIAN
+  CIRCUIT (the last member of Garey–Johnson's "six basic problems" the
+  catalog is missing), each unlocking appendix descendants of its own.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.

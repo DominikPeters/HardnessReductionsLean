@@ -36,14 +36,29 @@ problem once the domain's encoding exists.
 
 ## P1 — first structural "hard even if": degree-bounded VERTEX COVER
 
-VERTEX COVER hard even on graphs of bounded maximum degree, from
-3SAT-OCC3 — this is the reason OCC3 is in the catalog. mathlib has
-`SimpleGraph.degree`; the bound is decidable on bundled instances and
-readable off the concrete edge list. Start with the bound the occurrence
-graph actually delivers (each occurrence sees ≤ 2 clause-mates and ≤ 2
-conflicts), tighten to the literature's degree 3 afterwards if the gadget
-cooperates. Establishes the pattern for every future graph restriction
-(planarity stays blocked on mathlib, see the last section).
+VERTEX COVER hard even on graphs of maximum degree ≤ 3, by GJS Theorem 2.6
+(`materials/gjs-1976/markdown.md` line 679): a circuit of `2m(i)` nodes per
+variable — one `T`/`F` slot pair per occurrence — a triangle of fresh nodes
+per clause, one connection edge per occurrence, cover threshold `5p`. It
+reduces from plain 3SAT: the circuit spreads a variable's occurrences, so no
+occurrence bound is needed and OCC3 is not on this path (it stays in the
+catalog on its own merits). mathlib has `SimpleGraph.degree`; the bound is
+decidable on bundled instances and readable off the concrete edge list.
+
+State the restriction as `≤ 3`, not `= 3`. The construction is not cubic —
+each slot pair carries its connection edge on one side only, so half the
+slot nodes have degree 2 — and the sharpest-restriction principle says to
+state what the proof delivers. The degree-3 literature is genuinely two
+claims: GJS prove maximum degree ≤ 3 (optimal among ≤-bounds — degree ≤ 2
+is polynomial), while the book's GT1/GT20 comment asserts *cubic planar*
+from a citation cluster ([GJS 1976] + [GJ 1977a] + [Maier–Storer 1977])
+that the primary construction does not support by itself. Regularity
+(`= 3`) would be a separate padding reduction with its own source; add it
+only when a descendant needs it, and record the citation question when it
+lands. Junk note: a once-occurring variable's "circuit" of two nodes
+degenerates to a single edge, so the edge list must not emit it twice.
+Establishes the pattern for every future graph restriction (planarity stays
+blocked on mathlib, see the last section).
 
 ## P1 — MAX 2SAT and SIMPLE MAX CUT: the first counting predicates
 
