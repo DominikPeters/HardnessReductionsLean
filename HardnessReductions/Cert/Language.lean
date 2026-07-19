@@ -872,10 +872,36 @@ def add (a b : Code σ .nat) : Code σ .nat := .comp (.pair a b) .natAdd
 /-- Applied multiplication. -/
 def mul (a b : Code σ .nat) : Code σ .nat := .comp (.pair a b) .natMul
 
+/-- Applied strict comparison. -/
+def lt (a b : Code σ .nat) : Code σ .bool := .comp (.pair a b) Code.natLt
+
+/-- Applied conjunction. -/
+def and (a b : Code σ .bool) : Code σ .bool := .comp (.pair a b) .boolAnd
+
+/-- Applied concatenation. -/
+def append (l₁ l₂ : Code σ (.list τ)) : Code σ (.list τ) :=
+  .comp (.pair l₁ l₂) .listAppend
+
 /-- The positions of a list, as a list of binary naturals: `l ↦ [0, 1, …]`.
 The language has no `range` primitive — positions are read off the
 enumeration, which is the only thing that can produce them. -/
 def indices : Code (.list τ) (.list .nat) := .comp .listEnum (.listMap .snd)
+
+/-- **Filter-then-map with an environment in scope.** `listFilter`'s predicate
+cannot see the environment, so every annex that filters against a computed
+quantity has had to hand-roll the `listMapEnv`-of-`branch`-then-`listJoin`
+idiom. This is that idiom, once: elements failing `test` emit `[]`, survivors
+emit `[f a]`, and the flattening concatenates. -/
+def filterMapEnv {ε τ τ' : Ty} (test : Code (.pair ε τ) .bool)
+    (f : Code (.pair ε τ) τ') : Code (.pair ε (.list τ)) (.list τ') :=
+  .comp (.listMapEnv (.branch test (.comp f .listSingle) (.const (.list τ') [])))
+    .listJoin
+
+/-- Filtering with an environment in scope, the survivors passed through
+unchanged. -/
+def filterEnv {ε τ : Ty} (test : Code (.pair ε τ) .bool) :
+    Code (.pair ε (.list τ)) (.list τ) :=
+  filterMapEnv test .snd
 
 /-- Keep-or-drop for the strict-prefix test: with an index `j` riding in the
 environment, an enumerated element `(a, i)` survives exactly when `i < j`. -/
@@ -1059,6 +1085,52 @@ theorem natLt_eval (a b : ℕ) : Code.natLt.eval (a, b) = decide (a < b) := by
   have h : Code.natLt.eval (a, b) = !decide (b ≤ a) := rfl
   rw [h, ← decide_not, decide_eq_decide]
   exact Nat.not_le
+
+/-- `Code.lt` decides the strict order on its two computed arguments. -/
+theorem lt_eval_true {σ : Ty} (a b : Code σ .nat) (x : σ.denote) :
+    (Code.lt a b).eval x = true ↔ a.eval x < b.eval x :=
+  natLt_eval_true _ _
+
+/-- `Code.and` decides the conjunction of its two computed arguments. -/
+theorem and_eval_true {σ : Ty} (a b : Code σ .bool) (x : σ.denote) :
+    (Code.and a b).eval x = true ↔ a.eval x = true ∧ b.eval x = true := by
+  have h : (Code.and a b).eval x = (a.eval x && b.eval x) := rfl
+  rw [h, Bool.and_eq_true]
+
+/-- `Code.append` concatenates. -/
+theorem append_eval {σ τ : Ty} (l₁ l₂ : Code σ (.list τ)) (x : σ.denote) :
+    (Code.append l₁ l₂).eval x = l₁.eval x ++ l₂.eval x := rfl
+
+/-- `Code.filterMapEnv` filters against `test` and maps the survivors through
+`f`, both with the environment in scope. -/
+theorem filterMapEnv_eval {ε τ τ' : Ty} (test : Code (.pair ε τ) .bool)
+    (f : Code (.pair ε τ) τ') (e : ε.denote) (l : List τ.denote) :
+    (Code.filterMapEnv test f).eval (e, l)
+      = (l.filter fun a ↦ test.eval (e, a)).map fun a ↦ f.eval (e, a) := by
+  have h : (Code.filterMapEnv test f).eval (e, l) =
+      (l.map fun a ↦ if test.eval (e, a) = true then [f.eval (e, a)] else []).flatten :=
+    rfl
+  rw [h, flatten_map_ite_eq_map_filter]
+
+/-- Membership in a `filterMapEnv`: the images of the elements that pass. -/
+theorem mem_filterMapEnv_eval {ε τ τ' : Ty} (test : Code (.pair ε τ) .bool)
+    (f : Code (.pair ε τ) τ') (e : ε.denote) (l : List τ.denote) (y : τ'.denote) :
+    y ∈ (Code.filterMapEnv test f).eval (e, l) ↔
+      ∃ a ∈ l, test.eval (e, a) = true ∧ f.eval (e, a) = y := by
+  rw [filterMapEnv_eval, List.mem_map]
+  constructor
+  · rintro ⟨a, ha, rfl⟩
+    obtain ⟨ha, ht⟩ := List.mem_filter.mp ha
+    exact ⟨a, ha, ht, rfl⟩
+  · rintro ⟨a, ha, ht, rfl⟩
+    exact ⟨a, List.mem_filter.mpr ⟨ha, ht⟩, rfl⟩
+
+/-- `Code.filterEnv` filters, with the environment in scope. -/
+theorem filterEnv_eval {ε τ : Ty} (test : Code (.pair ε τ) .bool)
+    (e : ε.denote) (l : List τ.denote) :
+    (Code.filterEnv test).eval (e, l) = l.filter fun a ↦ test.eval (e, a) := by
+  rw [Code.filterEnv, filterMapEnv_eval]
+  exact List.map_id _
 
 /-- `Code.natPair` computes mathlib's pairing bijection — in particular it is
 injective, which is what fresh-name constructions need. -/
