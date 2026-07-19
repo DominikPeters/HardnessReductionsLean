@@ -1,4 +1,5 @@
 import HardnessReductions.Cert.Language
+import HardnessReductions.Sets.HittingSet
 import HardnessReductions.Sets.SetCover
 
 /-!
@@ -68,6 +69,10 @@ namespace Concrete
 /-- SET COVER on concrete set systems. -/
 def SET_COVER : Problem SetSystemTy.denote :=
   Hardness.SET_COVER.comap decodeSetSystem
+
+/-- HITTING SET on concrete set systems. -/
+def HITTING_SET : Problem SetSystemTy.denote :=
+  Hardness.HITTING_SET.comap decodeSetSystem
 
 end Concrete
 

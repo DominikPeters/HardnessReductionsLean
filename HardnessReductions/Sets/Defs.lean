@@ -41,4 +41,16 @@ structure SetSystemInstance : Type 1 where
 
 attribute [instance] SetSystemInstance.fintypeU SetSystemInstance.decEqU
 
+/-- Quantification over the positions of a list versus over its members. All
+three questions above index the family by position (`Fin family.length`), which
+is what the size model demands, but the constructions that build a family are
+naturally described member-by-member; this is the translation. -/
+theorem forall_getElem_iff_forall_mem {α : Type*} (l : List α) (p : α → Prop) :
+    (∀ i : Fin l.length, p (l[i.1]'i.isLt)) ↔ ∀ a ∈ l, p a := by
+  constructor
+  · intro h a ha
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
+    exact h ⟨i, hi⟩
+  · exact fun h i ↦ h _ (List.getElem_mem i.isLt)
+
 end Hardness

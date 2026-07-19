@@ -61,17 +61,6 @@ theorem vertexStarFamily_getElem (i : Fin (vertexStarFamily G).length) :
 theorem vertexAt_vertexIdx (v : V) : vertexAt G (vertexIdx G v) = v := by
   simp [vertexAt, vertexIdx]
 
-omit [Fintype V] [DecidableEq V] [DecidableRel G.Adj] in
-/-- A vertex cover contains, for every edge, a vertex incident to it. -/
-theorem exists_mem_of_isVertexCover {c : Set V} (hc : G.IsVertexCover c)
-    (e : Sym2 V) : e ∈ G.edgeSet → ∃ v ∈ c, v ∈ e := by
-  induction e with
-  | _ a b =>
-    intro he
-    rcases hc (G.mem_edgeSet.mp he) with h | h
-    · exact ⟨a, h, Sym2.mem_mk_left a b⟩
-    · exact ⟨b, h, Sym2.mem_mk_right a b⟩
-
 /-- The mathematical content: a set of at most `k` vertices covers every edge
 iff at most `k` of the vertex stars cover the edge type. -/
 theorem exists_vertexCover_iff_exists_star_cover (k : ℕ) :
@@ -82,7 +71,7 @@ theorem exists_vertexCover_iff_exists_star_cover (k : ℕ) :
   constructor
   · rintro ⟨c, hc, hcard⟩
     refine ⟨c.image (vertexIdx G), fun u ↦ ?_, Finset.card_image_le.trans hcard⟩
-    obtain ⟨v, hv, hve⟩ := exists_mem_of_isVertexCover G hc u.val u.property
+    obtain ⟨v, hv, hve⟩ := isVertexCover_iff_forall_edge.mp hc u.val u.property
     refine ⟨vertexIdx G v, Finset.mem_image_of_mem _ (Finset.mem_coe.mp hv), ?_⟩
     rw [vertexStarFamily_getElem, vertexAt_vertexIdx]
     exact (mem_vertexStar G).mpr hve

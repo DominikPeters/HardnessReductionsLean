@@ -40,6 +40,9 @@ import HardnessReductions.Sets.Encoding
 import HardnessReductions.Sets.SetCover
 import HardnessReductions.Sets.SetCover.FromVertexCover
 import HardnessReductions.Sets.SetCover.FromVertexCover.Certified
+import HardnessReductions.Sets.HittingSet
+import HardnessReductions.Sets.HittingSet.FromVertexCover
+import HardnessReductions.Sets.HittingSet.FromVertexCover.Certified
 import HardnessReductions.Sets.Matching3D
 import HardnessReductions.Sets.Matching3D.Encoding
 import HardnessReductions.Sets.Matching3D.FromSat
