@@ -37,28 +37,6 @@ namespace SatToMatching3DCode
 
 /-! ## What the program computes -/
 
-/-- The variable list the certificate uses: the labels occurring in the
-formula, deduplicated. It is not `cnfVars` — the abstract correctness theorem
-asks only that the list *name every variable*, which frees the certificate to
-use the list its own `dedupBy` produces. -/
-def vsOf (x : SatTy.denote) : List ℕ := (x.flatten.map Prod.fst).dedup
-
-theorem varsCode_eval (x : SatTy.denote) : varsCode.eval x = vsOf x := by
-  have h : varsCode.eval x = (Code.dedupBy .natEq).eval (x.flatten.map Prod.fst) := rfl
-  rw [h, dedupBy_eval (fun _ _ ↦ rfl)]
-  rfl
-
-/-- The variable list names every variable of the decoded formula — the one
-hypothesis `satisfiable_iff_exists_matching` makes about it. -/
-theorem mem_vsOf (x : SatTy.denote) :
-    ∀ c ∈ decodeCNF x, ∀ l : Literal ℕ, l ∈ c → l.var ∈ vsOf x := by
-  intro c hc l hl
-  have hc' : c ∈ x.map (List.map litOf) := hc
-  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc'
-  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hl
-  exact List.mem_dedup.mpr
-    (List.mem_map.mpr ⟨p, List.mem_flatten.mpr ⟨d, hd, hp⟩, rfl⟩)
-
 theorem clauseUnits_eval (x : SatTy.denote) : clauseUnits.eval x = x.map fun _ ↦ 0 := rfl
 
 theorem length_clauseUnits (x : SatTy.denote) : (clauseUnits.eval x).length = x.length := by
@@ -102,71 +80,6 @@ theorem length_slotElems (x : SatTy.denote) :
         (clauseUnits.eval x ++ (unitsProd clauseUnits varsCode).eval x) := rfl
   rw [h, List.length_append, List.length_append, length_unitsProd, length_unitsProd,
     length_slotsCode, length_clauseUnits, varsCode_eval]
-
-/-! ## The slot of a variable
-
-`Sat3dm.varSlot` is the first position of a label in the variable list, or the
-dummy slot when it is absent. The language has no `idxOf`; the program filters
-the enumeration and reads the head, and these lemmas identify the two. -/
-
-theorem matchIdxs_eval (l : List ℕ) (v : ℕ) :
-    matchIdxs.eval (l, v) = (l.zipIdx.filter fun q ↦ decide (q.1 = v)).map Prod.snd := by
-  have h : matchIdxs.eval (l, v) =
-      (l.zipIdx.map fun q ↦ if decide (q.1 = v) = true then [q.2] else []).flatten := rfl
-  rw [h, flatten_map_ite_eq_map_filter]
-
-/-- The head of the position list: the first occurrence of the label, or
-nothing when it is absent. -/
-theorem matchIdxs_head (l : List ℕ) (v : ℕ) : ∀ s : ℕ,
-    (((l.zipIdx s).filter fun q ↦ decide (q.1 = v)).map Prod.snd)[0]?
-      = if v ∈ l then some (s + l.idxOf v) else none := by
-  induction l with
-  | nil => intro s; simp
-  | cons a t ih =>
-    intro s
-    rw [List.zipIdx_cons, List.filter_cons]
-    by_cases ha : a = v
-    · subst ha
-      rw [if_pos (by simp), List.map_cons, List.getElem?_cons_zero,
-        if_pos (List.mem_cons_self ..), List.idxOf_cons_self, Nat.add_zero]
-    · rw [if_neg (by simp [ha]), ih (s + 1), List.idxOf_cons_ne _ ha]
-      by_cases hv : v ∈ t
-      · rw [if_pos hv, if_pos (List.mem_cons_of_mem _ hv)]
-        exact congrArg some (by omega)
-      · rw [if_neg hv, if_neg (by simp [hv, Ne.symm ha])]
-
-/-- **The slot lookup is faithful**: the program computes `Sat3dm.varSlot`, on
-the nose and for every input — including labels absent from the list, which
-land on the dummy slot exactly as `varSlot` prescribes. -/
-theorem slotOfCode_eval (l : List ℕ) (v : ℕ) : slotOfCode.eval (l, v) = (varSlot l v).1 := by
-  have hval : slotOfCode.eval (l, v) =
-      (Code.listNth.eval (matchIdxs.eval (l, v) ++ [l.length], 0)).sum := rfl
-  have hlen : 0 < (matchIdxs.eval (l, v) ++ [l.length]).length := by
-    simp
-  have hget : (matchIdxs.eval (l, v) ++ [l.length])[0]? = some (varSlot l v).1 := by
-    have hhead := matchIdxs_head l v 0
-    rw [← matchIdxs_eval] at hhead
-    have hslot : (varSlot l v).1 = min (l.idxOf v) l.length := rfl
-    by_cases hv : v ∈ l
-    · rw [if_pos hv, Nat.zero_add] at hhead
-      obtain ⟨a, t, hat⟩ : ∃ a t, matchIdxs.eval (l, v) = a :: t := by
-        match hm : matchIdxs.eval (l, v) with
-        | [] => rw [hm] at hhead; simp at hhead
-        | a :: t => exact ⟨a, t, rfl⟩
-      rw [hat] at hhead ⊢
-      rw [List.getElem?_cons_zero] at hhead
-      rw [List.cons_append, List.getElem?_cons_zero, hslot,
-        Nat.min_eq_left (List.idxOf_lt_length_of_mem hv).le]
-      exact hhead
-    · rw [if_neg hv] at hhead
-      have hnil : matchIdxs.eval (l, v) = [] := by
-        match hm : matchIdxs.eval (l, v) with
-        | [] => rfl
-        | a :: t => rw [hm, List.getElem?_cons_zero] at hhead; exact absurd hhead (by simp)
-      rw [hnil, List.nil_append, List.getElem?_cons_zero, hslot,
-        List.idxOf_of_notMem hv, Nat.min_self]
-  rw [hval, listNth_eval hlen, List.sum_singleton]
-  exact Option.some_inj.mp ((List.getElem?_eq_getElem hlen).symm.trans hget)
 
 /-! ## The numberings
 

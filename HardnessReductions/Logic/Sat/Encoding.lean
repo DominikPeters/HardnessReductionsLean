@@ -1,3 +1,4 @@
+import Mathlib.Algebra.BigOperators.Fin
 import HardnessReductions.Cert.Bridge
 import HardnessReductions.Logic.Sat3
 import HardnessReductions.Logic.Sat3.BoundedOcc
@@ -126,6 +127,281 @@ theorem oddVar_eval (i k : ℕ) : oddVar.eval (i, k) = oddLabel i k := by
   have h : oddVar.eval (i, k) = 2 * Code.natPair.eval (i, k) + 1 := rfl
   rw [h, natPair_eval]
   rfl
+
+/-! ### The variable list
+
+A gadget with one component per *variable* indexes it by a list of labels. A
+certificate need not use `cnfVars`: the abstract constructions are parametric
+in the list and ask only that it *name every variable*, which frees the program
+to use whatever its own deduplication produces.
+
+Shared by every SAT gadget certificate that is indexed by variables, so it
+lives here rather than in any one annex (clients: 3DM, 3-COLORABILITY). -/
+
+/-- The variable labels of the formula, deduplicated. -/
+def varsCode : Code SatTy (.list .nat) :=
+  .comp (.comp .listJoin (.listMap .fst)) (Code.dedupBy .natEq)
+
+/-- The variable list a certificate uses: the labels occurring anywhere in the
+formula, deduplicated. -/
+def vsOf (x : SatTy.denote) : List ℕ := (x.flatten.map Prod.fst).dedup
+
+theorem varsCode_eval (x : SatTy.denote) : varsCode.eval x = vsOf x := by
+  have h : varsCode.eval x = (Code.dedupBy .natEq).eval (x.flatten.map Prod.fst) := rfl
+  rw [h, dedupBy_eval (fun _ _ ↦ rfl)]
+  rfl
+
+/-- The variable list has no duplicates — which is what makes a label's
+position in it unique, and so `varSlot` a faithful naming. -/
+theorem nodup_vsOf (x : SatTy.denote) : (vsOf x).Nodup := List.nodup_dedup _
+
+/-- The variable list names every variable of the decoded formula — the one
+hypothesis the abstract correctness theorems make about it. -/
+theorem mem_vsOf (x : SatTy.denote) :
+    ∀ c ∈ decodeCNF x, ∀ l : Literal ℕ, l ∈ c → l.var ∈ vsOf x := by
+  intro c hc l hl
+  have hc' : c ∈ x.map (List.map litOf) := hc
+  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc'
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hl
+  exact List.mem_dedup.mpr
+    (List.mem_map.mpr ⟨p, List.mem_flatten.mpr ⟨d, hd, hp⟩, rfl⟩)
+
+/-! ### The slot of a variable
+
+`varSlot` is the first position of a label in the variable list, or the dummy
+slot when it is absent. The language has no `idxOf`: the enumeration is
+filtered down to the matching positions, the dummy is appended as a default,
+and the head is read off with `Code.listNth` (`listSum` turns the resulting
+one-element list back into a number). -/
+
+/-- Keep-or-drop against a wanted label in the environment: an enumerated
+variable `(u, k)` contributes its position `k` when `u` is the wanted label. -/
+def keepEq : Code (.pair .nat (.pair .nat .nat)) (.list .nat) :=
+  .branch (.comp (.pair (.comp .snd .fst) .fst) .natEq)
+    (.comp (.comp .snd .snd) .listSingle) (.const (.list .nat) [])
+
+/-- The positions of a label in the variable list, in order. -/
+def matchIdxs : Code (.pair (.list .nat) .nat) (.list .nat) :=
+  .comp (.pair .snd (.comp .fst .listEnum)) (.comp (.listMapEnv keepEq) .listJoin)
+
+/-- The slot of a variable label: its first position in the variable list, or
+the dummy slot `n` when it does not occur there. -/
+def slotOfCode : Code (.pair (.list .nat) .nat) .nat :=
+  .comp
+    (.pair
+      (.comp (.pair matchIdxs (.comp (.comp .fst .listLen) .listSingle)) .listAppend)
+      (.const .nat 0))
+    (.comp Code.listNth .listSum)
+
+theorem matchIdxs_eval (l : List ℕ) (v : ℕ) :
+    matchIdxs.eval (l, v) = (l.zipIdx.filter fun q ↦ decide (q.1 = v)).map Prod.snd := by
+  have h : matchIdxs.eval (l, v) =
+      (l.zipIdx.map fun q ↦ if decide (q.1 = v) = true then [q.2] else []).flatten := rfl
+  rw [h, flatten_map_ite_eq_map_filter]
+
+/-- The head of the position list: the first occurrence of the label, or
+nothing when it is absent. -/
+theorem matchIdxs_head (l : List ℕ) (v : ℕ) : ∀ s : ℕ,
+    (((l.zipIdx s).filter fun q ↦ decide (q.1 = v)).map Prod.snd)[0]?
+      = if v ∈ l then some (s + l.idxOf v) else none := by
+  induction l with
+  | nil => intro s; simp
+  | cons a t ih =>
+    intro s
+    rw [List.zipIdx_cons, List.filter_cons]
+    by_cases ha : a = v
+    · subst ha
+      rw [if_pos (by simp), List.map_cons, List.getElem?_cons_zero,
+        if_pos (List.mem_cons_self ..), List.idxOf_cons_self, Nat.add_zero]
+    · rw [if_neg (by simp [ha]), ih (s + 1), List.idxOf_cons_ne _ ha]
+      by_cases hv : v ∈ t
+      · rw [if_pos hv, if_pos (List.mem_cons_of_mem _ hv)]
+        exact congrArg some (by omega)
+      · rw [if_neg hv, if_neg (by simp [hv, Ne.symm ha])]
+
+/-- **The slot lookup is faithful**: the program computes `varSlot`, on the
+nose and for every input — including labels absent from the list, which land on
+the dummy slot exactly as `varSlot` prescribes. -/
+theorem slotOfCode_eval (l : List ℕ) (v : ℕ) : slotOfCode.eval (l, v) = (varSlot l v).1 := by
+  have hval : slotOfCode.eval (l, v) =
+      (Code.listNth.eval (matchIdxs.eval (l, v) ++ [l.length], 0)).sum := rfl
+  have hlen : 0 < (matchIdxs.eval (l, v) ++ [l.length]).length := by
+    simp
+  have hget : (matchIdxs.eval (l, v) ++ [l.length])[0]? = some (varSlot l v).1 := by
+    have hhead := matchIdxs_head l v 0
+    rw [← matchIdxs_eval] at hhead
+    have hslot : (varSlot l v).1 = min (l.idxOf v) l.length := rfl
+    by_cases hv : v ∈ l
+    · rw [if_pos hv, Nat.zero_add] at hhead
+      obtain ⟨a, t, hat⟩ : ∃ a t, matchIdxs.eval (l, v) = a :: t := by
+        match hm : matchIdxs.eval (l, v) with
+        | [] => rw [hm] at hhead; simp at hhead
+        | a :: t => exact ⟨a, t, rfl⟩
+      rw [hat] at hhead ⊢
+      rw [List.getElem?_cons_zero] at hhead
+      rw [List.cons_append, List.getElem?_cons_zero, hslot,
+        Nat.min_eq_left (List.idxOf_lt_length_of_mem hv).le]
+      exact hhead
+    · rw [if_neg hv] at hhead
+      have hnil : matchIdxs.eval (l, v) = [] := by
+        match hm : matchIdxs.eval (l, v) with
+        | [] => rfl
+        | a :: t => rw [hm, List.getElem?_cons_zero] at hhead; exact absurd hhead (by simp)
+      rw [hnil, List.nil_append, List.getElem?_cons_zero, hslot,
+        List.idxOf_of_notMem hv, Nat.min_self]
+  rw [hval, listNth_eval hlen, List.sum_singleton]
+  exact Option.some_inj.mp ((List.getElem?_eq_getElem hlen).symm.trans hget)
+
+/-! ### Indexing a flattened list of lists
+
+A gadget indexed by literal *occurrences* names them by their position in the
+flattened occurrence list. These two lemmas are what identify that position
+with mathlib's `finSigmaFinEquiv`, the canonical bijection out of a sigma of
+`Fin`s — and `CNF.Occ` is exactly such a sigma. -/
+
+/-- Position `(∑ lengths before i) + j` of a flattened list of lists holds the
+`j`-th element of the `i`-th block. -/
+theorem flatten_getElem?_sum_take {α : Type*} :
+    ∀ (L : List (List α)) (i : ℕ) (hi : i < L.length) (j : ℕ)
+      (hj : j < (L[i]'hi).length),
+      L.flatten[((L.map List.length).take i).sum + j]? = some ((L[i]'hi)[j]'hj) := by
+  intro L
+  induction L with
+  | nil => intro i hi; exact absurd hi (by simp)
+  | cons c L ih =>
+    intro i hi j hj
+    cases i with
+    | zero =>
+      simp only [List.getElem_cons_zero] at hj ⊢
+      simp only [List.map_cons, List.take_zero, List.sum_nil, Nat.zero_add,
+        List.flatten_cons]
+      rw [List.getElem?_append_left hj]
+      exact List.getElem?_eq_getElem hj
+    | succ i' =>
+      simp only [List.getElem_cons_succ] at hj ⊢
+      simp only [List.map_cons, List.take_succ_cons, List.sum_cons, List.flatten_cons]
+      rw [Nat.add_assoc, List.getElem?_append_right (Nat.le_add_right _ _),
+        Nat.add_sub_cancel_left]
+      exact ih i' (Nat.lt_of_succ_lt_succ (by simpa using hi)) j hj
+
+/-- The sum of an initial segment of a list of naturals, as a `Fin` sum (the
+shape produced by `finSigmaFinEquiv_apply`). -/
+theorem sum_take_eq_sum_fin :
+    ∀ (n : ℕ) (l : List ℕ) (hn : n ≤ l.length),
+      (l.take n).sum = ∑ k : Fin n, l[k.val]'(Nat.lt_of_lt_of_le k.isLt hn) := by
+  intro n
+  induction n with
+  | zero => intro l _; simp
+  | succ n ih =>
+    intro l hn
+    cases l with
+    | nil => simp at hn
+    | cons a l =>
+      rw [List.take_succ_cons, List.sum_cons, ih l (Nat.le_of_succ_le_succ hn),
+        Fin.sum_univ_succ]
+      congr 1
+
+/-! ### Occurrences, with their position data
+
+A gadget indexed by literal *occurrences* needs more of each occurrence than
+its literal. A *chained* gadget — 3-COLORABILITY, where each clause's
+occurrences form a chain — needs to recognize the first and last occurrence of
+a clause, and the language has no prefix-sum scan with which to recover a
+clause's starting offset. Carrying the position within the clause and the
+clause's width makes both tests pure arithmetic (`j = 0`, `j + 1 = width`).
+
+`occPosList_getElem?_finSigma` is the bridge to the mathematical layer:
+position `finSigmaFinEquiv o` of the list holds exactly occurrence `o`'s data.
+`CNF.Occ` is a sigma of `Fin`s, so mathlib's canonical bijection out of such a
+sigma *is* the occurrence numbering — no bespoke mixed-radix arithmetic is
+needed, and injectivity comes free with it. -/
+
+/-- A concrete occurrence with its position data:
+`((clause index, position in clause), (clause width, literal))`. -/
+abbrev OccPosTy : Ty := .pair (.pair .nat .nat) (.pair .nat LitTy)
+
+/-- The occurrences of one enumerated clause `(c, i)`, with position data. -/
+def occPosOfClause : Code (.pair ClauseTy .nat) (.list OccPosTy) :=
+  .comp (.pair (.pair .snd (.comp .fst .listLen)) (.comp .fst .listEnum))
+    (.listMapEnv
+      (.pair (.pair (.comp .fst .fst) (.comp .snd .snd))
+        (.pair (.comp .fst .snd) (.comp .snd .fst))))
+
+/-- Every occurrence of the formula, clause by clause, with position data. -/
+def occPos : Code SatTy (.list OccPosTy) :=
+  .comp .listEnum (.comp (.listMap occPosOfClause) .listJoin)
+
+/-- The clause blocks of the occurrence list. -/
+def occPosBlocks (x : SatTy.denote) : List (List OccPosTy.denote) :=
+  x.zipIdx.map fun p ↦ p.1.zipIdx.map fun q ↦ ((p.2, q.2), (p.1.length, q.1))
+
+/-- The occurrence list `occPos` produces. -/
+def occPosList (x : SatTy.denote) : List OccPosTy.denote := (occPosBlocks x).flatten
+
+theorem occPos_eval (x : SatTy.denote) : occPos.eval x = occPosList x := rfl
+
+theorem occPosBlocks_map_length (x : SatTy.denote) :
+    (occPosBlocks x).map List.length = x.map List.length := by
+  apply List.ext_getElem <;> simp [occPosBlocks]
+
+theorem length_occPosList (x : SatTy.denote) :
+    (occPosList x).length = (x.map List.length).sum := by
+  rw [occPosList, List.length_flatten, occPosBlocks_map_length]
+
+/-- **The occurrence numbering is faithful**: position `finSigmaFinEquiv o` of
+the occurrence list holds occurrence `o`'s clause index, position, clause width
+and literal. -/
+theorem occPosList_getElem?_finSigma (x : SatTy.denote) (o : (decodeCNF x).Occ) :
+    (occPosList x)[(finSigmaFinEquiv o : ℕ)]? =
+      some ((o.1.val, o.2.val),
+        (((decodeCNF x)[o.1.1]'o.1.isLt).length,
+          (((decodeCNF x).occLit o).var, ((decodeCNF x).occLit o).polarity))) := by
+  obtain ⟨i, j⟩ := o
+  have hix : i.val < x.length := by
+    rw [← length_decodeCNF]; exact i.isLt
+  have hdec : (decodeCNF x)[i.val]'i.isLt = (x[i.val]'hix).map litOf :=
+    getElem_decodeCNF x i.val i.isLt
+  have hlen : ((decodeCNF x)[i.val]'i.isLt).length = (x[i.val]'hix).length := by
+    rw [hdec, List.length_map]
+  have hjx : j.val < (x[i.val]'hix).length := by
+    rw [← hlen]; exact j.isLt
+  have hLlen : i.val < (occPosBlocks x).length := by
+    simpa [occPosBlocks] using hix
+  have hblock : (occPosBlocks x)[i.val]'hLlen
+      = (x[i.val]'hix).zipIdx.map fun q ↦ ((i.val, q.2), ((x[i.val]'hix).length, q.1)) := by
+    simp [occPosBlocks]
+  have hj' : j.val < ((occPosBlocks x)[i.val]'hLlen).length := by
+    rw [hblock]; simpa using hjx
+  have hkey := flatten_getElem?_sum_take (occPosBlocks x) i.val hLlen j.val hj'
+  have hidx : (finSigmaFinEquiv (⟨i, j⟩ : (decodeCNF x).Occ) : ℕ)
+      = (((occPosBlocks x).map List.length).take i.val).sum + j.val := by
+    rw [finSigmaFinEquiv_apply]
+    congr 1
+    rw [occPosBlocks_map_length,
+      sum_take_eq_sum_fin i.val (x.map List.length) (by simpa using hix.le)]
+    refine Finset.sum_congr rfl fun k _ ↦ ?_
+    simp [decodeCNF]
+  have hlit : (decodeCNF x).occLit (⟨i, j⟩ : (decodeCNF x).Occ)
+      = litOf ((x[i.val]'hix)[j.val]'hjx) := by
+    have h : (decodeCNF x).occLit (⟨i, j⟩ : (decodeCNF x).Occ)
+        = ((decodeCNF x)[i.val]'i.isLt)[j.val]'j.isLt := rfl
+    rw [h]
+    simp only [hdec, List.getElem_map]
+  rw [hidx, occPosList, hkey, hlit]
+  simp [hblock, litOf, hlen]
+
+/-- The number of occurrences, in the `Finset.sum` shape `finSigmaFinEquiv`'s
+target carries. -/
+theorem length_occPosList_eq_sum (x : SatTy.denote) :
+    (occPosList x).length
+      = ∑ i : Fin (decodeCNF x).length, ((decodeCNF x)[i.1]'i.isLt).length := by
+  have hn : (decodeCNF x).length ≤ (x.map List.length).length := by
+    simp [length_decodeCNF]
+  have h := sum_take_eq_sum_fin ((decodeCNF x).length) (x.map List.length) hn
+  rw [List.take_of_length_le (by simp [length_decodeCNF])] at h
+  rw [length_occPosList, h]
+  refine Finset.sum_congr rfl fun k _ ↦ ?_
+  simp [decodeCNF]
 
 namespace Concrete
 

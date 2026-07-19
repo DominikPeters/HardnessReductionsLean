@@ -83,50 +83,6 @@ theorem mem_edges_eval {l : List OccTy.denote} {a b : ℕ} :
     · rw [List.mem_zipIdx_iff_getElem?]; exact h₁
     · rw [List.mem_zipIdx_iff_getElem?]; exact h₂
 
-/-! ## Indexing a flattened list of lists -/
-
-/-- Position `(∑ lengths before i) + j` of a flattened list of lists holds the
-`j`-th element of the `i`-th block. -/
-theorem flatten_getElem?_sum_take {α : Type*} :
-    ∀ (L : List (List α)) (i : ℕ) (hi : i < L.length) (j : ℕ)
-      (hj : j < (L[i]'hi).length),
-      L.flatten[((L.map List.length).take i).sum + j]? = some ((L[i]'hi)[j]'hj) := by
-  intro L
-  induction L with
-  | nil => intro i hi; exact absurd hi (by simp)
-  | cons c L ih =>
-    intro i hi j hj
-    cases i with
-    | zero =>
-      simp only [List.getElem_cons_zero] at hj ⊢
-      simp only [List.map_cons, List.take_zero, List.sum_nil, Nat.zero_add,
-        List.flatten_cons]
-      rw [List.getElem?_append_left hj]
-      exact List.getElem?_eq_getElem hj
-    | succ i' =>
-      simp only [List.getElem_cons_succ] at hj ⊢
-      simp only [List.map_cons, List.take_succ_cons, List.sum_cons, List.flatten_cons]
-      rw [Nat.add_assoc, List.getElem?_append_right (Nat.le_add_right _ _),
-        Nat.add_sub_cancel_left]
-      exact ih i' (Nat.lt_of_succ_lt_succ (by simpa using hi)) j hj
-
-/-- The sum of an initial segment of a list of naturals, as a `Fin` sum (the
-shape produced by `finSigmaFinEquiv_apply`). -/
-theorem sum_take_eq_sum_fin :
-    ∀ (n : ℕ) (l : List ℕ) (hn : n ≤ l.length),
-      (l.take n).sum = ∑ k : Fin n, l[k.val]'(Nat.lt_of_lt_of_le k.isLt hn) := by
-  intro n
-  induction n with
-  | zero => intro l _; simp
-  | succ n ih =>
-    intro l hn
-    cases l with
-    | nil => simp at hn
-    | cons a l =>
-      rw [List.take_succ_cons, List.sum_cons, ih l (Nat.le_of_succ_le_succ hn),
-        Fin.sum_univ_succ]
-      congr 1
-
 /-! ## The occurrence list, block by block -/
 
 /-- Blockwise lengths of the occurrence list agree with the clause lengths. -/

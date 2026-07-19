@@ -43,17 +43,12 @@ two. -/
 /-- The environment threaded through the gadget programs: `(variables, m)`. -/
 abbrev EnvTy : Ty := .pair (.list .nat) .nat
 
-/-- The variable labels of the formula, deduplicated: the variable list the
-construction indexes its truth-setting components by. -/
-def varsCode : Code SatTy (.list .nat) :=
-  .comp (.comp .listJoin (.listMap .fst)) (Code.dedupBy .natEq)
-
 /-- One (ignored) label per clause — a list of length `m`, used to size the
 element lists. -/
 def clauseUnits : Code SatTy (.list .nat) := .listMap (.const .nat 0)
 
 /-- The variable slots: one per variable, plus the dummy slot that literals of
-absent variables land on (`Sat3dm.varSlot`). Length `n + 1`. -/
+absent variables land on (`varSlot`). Length `n + 1`. -/
 def slotsCode : Code SatTy (.list .nat) :=
   .comp (.pair varsCode (.const (.list .nat) [0])) .listAppend
 
@@ -117,33 +112,6 @@ element. -/
 def junkIdxOf {σ : Ty} (n m j i : Code σ .nat) : Code σ .nat :=
   Code.add (Code.add (Code.mul (Code.add n (.const .nat 1)) m) m)
     (Code.add (Code.mul n j) i)
-
-/-! ## The slot of a variable
-
-`Sat3dm.varSlot` is the position of a label in the variable list, or the dummy
-slot `n` when it is absent. The language has no `idxOf`: the enumeration is
-filtered down to the matching positions, the dummy is appended as a default,
-and the head is read off with `Code.listNth` (`listSum` turns the resulting
-one-element list back into a number). -/
-
-/-- Keep-or-drop against a wanted label in the environment: an enumerated
-variable `(u, k)` contributes its position `k` when `u` is the wanted label. -/
-def keepEq : Code (.pair .nat (.pair .nat .nat)) (.list .nat) :=
-  .branch (.comp (.pair (.comp .snd .fst) .fst) .natEq)
-    (.comp (.comp .snd .snd) .listSingle) (.const (.list .nat) [])
-
-/-- The positions of a label in the variable list, in order. -/
-def matchIdxs : Code (.pair (.list .nat) .nat) (.list .nat) :=
-  .comp (.pair .snd (.comp .fst .listEnum)) (.comp (.listMapEnv keepEq) .listJoin)
-
-/-- The slot of a variable label: its first position in the variable list, or
-the dummy slot `n` when it does not occur there. -/
-def slotOfCode : Code (.pair (.list .nat) .nat) .nat :=
-  .comp
-    (.pair
-      (.comp (.pair matchIdxs (.comp (.comp .fst .listLen) .listSingle)) .listAppend)
-      (.const .nat 0))
-    (.comp Code.listNth .listSum)
 
 /-! ## The four families of triples -/
 
