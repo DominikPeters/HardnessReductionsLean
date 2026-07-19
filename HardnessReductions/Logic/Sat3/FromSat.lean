@@ -21,6 +21,11 @@ afterwards `¬y_j`); all per-clause lemmas are proved by the same induction
 (`fun_induction chainSplit`). The formula-level statements glue the per-clause
 extensions together, using that chain variables of distinct clauses are
 distinct tags.
+
+`splitClause_eq` records the same construction in closed form — one emitted
+clause per interior position — which is what the certificate needs, a `Code`
+program being able to enumerate but not to recurse (`FromSat/Code.lean`,
+`FromSat/Adequacy.lean`).
 -/
 
 namespace Hardness
@@ -286,6 +291,95 @@ theorem exists_extension_splitClause_sat (y : ℕ → V) (hy : Function.Injectiv
   | cons l c =>
     exact exists_extension_chainSplit_sat y hy 0 l c τ (hfresh l (by simp))
       (fun l' hl' ↦ hfresh l' (List.mem_cons_of_mem _ hl')) hsat
+
+/-- A clause that is already narrow is kept as it is: the chain never starts.
+(The empty clause included — it is unsatisfiable on both sides.) -/
+theorem splitClause_of_length_le_two (y : ℕ → V) (c : Clause V) (h : c.length ≤ 2) :
+    splitClause y c = [c] := by
+  match c with
+  | [] => rfl
+  | [_] => rfl
+  | [_, _] => rfl
+  | _ :: _ :: _ :: _ => simp only [List.length_cons] at h; omega
+
+/-! ### The splitting in closed form
+
+`chainSplit` is a structural recursion, and a `Code` program cannot recurse:
+it can only enumerate. The following closed form describes the same output
+*positionally* — one emitted clause per position of the clause other than the
+first and the last — and is what lets the certificate build the split formula
+by enumeration instead of by recursion.
+
+Indices are taken from `zipIdx (j + 1)`, so that the index of a position is
+the chain variable the emitted clause *ends* with; the one it starts with is
+the previous chain variable, whence the single `q.2 - 1`. -/
+
+theorem chainSplit_eq (y : ℕ → V) (j : ℕ) (p : Literal V) (c : Clause V)
+    (hc : 2 ≤ c.length) {z : Literal V} (hz : c.getLast? = some z) :
+    chainSplit y j p c =
+      ((c.zipIdx (j + 1)).filter fun q ↦ decide (q.2 + 2 ≤ j + 1 + c.length)).map
+        fun q ↦
+          [if q.2 = j + 1 then p else ⟨y (q.2 - 1), false⟩, q.1,
+           if q.2 + 2 = j + 1 + c.length then z else ⟨y q.2, true⟩] := by
+  revert hc hz
+  fun_induction chainSplit y j p c with
+  | case1 j p => intro hc _; simp at hc
+  | case2 j p l => intro hc _; simp at hc
+  | case3 j p l₁ l₂ =>
+    intro _ hz
+    rw [List.getLast?_cons_cons, List.getLast?_singleton, Option.some_inj] at hz
+    subst hz
+    rw [show ([l₁, l₂] : Clause V).zipIdx (j + 1) = [(l₁, j + 1), (l₂, j + 2)] from rfl,
+      List.filter_cons_of_pos (by simp), List.filter_cons_of_neg (by simp)]
+    simp
+  | case4 j p l l₁ l₂ rest ih =>
+    intro _ hz
+    rw [List.getLast?_cons_cons] at hz
+    have hlen : j + 1 + (l :: l₁ :: l₂ :: rest).length
+        = j + 2 + (l₁ :: l₂ :: rest).length := by
+      simp only [List.length_cons]; omega
+    rw [ih (by simp) hz, hlen,
+      show (l :: l₁ :: l₂ :: rest).zipIdx (j + 1)
+        = (l, j + 1) :: (l₁ :: l₂ :: rest).zipIdx (j + 2) from rfl,
+      List.filter_cons_of_pos (by simp only [List.length_cons]; simp; omega),
+      List.map_cons]
+    refine congrArg₂ _ ?_ (List.map_congr_left fun q hq ↦ ?_)
+    · rw [if_pos rfl, if_neg (by simp only [List.length_cons]; omega)]
+    · have h2 : j + 2 ≤ q.2 := List.le_snd_of_mem_zipIdx (List.mem_of_mem_filter hq)
+      rw [if_neg (show ¬q.2 = j + 1 by omega)]
+      by_cases h : q.2 = j + 2
+      · rw [if_pos h, h]
+        simp
+      · rw [if_neg h]
+
+/-- Closed form of `splitClause` on a clause of width at least three: one
+emitted clause per position other than the first and the last, carrying the
+literal at that position between two chain variables — the first and last
+emitted clauses reaching back to the clause's own first and last literals. -/
+theorem splitClause_eq (y : ℕ → V) (d : Clause V) (hd : 3 ≤ d.length)
+    {a z : Literal V} (ha : d.head? = some a) (hz : d.getLast? = some z) :
+    splitClause y d =
+      (d.zipIdx.filter fun q ↦ decide (1 ≤ q.2 ∧ q.2 + 2 ≤ d.length)).map fun q ↦
+        [if q.2 = 1 then a else ⟨y (q.2 - 1), false⟩, q.1,
+         if q.2 + 2 = d.length then z else ⟨y q.2, true⟩] := by
+  cases d with
+  | nil => simp at hd
+  | cons l₀ c =>
+    rw [List.head?_cons, Option.some_inj] at ha
+    subst ha
+    have hc : 2 ≤ c.length := by simp only [List.length_cons] at hd; omega
+    have hz' : c.getLast? = some z := by
+      cases c with
+      | nil => simp at hc
+      | cons l₁ c' => rwa [List.getLast?_cons_cons] at hz
+    rw [show splitClause y (l₀ :: c) = chainSplit y 0 l₀ c from rfl,
+      chainSplit_eq y 0 l₀ c hc hz',
+      show (l₀ :: c).zipIdx = (l₀, 0) :: c.zipIdx 1 from rfl,
+      List.filter_cons_of_neg (by simp)]
+    simp only [List.length_cons, Nat.zero_add, Nat.add_comm 1 c.length]
+    refine congrArg₂ _ rfl (List.filter_congr fun q hq ↦ ?_)
+    have h1 : 1 ≤ q.2 := List.le_snd_of_mem_zipIdx hq
+    simp only [and_iff_right h1]
 
 /-! ## Splitting a formula -/
 

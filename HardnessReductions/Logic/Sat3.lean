@@ -8,7 +8,8 @@ most three literals. A restriction of SAT in the sense of `Problem.restrict`,
 promoted to its own catalog entry (as in Garey–Johnson) because of its role
 as a source problem.
 
-Hardness proof (in `Sat3/`): from SAT (`FromSat.lean`, clause splitting).
+Hardness proof (in `Sat3/`): from SAT (`FromSat.lean`, clause splitting;
+certified in `FromSat/Code.lean` and `FromSat/Adequacy.lean`).
 
 Restriction (in `Sat3/`): `BoundedOcc.lean` — clauses of length two or three
 and at most three occurrences per variable, hard from SAT and from 3SAT

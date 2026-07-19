@@ -1,4 +1,5 @@
 import Mathlib.Data.List.Basic
+import Mathlib.Logic.Function.Basic
 import HardnessReductions.Core
 
 /-!
@@ -12,7 +13,7 @@ several times, and positions in these lists serve as literal *occurrences*
 
 namespace Hardness
 
-variable {V : Type*}
+variable {V W : Type*}
 
 /-- A literal: a variable together with a polarity (`true` = positive). -/
 structure Literal (V : Type*) where
@@ -86,6 +87,57 @@ theorem CNF.not_satisfiable_of_nil_mem {φ : CNF V} (h : [] ∈ φ) :
   rintro ⟨σ, hσ⟩
   obtain ⟨l, hl, -⟩ := hσ [] h
   simp at hl
+
+/-! ### Relabeling variables
+
+Gadget constructions name their fresh variables by *tagging tuples of input
+objects*, so the formula they build lives over a structured variable type
+(`V ⊕ (Fin n × ℕ)` and the like). A concrete encoding has only `ℕ` labels to
+offer, so the tags must be realized as numbers. Relabeling along an injection
+is the passage between the two views, and it changes nothing that either
+problem can see: widths are untouched and satisfiability is preserved. -/
+
+/-- Rename the variable of a literal along `f`. -/
+def Literal.relabel (f : V → W) (l : Literal V) : Literal W :=
+  ⟨f l.var, l.polarity⟩
+
+/-- Rename the variables of a formula along `f`. -/
+def CNF.relabel (f : V → W) (φ : CNF V) : CNF W :=
+  φ.map (List.map (Literal.relabel f))
+
+/-- Relabeling does not change clause widths, so it preserves every width
+restriction. -/
+theorem CNF.width_relabel {f : V → W} {φ : CNF V} {n : ℕ} (h : ∀ c ∈ φ, c.length ≤ n) :
+    ∀ c ∈ φ.relabel f, c.length ≤ n := by
+  intro c hc
+  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
+  rw [List.length_map]
+  exact h d hd
+
+/-- Relabeling along an *injective* map preserves and reflects satisfiability.
+
+Reflection is free — precompose the assignment with `f`. Preservation needs
+injectivity: a satisfying assignment of `φ` is transported along `f` by
+`Function.extend`, which agrees with it on the image exactly because `f` is
+injective. (Without injectivity the statement is false: collapsing a variable
+with its negation makes `[[x], [¬y]]` unsatisfiable.) -/
+theorem CNF.satisfiable_relabel {f : V → W} (hf : Function.Injective f) (φ : CNF V) :
+    (φ.relabel f).Satisfiable ↔ φ.Satisfiable := by
+  classical
+  constructor
+  · rintro ⟨τ, hτ⟩
+    refine ⟨fun v ↦ τ (f v), fun c hc ↦ ?_⟩
+    obtain ⟨l, hl, hh⟩ := hτ (c.map (Literal.relabel f)) (List.mem_map_of_mem hc)
+    obtain ⟨l₀, hl₀, rfl⟩ := List.mem_map.mp hl
+    exact ⟨l₀, hl₀, hh⟩
+  · rintro ⟨σ, hσ⟩
+    refine ⟨Function.extend f σ (fun _ ↦ false), fun c hc ↦ ?_⟩
+    obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
+    obtain ⟨l, hl, hh⟩ := hσ d hd
+    refine ⟨l.relabel f, List.mem_map_of_mem hl, ?_⟩
+    change Function.extend f σ (fun _ ↦ false) (f l.var) = l.polarity
+    rw [hf.extend_apply]
+    exact hh
 
 /-- The type of literal occurrences of a CNF formula: a clause index together
 with a position inside that clause. Gadget reductions use occurrences as fresh
