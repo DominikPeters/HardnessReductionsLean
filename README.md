@@ -80,10 +80,11 @@ for a cost model designed to be honest (see the size discipline below).
 Reductions are filed under their **target** problem — each is a proof that the
 target is hard. Solid arrows are direct constructions, ✓ marks reductions
 certified in the `Code` layer, and dotted arrows are one-line compositions.
-Six further edges exist in the library but are omitted from the picture to
+Seven further edges exist in the library but are omitted from the picture to
 keep it readable — SAT → INDEPENDENT SET, SAT → VERTEX COVER, SAT → HITTING
-SET, SAT → SET PACKING, VERTEX COVER → CLIQUE, and the weakening 3SAT → SAT —
-and all six are certified: the first five are composites of certified
+SET, SAT → SET PACKING, SAT → CLIQUE COVER, VERTEX COVER → CLIQUE, and the
+weakening 3SAT → SAT — and all seven are certified: the first six are
+composites of certified
 reductions, and the weakening is an instance of
 `CertifiedReduction.ofRestrict` (its width test is a program).
 
@@ -101,6 +102,7 @@ flowchart LR
     DS["DOMINATING SET"]
     COL["K-COLORABILITY"]
     COL3["3-COLORABILITY"]
+    CC["CLIQUE COVER"]
   end
   subgraph Sets
     SC["SET COVER"]
@@ -136,6 +138,8 @@ flowchart LR
   SAT -- ✓ --> COL3
   SAT3 -. ✓ .-> COL3
   COL3 -- ✓ --> COL
+  COL -- ✓ --> CC
+  COL3 -. ✓ .-> CC
 ```
 
 - **SAT** ([`Logic/Sat.lean`](HardnessReductions/Logic/Sat.lean)) — the root
@@ -187,6 +191,18 @@ flowchart LR
   *sigma* of `Fin`s rather than a rectangle — clauses differ in width — so the
   numbering is mathlib's `finSigmaFinEquiv` rather than a mixed radix, and its
   injectivity comes free.
+- **CLIQUE COVER** ([`Graph/CliqueCover.lean`](HardnessReductions/Graph/CliqueCover.lean))
+  — hard from K-COLORABILITY ✓ (complementation), and hence from
+  3-COLORABILITY ✓ and SAT ✓. Garey–Johnson call it PARTITION INTO CLIQUES
+  [GT15]; it is the third catalog entry asking a question of the graph-plus-
+  number instance. A clique of `Gᶜ` is an independent set of `G`, so splitting
+  `Gᶜ` into `k` cliques is colouring `G` with `k` colours — both halves are
+  already in mathlib (`isIndepSet_compl`, `partitionable_iff_colorable`), so
+  the reduction has no combinatorial content and the certificate is the
+  `complementCode` program the INDEPENDENT SET ↔ CLIQUE pair already uses.
+  The predicate is *defined* as a partition into cliques rather than as
+  `Gᶜ.Colorable k`: defining it the second way would make the reduction true
+  by definition and prove nothing.
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
   — hard from VERTEX COVER ✓ (cover the edges by vertex stars).
 - **HITTING SET** ([`Sets/HittingSet.lean`](HardnessReductions/Sets/HittingSet.lean))
@@ -224,7 +240,8 @@ flowchart LR
 - **PARTITION** ([`Numbers/Partition.lean`](HardnessReductions/Numbers/Partition.lean))
   — hard from SUBSET SUM ✓.
 
-Sixteen problems and thirty reductions, all of them certified end to end. The
+Seventeen problems and thirty-three reductions, all of them certified end to
+end. The
 correctness graph and the certified-reduction graph — the subgraph of ✓ edges —
 are deliberately tracked as distinct objects, and they currently coincide;
 keeping them equal is the standing milestone, so a new entry lands with its

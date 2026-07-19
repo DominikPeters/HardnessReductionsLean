@@ -30,7 +30,8 @@ keeps them out of the annexes.
 
 - **A renaming-invariance lemma**, whenever a gadget will *tag* the problem's
   elements (`matching3D_iff_of_equiv`, `exactCover3_iff_of_equiv`,
-  `colorable_iff_of_equiv`). This is what lets a certificate transport a tagged
+  `colorable_iff_of_equiv`, `cliqueCoverable_iff_of_equiv`). This is what lets
+  a certificate transport a tagged
   construction onto positions, and it is reusable by every later reduction into
   that problem. State it with the adjacency/membership correspondence as a
   hypothesis rather than as a bundled iso — that is the form certificates
@@ -40,11 +41,22 @@ keeps them out of the annexes.
   graph hom into a complete graph) into the bare separating function that both
   directions of every proof actually use.
 
+**Define the problem as the literature defines it, never as the thing the
+reduction into it proves.** CLIQUE COVER is a partition of the vertices into
+cliques; it is *equivalent* to `Gᶜ.Colorable k`, and defining it that way would
+have made the reduction from K-COLORABILITY true by `rfl` and proved nothing.
+Spell the predicate out and let the passage be a theorem — that theorem is the
+mathematical content, and it is what a reader checks the entry against. The
+same test applies whenever an entry is "obviously the same as" one already in
+the catalog: if the reduction's correctness proof is `Iff.rfl`, the definition
+has absorbed the theorem.
+
 When several catalog entries ask *different questions of the same
 Garey–Johnson instance*, they share one instance type and one encoding, and
 each entry file holds only its question (`SetSystemInstance` serving SET COVER,
 HITTING SET and SET PACKING; `GraphThresholdInstance` serving the threshold
-problems and, with `k` read as the palette size, K-COLORABILITY).
+problems, K-COLORABILITY with `k` read as the palette size, and CLIQUE COVER
+with `k` read as the number of parts).
 
 ## Stating a reduction
 
