@@ -11,6 +11,9 @@ Hardness proofs (in `VertexCover/`): from INDEPENDENT SET
 (`FromIndepSet.lean`, `k ↦ n - k`; certified in
 `FromIndepSet/Certified.lean`) and from SAT (`FromSat.lean`, by composition;
 certified in `FromSat/Certified.lean`).
+
+Restriction: hard even on graphs of maximum degree at most three
+(`VertexCover/BoundedDegree.lean`).
 -/
 
 namespace Hardness

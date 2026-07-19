@@ -6,7 +6,7 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-19.
 
-Current state: nineteen problems and thirty-five reductions, **all of them
+Current state: twenty problems and thirty-six reductions, **all of them
 certified end to end**, and every problem carries its representation pair
 (one `Representation.lean` per domain): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
@@ -34,32 +34,6 @@ problem once the domain's encoding exists.
    the first certificate that needs it, never speculatively — the same
    discipline that keeps the blanket theorem's induction tractable.
 
-## P1 — first structural "hard even if": degree-bounded VERTEX COVER
-
-VERTEX COVER hard even on graphs of maximum degree ≤ 3, by GJS Theorem 2.6
-(`materials/gjs-1976/markdown.md` line 679): a circuit of `2m(i)` nodes per
-variable — one `T`/`F` slot pair per occurrence — a triangle of fresh nodes
-per clause, one connection edge per occurrence, cover threshold `5p`. It
-reduces from plain 3SAT: the circuit spreads a variable's occurrences, so no
-occurrence bound is needed and OCC3 is not on this path (it stays in the
-catalog on its own merits). mathlib has `SimpleGraph.degree`; the bound is
-decidable on bundled instances and readable off the concrete edge list.
-
-State the restriction as `≤ 3`, not `= 3`. The construction is not cubic —
-each slot pair carries its connection edge on one side only, so half the
-slot nodes have degree 2 — and the sharpest-restriction principle says to
-state what the proof delivers. The degree-3 literature is genuinely two
-claims: GJS prove maximum degree ≤ 3 (optimal among ≤-bounds — degree ≤ 2
-is polynomial), while the book's GT1/GT20 comment asserts *cubic planar*
-from a citation cluster ([GJS 1976] + [GJ 1977a] + [Maier–Storer 1977])
-that the primary construction does not support by itself. Regularity
-(`= 3`) would be a separate padding reduction with its own source; add it
-only when a descendant needs it, and record the citation question when it
-lands. Junk note: a once-occurring variable's "circuit" of two nodes
-degenerates to a single edge, so the edge list must not emit it twice.
-Establishes the pattern for every future graph restriction (planarity stays
-blocked on mathlib, see the last section).
-
 ## P1 — MAX 2SAT and SIMPLE MAX CUT: the first counting predicates
 
 The route is Garey–Johnson–Stockmeyer's original two-step proof — the
@@ -78,8 +52,10 @@ for it. Full text of the paper: `materials/gjs-1976/markdown.md`.
    catalog's first counting predicate ("at least `k` clauses satisfied",
    which is `List.countP`) in the cheapest possible setting: counting on
    lists, before it entangles with graph structure. The paper's WLOG — pad a
-   short clause by repeating a literal — is exactly what the promise-free
-   discipline absorbs.
+   short clause by repeating a literal — is the one degree-bounded VERTEX
+   COVER already discharges positionally: give every clause three *slots* and
+   let a slot past the clause's width read its first literal again, keeping
+   the index type a rectangle (`STYLE.md`, "Building a gadget").
 2. **SIMPLE MAX CUT** [ND16 restriction] ← MAX 2SAT (GJS Theorem 1.2,
    line 98): `T`/`F` rails of `3p + 1` nodes joined completely
    bipartitely, a ladder of `3p + 1` disjoint 3-edge paths per variable,
@@ -108,16 +84,24 @@ for it. Full text of the paper: `materials/gjs-1976/markdown.md`.
    cheap once (1) lands.
 3. **STEINER TREE** [ND12] ← X3C: needs edge weights and
    subtree/connectivity predicates (`SimpleGraph.Connected` exists).
-4. **3-PARTITION** [SP15] ← 3DM via 4-PARTITION (GJ §4.2). The numbers in
+4. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
+   degree-3 graphs, `= 3` rather than the `≤ 3` now in the catalog. A separate
+   padding reduction with its own source: Garey–Johnson–Stockmeyer's Theorem
+   2.6 delivers the bound, not the regularity (half its circuit vertices have
+   degree two), while the book's GT1/GT20 comment asserts *cubic planar* from a
+   citation cluster ([GJS 1976] + [GJ 1977a] + [Maier–Storer 1977]) that the
+   primary construction does not support by itself. Land it when a descendant
+   needs regularity, and settle the citation question then.
+5. **3-PARTITION** [SP15] ← 3DM via 4-PARTITION (GJ §4.2). The numbers in
    the construction are polynomially bounded, so the reduction is honest in
    the bit-charged size model. The *strong* NP-hardness statement (hardness
    under unary encoding) is a theorem about a different encoding — treat as
    a deliberate size-model case study and record the design decision.
-5. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
+6. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
    the signed-number decision (a `Ty` extension vs. an inequality normal
    form avoiding negatives). Defer until a second client for signed weights
    appears.
-6. **The digraph domain: FEEDBACK VERTEX SET and FEEDBACK ARC SET**
+7. **The digraph domain: FEEDBACK VERTEX SET and FEEDBACK ARC SET**
    [GT7, GT8] ← VERTEX COVER (Karp), and **DIRECTED HAMILTONIAN CIRCUIT**
    [GT38]. A separate project, and *not* a prerequisite for HC: the
    constructions themselves are small, but mathlib's `Digraph/` is a
@@ -127,19 +111,6 @@ for it. Full text of the paper: `materials/gjs-1976/markdown.md`.
 
 ## Engine and convenience features (each lands with its first client)
 
-- **`Graph/EdgeList.lean`** — the list-based gadget-graph helper, decided in
-  preference to the relation-based one the Hamiltonicity survey once
-  suggested (see the survey's addendum for why the relation interface
-  loses): `ofEdgeList` = `fromRel` of membership in an explicit pair list,
-  with the adjacency lemma, the generic `DecidableRel` via
-  `decidable_of_iff (∃ p ∈ l, p = (u, v))`, and — the actual payoff —
-  neighbour-set/degree lemmas over the list, with `fromRel`'s collapsing of
-  duplicates and reversed orientations handled once. Build it when
-  degree-bounded VERTEX COVER starts: that is the second client of the
-  construction shape (`satColorGraph` is the first — promote it onto the
-  helper in the same commit) and the first client of the counting half,
-  which SIMPLE MAX CUT (cut sizes) and HAMILTONIAN CIRCUIT (degree-2
-  forcing) then reuse.
 - **New aggregates**, per the standing admission rule (output size bounded
   by input bit content; own case of the blanket theorem). Known-eligible
   candidate: `listProd` (product's bit length ≤ total bit content), whose

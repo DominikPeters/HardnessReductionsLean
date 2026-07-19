@@ -147,6 +147,27 @@ Beyond that:
   certificate match that. The closed form is honest mathematics, reusable and
   worth stating on its own, and it leaves the recursion's correctness proofs
   untouched.
+- **Absorb a source's "we may assume" into the *index type*, not into a
+  preprocessing pass.** Garey–Johnson–Stockmeyer assume clauses of exactly
+  three literals "possibly with duplication"; the degree-bounded VERTEX COVER
+  gadget discharges that by giving every clause three *slots* and letting a
+  slot past the clause's width read the clause's first literal again. What
+  would have been a CNF → CNF padding stage (with its own correctness proof
+  *and* its own certificate) becomes a definition, and — the real payoff — the
+  gadget's index type stays a **rectangle** (`Fin p × Fin 3`). Rectangles
+  number by mixed radix; sigma types need `finSigmaFinEquiv` and an occurrence
+  enumeration in the concrete layer. Prefer the rectangle whenever the padding
+  is expressible positionally.
+- **Guard junk with the threshold, not with the construction.** A minimization
+  target whose objective has an *unconditional* lower bound (every vertex cover
+  of the gadget has at least `5p` vertices, whatever the input formula looks
+  like) can absorb every ill-formed input by asking for one less: the graph is
+  built the same way regardless, and the promise-free discipline is satisfied
+  because a junk input becomes a no-instance for a reason the proof can state.
+  This is what let the gadget reduce from 3SAT without a padding stage handling
+  the empty clause and the over-wide clause — two junk shapes with no local
+  repair between them. The tell that it applies: the lower-bound lemma needs no
+  hypotheses (`le_card_of_isVertexCover`).
 - **Carry the position data the certificate will need.** The language has no
   prefix-sum scan, so a program cannot recover where a clause's block of
   occurrences starts. Anything a chained gadget needs to know about an
@@ -242,7 +263,34 @@ needed, so prove that and nothing more.
   needs to know how the previous one named its variables (precedent:
   `occ3Code`).
 
-### Assembling a many-way disjunction
+### Matching the edge list: as a `map`, if you can
+
+The correspondence between the program's edge list and the gadget's is the
+bulk of a graph annex. There are two ways to state it, and the choice is worth
+making deliberately.
+
+**Prefer the equality of lists**: `edgesCode.eval x = (vcEdges φ).map (idxPair
+φ)` — each family is *the image of its mathematical family under the
+numbering*. Membership then transfers in one step, from injectivity of the
+numbering alone (`mem_map_idxPair`), and the per-family proofs are pointwise
+arithmetic on one slot. No disjunction is ever assembled. This is available
+exactly when both layers iterate the *same list in the same order*, which is
+worth engineering for: see the next bullet.
+
+**Make both layers iterate the same list.** Key the construction off data the
+certificate computes anyway rather than off a formula-level notion. The
+circuits of degree-bounded VERTEX COVER are indexed by `slotKeys` — the
+variables the *slots* read, deduplicated — and not by `cnfVars`, precisely so
+that the certificate's group-key pass is `slotKeys` verbatim (`groupKeys_eval`)
+instead of a lemma relating two different notions of "the variables of the
+formula". The two lists would have been equal; proving it would have cost an
+enumeration lemma and bought nothing.
+
+If the families cannot be put in that form — because the program's list is
+built by a `filter` or a `branch` that has no counterpart in the gadget — fall
+back to the disjunction, and then the bookkeeping below is the cost.
+
+#### Assembling a many-way disjunction
 
 A gadget's edge/membership correspondence is an iff between two disjunctions
 with a dozen or more families, and the cost is all in the bookkeeping.
@@ -290,6 +338,14 @@ fails in the backward direction.
   is how a program pads a short list to a fixed width (precedent: `padLit`).
   The one-element shape is then reused rather than unwrapped: an emitted clause
   is the concatenation of three such lists.
+- **`listSum` is the missing `head`.** The language has no way to project a
+  scalar out of a list, and `listNth` hands back a one-or-zero element list. For
+  a *numeric* field that is not a problem: a singleton list of numbers is its
+  own sum, and the empty one sums to `0`, so `listSum` reads the element and
+  supplies a default in one step (precedent: the slot table's label and
+  polarity fields, `slotEntry`). Carry a separate found-bit when `0` is a
+  legitimate value that must be distinguished from "absent" — in the slot table
+  it is what keeps the slots of an empty clause out of the group of label `0`.
 - When only a *length* matters — element lists whose entries are ignored
   labels — build the list with `Code.cross` from lists already in hand
   (`length_cross_eval`). The language has no `range`; `Code.indices` gets the
@@ -428,6 +484,16 @@ dependent proof mentions, and the fix is term mode.
   term mode does the same rewrite with no motive at all (precedent:
   `lastOut_of_last`). Reach for `congrArg` whenever the function being applied
   is non-dependent in the argument you want to change.
+- `congrArg Prod.fst h` **fails against an expected type**: elaborating it
+  against `a.1 = b.1` makes Lean unify `Prod.fst ?x = Prod.fst ?y` with the
+  goal, which picks `?x := a`, `?y := b` and then demands `h : a = b`. When `h`
+  is an equation between *pairs one of whose sides is a literal tuple*, state
+  the component with `have h1 : a.1 = b.1 := by rw [← h]` instead, which leaves
+  a `rfl` goal.
+- There is no `List.getElem_congr_idx`. Reading a list at provably equal
+  indices is three lines to write yourself (`getElem_congr`, `subst`-then-`rfl`)
+  and it is needed in any proof matching a program's computed index against a
+  `finRotate`; do not go looking for it again.
 - Local `Ty` synonyms used as `Code` indices must be `abbrev`, not `def`
   (precedents: `SatTy`, `PlacedTy`); at `def` transparency `rw` fails to match
   across the synonym.

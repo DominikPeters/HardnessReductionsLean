@@ -112,6 +112,7 @@ flowchart LR
     CLIQUE
     IS["INDEPENDENT SET"]
     VC["VERTEX COVER"]
+    VCD3["VERTEX COVER,<br>maximum degree ≤ 3"]
     DS["DOMINATING SET"]
     COL["K-COLORABILITY"]
     COL3["3-COLORABILITY"]
@@ -146,6 +147,7 @@ flowchart LR
   SS --> PART
   SS --> KNAP
   SAT3 --> NAE3
+  SAT3 --> VCD3
   SAT --> COL3
   COL3 --> COL
   COL --> CC
@@ -171,6 +173,14 @@ flowchart LR
   — hard from CLIQUE, from VERTEX COVER, from SAT.
 - **VERTEX COVER** ([`Graph/VertexCover.lean`](HardnessReductions/Graph/VertexCover.lean))
   — hard from INDEPENDENT SET, from SAT.
+- **VERTEX COVER on graphs of maximum degree at most three**
+  ([`Graph/VertexCover/BoundedDegree.lean`](HardnessReductions/Graph/VertexCover/BoundedDegree.lean))
+  — hard from 3SAT (a cyclic `T`/`F` circuit per variable, a triangle per
+  clause, one connection edge per literal). The catalog's first *structural*
+  restriction: the earlier ones constrain formulas, this one constrains
+  graphs. Stated as `≤ 3` rather than `= 3` — the construction is not cubic,
+  and degree `≤ 2` is polynomial, so this is the sharpest of the
+  `≤`-bounds.
 - **DOMINATING SET** ([`Graph/DominatingSet.lean`](HardnessReductions/Graph/DominatingSet.lean))
   — hard from VERTEX COVER (edge-vertex gadget).
 - **GRAPH K-COLORABILITY** and **GRAPH 3-COLORABILITY**
@@ -229,7 +239,7 @@ flowchart LR
   — hard from SUBSET SUM (sizes and values both the given numbers, so the
   capacity bounds from above exactly what the goal bounds from below).
 
-Nineteen problems and thirty-five reductions, all of them certified end to
+Twenty problems and thirty-six reductions, all of them certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
@@ -347,7 +357,7 @@ prioritized queue. The standing themes:
   bounded by the input's bit content, and it must carry its own case of the
   blanket theorem.
 - **More catalog entries and restrictions** — next up are MAX 2SAT and
-  SIMPLE MAX CUT, degree-bounded "hard even if" variants, and HAMILTONIAN
+  SIMPLE MAX CUT (the catalog's first counting predicates) and HAMILTONIAN
   CIRCUIT (the last member of Garey–Johnson's "six basic problems" the
   catalog is missing), each unlocking appendix descendants of its own.
 - **The machine-model bridge**, once mathlib has a formalization of
