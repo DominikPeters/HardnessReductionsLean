@@ -67,6 +67,7 @@ import HardnessReductions.Sets.ExactCover3
 import HardnessReductions.Sets.ExactCover3.Encoding
 import HardnessReductions.Sets.ExactCover3.FromMatching3D
 import HardnessReductions.Sets.ExactCover3.FromMatching3D.Certified
+import HardnessReductions.Sets.Representation
 import HardnessReductions.Numbers.Encoding
 import HardnessReductions.Numbers.SubsetSum
 import HardnessReductions.Numbers.SubsetSum.FromVertexCover
