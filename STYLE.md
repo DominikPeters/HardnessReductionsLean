@@ -14,6 +14,7 @@ Read the relevant section before starting:
 | Writing a reduction's correctness proof | [Stating a reduction](#stating-a-reduction) |
 | Building a gadget (a new graph/set/formula from an old one) | [Building a gadget](#building-a-gadget) |
 | Writing a `Code.lean` / `Adequacy.lean` / `Certified.lean` | [Certificate annexes](#certificate-annexes) |
+| Connecting a domain's bundled problems to their concrete encodings | [Representation theorems](#representation-theorems) |
 | Anything, when a tactic misbehaves | [Tactic failure modes](#tactic-failure-modes) |
 | Adding a `Code` constructor | [Adding a `Code` primitive](#adding-a-code-primitive) |
 
@@ -250,6 +251,43 @@ fails in the backward direction.
   labels — build the list with `Code.cross` from lists already in hand
   (`length_cross_eval`). The language has no `range`; `Code.indices` gets the
   positions when the numbers themselves are wanted.
+
+## Representation theorems
+
+The once-per-domain layer (`Graph/Representation.lean` is the precedent) that
+makes each concrete problem a *faithful representation* of its bundled one:
+`P ⟶ᵣ Concrete.P` (encode) and `Concrete.P ⟶ᵣ P` (decode). Composing through
+a pair turns a certified reduction between concrete problems into the
+reduction between the bundled ones — which is what rules out a degenerate
+decoder by theorem rather than by inspection.
+
+- **The decode direction is `Iff.rfl`** — the concrete problem is *defined* as
+  `P.comap decode` — so all content is in the encode direction. Budget
+  accordingly: one encode function and one round-trip lemma serve every
+  problem of the domain.
+- **Encode is noncomputable, and deliberately not a `Code` program.** A
+  bundled instance holds an arbitrary `Fintype`, which is not `Ty`-data; cost
+  is charged on the concrete side only. Use `Fintype.equivFin` and do not
+  fight for computability — nothing downstream needs it.
+- **State the round trip as the invariance hypothesis.** One lemma
+  (`encodeGraph_adj`) in exactly the `e : V ≃ W` + adjacency-correspondence
+  form the entries' renaming-invariance lemmas consume; each representation
+  pair is then a one-line application of one existing lemma. Gadget
+  certificates produce this same form — the invariance lemmas have two kinds
+  of client now, which retroactively justifies stating them with the
+  correspondence as a hypothesis rather than as a bundled iso.
+- **Compose the vertex bijection with `finCongr`.** `Fin (encode x).1.length`
+  and `Fin (Fintype.card x.V)` are *not* defeq (`List.length_replicate` is
+  propositional), so `encodeEquiv` is `Fintype.equivFin` followed by
+  `finCongr`; expose the `rfl` lemma for its `val` (`encodeEquiv_val`) and
+  membership proofs downstream match definitionally.
+- **Thresholds ride definitionally**, so a restriction's side condition
+  (`k = 3`) transfers by `and_congr Iff.rfl …` with no extra lemma.
+- The missing invariance lemmas are the real work, and they belong at their
+  entries (see [Stating a problem](#stating-a-problem)), not in the
+  representation file. INDEPENDENT SET's was derived from CLIQUE's by
+  complementation (`exists_indepSet_iff_of_equiv`), cheaper than mirroring
+  the proof.
 
 ## Tactic failure modes
 

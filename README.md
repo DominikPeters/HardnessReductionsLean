@@ -65,6 +65,20 @@ bound then comes for free: there are no per-reduction cost proofs anywhere in
 the library, just as there are none in the literature. Certified reductions
 compose, and the certificate of a composite is the composite program.
 
+**The representation layer.** The two layers meet at concrete instances: each
+abstract problem has a concrete counterpart, defined by pulling the predicate
+back along a total decoder (`Concrete.CLIQUE x = CLIQUE (decodeGraph x)`),
+and certificates speak about the concrete problems. That the concrete problem
+faithfully *represents* the abstract one is itself a theorem, once per
+problem: encoding any bundled instance and decoding the result reproduces it
+up to isomorphism, giving a reduction pair `CLIQUE ⟶ᵣ Concrete.CLIQUE` and
+back ([`Graph/Representation.lean`](HardnessReductions/Graph/Representation.lean)).
+Composing through such a pair turns a certified reduction between concrete
+problems into the reduction between the abstract ones, so a degenerate
+decoder cannot hide: what the certified pipeline proves about the abstract
+problems is a theorem, not a reading of the decoder. The graph domain carries
+its representation theorems; the remaining domains are queued.
+
 **The deferred bridge.** What this library does not contain is a theorem
 connecting the cost model to a machine model of polynomial time — mathlib does
 not yet have one to connect to. The interface is deliberately a single point:
@@ -247,7 +261,12 @@ are deliberately tracked as distinct objects, and they currently coincide;
 keeping them equal is the standing milestone, so a new entry lands with its
 certificate or acquires one before the next entry starts. The certified graph
 is closed under composition, because certified reductions compose — the
-certificate of a composite is the composite program.
+certificate of a composite is the composite program. The graph entries
+additionally carry their representation theorems
+([`Graph/Representation.lean`](HardnessReductions/Graph/Representation.lean)):
+each abstract graph problem reduces to its concrete encoding and back, so the
+certified pipeline's conclusions transfer to the abstract problems by
+composition.
 
 ## What exactly is proven
 
@@ -271,9 +290,12 @@ Not proven, by design:
   NP for any problem;
 - the connection between the `Code` cost model and a machine model (the
   deferred bridge above);
-- the adequacy of the encodings and of the cost model, which is a design
-  judgment enforced by discipline rather than by a theorem. The discipline is
-  spelled out below, so it can be audited.
+- the adequacy of the cost model, which is a design judgment enforced by
+  discipline rather than by a theorem. The discipline is spelled out below,
+  so it can be audited. The adequacy of the *encodings* used to sit on this
+  list too; the representation layer is removing it, domain by domain — for
+  the graph problems it is now the theorem pair of
+  [`Graph/Representation.lean`](HardnessReductions/Graph/Representation.lean).
 
 ## Size discipline
 
@@ -359,5 +381,8 @@ prioritized queue. The standing themes:
   3-DIMENSIONAL MATCHING's and EXACT COVER BY 3-SETS' descendants,
   HAMILTONIAN CIRCUIT (the last member of Garey–Johnson's "six basic problems"
   the catalog is missing), and degree-bounded "hard even if" variants.
+- **Representation theorems for the remaining domains** (Logic, Sets,
+  Numbers), completing for every entry what the graph domain now has: the
+  abstract problem and its concrete encoding provably interreducible.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.
