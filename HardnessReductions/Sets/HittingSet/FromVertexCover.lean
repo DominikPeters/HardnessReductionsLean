@@ -1,4 +1,4 @@
-import HardnessReductions.Graph.VertexCover
+import HardnessReductions.Graph.VertexCover.FromSat
 import HardnessReductions.Sets.HittingSet
 
 /-!
@@ -64,5 +64,9 @@ noncomputable def vertexCoverToHittingSet : VERTEX_COVER ⟶ᵣ HITTING_SET wher
   map x := { U := x.V, family := edgeEndsFamily x.G, k := x.k }
   correct x :=
     exists_congr fun c ↦ and_congr_left' (isVertexCover_iff_hits_edgeEndsFamily x.G c)
+
+/-- SAT reduces to HITTING SET, through vertex cover. -/
+noncomputable def satToHittingSet : SAT ⟶ᵣ HITTING_SET :=
+  satToVertexCover.comp vertexCoverToHittingSet
 
 end Hardness

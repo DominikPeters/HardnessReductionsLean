@@ -58,7 +58,15 @@ that the target is hard.
   `<Domain>/Defs.lean`, concrete `Ty` encodings + decoders + `Concrete.*`
   problems in `<Domain>/Encoding.lean` (or `<Domain>/<Problem>/Encoding.lean`
   where the instance type belongs to a single problem family, e.g.
-  `Logic/Sat/Encoding.lean`).
+  `Logic/Sat/Encoding.lean`). When several catalog entries ask *different
+  questions of the same Garey–Johnson instance*, they share one instance type
+  and one encoding, and each entry file holds only its question (precedent:
+  `SetSystemInstance` — SET COVER, HITTING SET, SET PACKING).
+- A gadget that two reductions read in different ways is not annex material:
+  it gets a domain-level pair `<Domain>/<Gadget>.lean` (mathematical layer)
+  and `<Domain>/<Gadget>/Code.lean` (program + decoding lemmas), and the
+  annexes shrink to their correctness proofs (precedent: `Sets/StarSystem`,
+  serving VERTEX COVER → SET COVER and INDEPENDENT SET → SET PACKING).
 - Restrictions ("hard even if …", via `Problem.restrict`) nest under their
   problem: `<Domain>/<Problem>/<Restriction>.lean` + hardness in
   `<Problem>/<Restriction>/From<Source>.lean`. Famous restrictions with their
@@ -94,6 +102,13 @@ that the target is hard.
   position), never generated counters.
 - Watch out: mathlib's `isClique_compl`/`isIndepSet_compl` take `G` explicitly,
   so dot-notation `.mp` fails on them — write `(isClique_compl G).mp`.
+- The *direction* of a threshold decides what must be proved about a
+  reduction's naming maps. Minimization targets (`s.card ≤ k`) transport
+  selections with `Finset.card_image_le` and need nothing else; maximization
+  targets (`k ≤ s.card`) need the transfer maps to be **injective**
+  (`Finset.card_image_of_injective`). One construction can serve both — the
+  vertex-star system covers for VERTEX COVER and packs for INDEPENDENT SET —
+  so state the injectivity next to the construction, not in one reduction.
 
 ### Certificate-annex style (learned in the cohesion passes)
 
@@ -126,6 +141,19 @@ that the target is hard.
 - `rw` with `decodeGraph`/`Ty.denote`-flavored iff lemmas can fail the motive
   check at instance transparency; fall back to term-mode `Iff.trans` chains,
   `change`, or a closing `exact Iff.rfl`.
+- Two more `rw` failures with the same fix (term mode). Lemmas of the shape
+  `(∀ i : Fin l.length, p l[i]) ↔ ∀ a ∈ l, p a` are higher-order and `rw`
+  will not match them — apply them with the predicate given explicitly
+  (`(forall_getElem_iff_forall_mem _ fun S ↦ …).trans`). And `Finset`
+  lemmas about a *decoded* family (`Finset.disjoint_left`,
+  `Finset.not_disjoint_iff`) fail the instance-transparency check under `rw`
+  — use `.mp`/`.mpr` instead.
+- State a decoded family's shape as a **quantifier translation**
+  (`forall_mem_family : (∀ S ∈ (decodeX …).family, P S) ↔ ∀ q ∈ …, P (…)`),
+  not as a list equality to be rewritten with: prove it by
+  `have h : … := Iff.rfl` down into the raw concrete lists first, then rewrite
+  there. Rewriting a `decodeX (code.eval x)`-flavored list equation *in place*
+  unfolds `Ty.denote` and leaves the goal ill-typed for every later tactic.
 - `rw` also fails the motive check on `l[i]` when it would move the *list* or
   the *index* (the `i < l.length` proof depends on both). Rewrite with lemmas
   that eliminate the `getElem` (`List.getElem_append_left`, `getElem_map`,

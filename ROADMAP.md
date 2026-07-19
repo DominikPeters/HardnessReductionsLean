@@ -6,11 +6,12 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-19.
 
-Current state: twelve problems and twenty-one reductions, **all twenty-one
+Current state: fourteen problems and twenty-six reductions, **all twenty-six
 certified end to end** — the certified subgraph reached the whole graph on
 2026-07-19 with the bounded-occurrence 3SAT certificates, and 3-DIMENSIONAL
-MATCHING and EXACT COVER BY 3-SETS both landed with their certificates the same
-day. The standing milestone is to keep it that way as the catalog grows.
+MATCHING, EXACT COVER BY 3-SETS, HITTING SET and SET PACKING all landed with
+their certificates the same day. The standing milestone is to keep it that way
+as the catalog grows.
 
 ## How items are ordered
 
@@ -45,19 +46,16 @@ cooperates. Establishes the pattern for every future graph restriction
 
 Roughly in order:
 
-1. **SET PACKING** [SP3] ← CLIQUE and **HITTING SET** [SP8] ← VERTEX COVER
-   (Karp): cheap, fill out `Sets/`; HITTING SET is SET COVER's dual, worth
-   documenting the pairing.
-2. **NOT-ALL-EQUAL 3SAT** [LO3] ← 3SAT, then **SIMPLE MAX CUT** [ND16
+1. **NOT-ALL-EQUAL 3SAT** [LO3] ← 3SAT, then **SIMPLE MAX CUT** [ND16
    restriction] ← NAE3SAT: a new Logic entry plus the first genuinely
    quantitative graph problem, in the smallest dose (unit weights; the
    weighted version can wait for a weights convention).
-3. **GRAPH 3-COLORABILITY** [GT4] ← 3SAT: the certificate needs nothing new
+2. **GRAPH 3-COLORABILITY** [GT4] ← 3SAT: the certificate needs nothing new
    (graph → graph); the novelty is the problem statement (existence of a
    proper coloring — mathlib has `SimpleGraph.Coloring`).
-4. **CLIQUE COVER** [GT17] ← 3-COLORABILITY: complement construction; the
+3. **CLIQUE COVER** [GT17] ← 3-COLORABILITY: complement construction; the
    certified `complementCode` is reusable as-is.
-5. **KNAPSACK (0-1 decision form)** [MP9] ← SUBSET SUM: near-trivial filler;
+4. **KNAPSACK (0-1 decision form)** [MP9] ← SUBSET SUM: near-trivial filler;
    first two-list `Numbers/` instance type.
 
 ## P2 — the big constructions

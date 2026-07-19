@@ -80,11 +80,12 @@ for a cost model designed to be honest (see the size discipline below).
 Reductions are filed under their **target** problem — each is a proof that the
 target is hard. Solid arrows are direct constructions, ✓ marks reductions
 certified in the `Code` layer, and dotted arrows are one-line compositions.
-Four further edges exist in the library but are omitted from the picture to
-keep it readable — SAT → INDEPENDENT SET, SAT → VERTEX COVER, VERTEX COVER →
-CLIQUE, and the weakening 3SAT → SAT — and all four are certified: the first
-three are composites of certified reductions, and the weakening is an instance
-of `CertifiedReduction.ofRestrict` (its width test is a program).
+Six further edges exist in the library but are omitted from the picture to
+keep it readable — SAT → INDEPENDENT SET, SAT → VERTEX COVER, SAT → HITTING
+SET, SAT → SET PACKING, VERTEX COVER → CLIQUE, and the weakening 3SAT → SAT —
+and all six are certified: the first five are composites of certified
+reductions, and the weakening is an instance of
+`CertifiedReduction.ofRestrict` (its width test is a program).
 
 ```mermaid
 flowchart LR
@@ -101,6 +102,8 @@ flowchart LR
   end
   subgraph Sets
     SC["SET COVER"]
+    HS["HITTING SET"]
+    SP["SET PACKING"]
     M3D["3-DIMENSIONAL MATCHING"]
     X3C["EXACT COVER BY 3-SETS"]
   end
@@ -123,6 +126,9 @@ flowchart LR
   VC -- ✓ --> IS
   VC -- ✓ --> DS
   VC -- ✓ --> SC
+  VC -- ✓ --> HS
+  IS -- ✓ --> SP
+  CLIQUE -. ✓ .-> SP
   VC -- ✓ --> SS
   SS -- ✓ --> PART
 ```
@@ -152,6 +158,19 @@ flowchart LR
   transporting the abstract one).
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
   — hard from VERTEX COVER ✓ (cover the edges by vertex stars).
+- **HITTING SET** ([`Sets/HittingSet.lean`](HardnessReductions/Sets/HittingSet.lean))
+  — hard from VERTEX COVER ✓ (a vertex cover *is* a hitting set of the edge
+  system). SET COVER's dual, over the same instance type: the two problem
+  statements are each other's with the roles of positions and elements
+  exchanged.
+- **SET PACKING** ([`Sets/SetPacking.lean`](HardnessReductions/Sets/SetPacking.lean))
+  — hard from INDEPENDENT SET ✓ and from CLIQUE ✓. The construction is the
+  *same* vertex-star system that SET COVER uses, read the other way round: two
+  distinct vertices are non-adjacent exactly when their stars are disjoint. In
+  the certificate layer it is literally the same program serving both, as
+  `complementCode` serves both complementation reductions. Composed with
+  complementation, CLIQUE → SET PACKING is Karp's original reduction, whose
+  ground elements are the non-edges.
 - **3-DIMENSIONAL MATCHING** ([`Sets/Matching3D.lean`](HardnessReductions/Sets/Matching3D.lean))
   — hard from SAT ✓ and from 3SAT ✓ (Garey–Johnson's truth-setting /
   satisfaction-testing / garbage-collection construction, the catalog's first
@@ -174,7 +193,7 @@ flowchart LR
 - **PARTITION** ([`Numbers/Partition.lean`](HardnessReductions/Numbers/Partition.lean))
   — hard from SUBSET SUM ✓.
 
-Twelve problems and twenty-one reductions, all twenty-one certified end to end. The
+Fourteen problems and twenty-six reductions, all twenty-six certified end to end. The
 correctness graph and the certified-reduction graph — the subgraph of ✓
 edges — are deliberately tracked as distinct objects, and as of now they
 coincide: every hardness proof in the catalog carries a certificate. The
