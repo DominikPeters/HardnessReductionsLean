@@ -1,9 +1,7 @@
-import Mathlib.Logic.Equiv.Fin.Rotate
-import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Algebra.BigOperators.Ring.Finset
-import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Data.List.ProdSigma
 import Mathlib.Data.List.Dedup
+import HardnessReductions.Cycle
 import HardnessReductions.Logic.Sat3.FromSat
 import HardnessReductions.Logic.Sat3.BoundedOcc
 
@@ -212,25 +210,6 @@ theorem mem_occsOf {χ : CNF U} {u : U} {o : χ.Occ} :
 theorem nodup_occsOf (χ : CNF U) (u : U) : (occsOf χ u).Nodup :=
   (nodup_allOccs χ).filter _
 
-/-- The rotation underlying the cycle clauses, in closed form over the raw
-index: the successor, wrapping to zero at the end. This is the form in which
-the certificate (`FromSat/Code.lean`) computes the cycle successor, `Code`
-having branches but no `Fin` arithmetic. -/
-theorem val_finRotate : ∀ {k : ℕ} (i : Fin k),
-    (finRotate k i).1 = if i.1 + 1 = k then 0 else i.1 + 1
-  | 0, i => i.elim0
-  | k + 1, i => by
-    by_cases h : i.1 < k
-    · have heq : finRotate (k + 1) i = ⟨i.1 + 1, Nat.succ_lt_succ h⟩ := by
-        have h0 := finRotate_of_lt (n := k) h
-        have hi : (⟨i.1, h.trans_le k.le_succ⟩ : Fin (k + 1)) = i := Fin.ext rfl
-        rwa [hi] at h0
-      rw [heq, if_neg (by omega)]
-    · have hi : i = Fin.last k := Fin.ext (by have := i.isLt; simp only [Fin.val_last]; omega)
-      subst hi
-      rw [finRotate_last]
-      simp
-
 /-- The cycle clauses of `u`: with `os := occsOf χ u`, the implications
 `x_{os[i]} → x_{os[i + 1 mod k]}` chaining the occurrences of `u` cyclically —
 under any satisfying assignment all fresh copies of `u` are equal. -/
@@ -274,39 +253,6 @@ def cycles (χ : CNF U) : CNF χ.Occ :=
 per original variable, the cycle clauses forcing all its copies equal. -/
 def relabelCycles (χ : CNF U) : CNF χ.Occ :=
   homes χ ++ cycles χ
-
-/-- A Boolean function on `Fin k` that is closed under the rotation `i ↦ i + 1`
-(truth propagates one step around the cycle) is constant. -/
-theorem eq_of_finRotate_closed : ∀ {k : ℕ} (f : Fin k → Bool),
-    (∀ i, f i = true → f (finRotate k i) = true) → ∀ i j : Fin k, f i = f j
-  | 0, _, _, i, _ => i.elim0
-  | n + 1, f, h, i, j => by
-    suffices mono : ∀ i' j' : Fin (n + 1), f i' = true → f j' = true by
-      cases hi : f i <;> cases hj : f j
-      · rfl
-      · exact absurd (mono j i hj) (by simp [hi])
-      · exact absurd (mono i j hi) (by simp [hj])
-      · rfl
-    intro i' j' hi'
-    -- truth propagates from any position to any position of larger index
-    have step : ∀ m (hm : m < n + 1), f ⟨m, hm⟩ = true →
-        ∀ m', m ≤ m' → ∀ hm' : m' < n + 1, f ⟨m', hm'⟩ = true := by
-      intro m hm hfm m' hmm'
-      induction m', hmm' using Nat.le_induction with
-      | base => intro hm'; exact hfm
-      | succ m' hmm' ih =>
-        intro hm'
-        have hlt : m' < n + 1 := by omega
-        have h' := h ⟨m', hlt⟩ (ih hlt)
-        rwa [finRotate_of_lt (show m' < n by omega)] at h'
-    -- around the corner: the last position forces position 0
-    have hlast : f ⟨n, Nat.lt_succ_self n⟩ = true :=
-      step i'.1 i'.isLt hi' n (by omega) (Nat.lt_succ_self n)
-    have h0 : f ⟨0, Nat.succ_pos n⟩ = true := by
-      have h' := h (Fin.last n) hlast
-      rw [finRotate_last] at h'
-      simpa using h'
-    exact step 0 (Nat.succ_pos n) h0 j'.1 (Nat.zero_le _) j'.isLt
 
 /-- An assignment satisfying the cycle clauses of `u` is constant on the
 occurrences of `u`. -/
@@ -406,59 +352,13 @@ theorem relabelCycles_width (χ : CNF U)
     obtain ⟨k, rfl⟩ := List.mem_ofFn.mp hd
     simp
 
-/-! ### Occurrence counting -/
+/-! ### Occurrence counting
 
-/-- A list in which no two positions both satisfy `p` (`Pairwise`-ly) has
-`countP p` at most one. -/
-theorem countP_le_one_of_pairwise {α : Type*} {p : α → Bool} {l : List α}
-    (h : l.Pairwise fun a b ↦ ¬(p a = true ∧ p b = true)) : l.countP p ≤ 1 := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    obtain ⟨ha, hl⟩ := List.pairwise_cons.mp h
-    rw [List.countP_cons]
-    by_cases hpa : p a = true
-    · have h0 : l.countP p = 0 :=
-        List.countP_eq_zero.mpr fun b hb hpb ↦ ha b hb ⟨hpa, hpb⟩
-      rw [h0, if_pos hpa]
-    · rw [if_neg hpa, Nat.add_zero]
-      exact ih hl
-
-/-- Bounding a sum over a duplicate-free list when the function vanishes
-everywhere except possibly at `a₀`. -/
-theorem sum_map_le_of_eq_zero {α : Type*} {l : List α} {g : α → ℕ} {a₀ : α}
-    {m : ℕ} (hnd : l.Nodup) (h₀ : g a₀ ≤ m)
-    (h : ∀ a ∈ l, a ≠ a₀ → g a = 0) : (l.map g).sum ≤ m := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    obtain ⟨hal, hl⟩ := List.nodup_cons.mp hnd
-    rw [List.map_cons, List.sum_cons]
-    by_cases ha : a = a₀
-    · subst ha
-      have h0 : (l.map g).sum = 0 := by
-        apply List.sum_eq_zero
-        intro x hx
-        obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hx
-        exact h b (List.mem_cons_of_mem _ hb) fun hba ↦ hal (hba ▸ hb)
-      omega
-    · rw [h a List.mem_cons_self ha, Nat.zero_add]
-      exact ih hl fun b hb hba ↦ h b (List.mem_cons_of_mem _ hb) hba
-
-/-- `countP` of a two-element list. -/
-theorem countP_pair {α : Type*} (p : α → Bool) (a b : α) :
-    List.countP p [a, b] = (if p a then 1 else 0) + if p b then 1 else 0 := by
-  rw [List.countP_cons, List.countP_cons, List.countP_nil, Nat.zero_add]
-  omega
-
-/-- If at most one index satisfies `b`, the boolean-counting sum is at most
-one. -/
-theorem sum_ite_le_one {n : ℕ} (b : Fin n → Bool)
-    (h : ∀ i j, b i = true → b j = true → i = j) :
-    (∑ i : Fin n, if b i then 1 else 0) ≤ 1 := by
-  rw [Finset.sum_boole, Nat.cast_id]
-  exact Finset.card_le_one.mpr fun i hi j hj ↦
-    h i j (Finset.mem_filter.mp hi).2 (Finset.mem_filter.mp hj).2
+Each fresh variable is touched once by its home clause and twice by the cycle
+of its own original variable. The counting apparatus — a sum over the groups in
+which all but one vanish, and a rotation that matches at one position only — is
+shared with the circuits of degree-bounded VERTEX COVER and lives in
+`Cycle.lean`. -/
 
 omit [DecidableEq U] in
 /-- Each fresh variable occurs at most once among the home clauses (exactly
