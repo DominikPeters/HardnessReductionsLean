@@ -1,6 +1,7 @@
 import HardnessReductions.Cert.Language
 import HardnessReductions.Sets.HittingSet
 import HardnessReductions.Sets.SetCover
+import HardnessReductions.Sets.SetPacking
 
 /-!
 # Concrete encoding of set systems
@@ -73,6 +74,10 @@ def SET_COVER : Problem SetSystemTy.denote :=
 /-- HITTING SET on concrete set systems. -/
 def HITTING_SET : Problem SetSystemTy.denote :=
   Hardness.HITTING_SET.comap decodeSetSystem
+
+/-- SET PACKING on concrete set systems. -/
+def SET_PACKING : Problem SetSystemTy.denote :=
+  Hardness.SET_PACKING.comap decodeSetSystem
 
 end Concrete
 

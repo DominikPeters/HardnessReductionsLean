@@ -1,21 +1,20 @@
-import Mathlib.Data.Finset.Sym
 import HardnessReductions.Graph.VertexCover
 import HardnessReductions.Sets.SetCover
+import HardnessReductions.Sets.StarSystem
 
 /-!
 # Vertex Cover → Set Cover
 
 The textbook generalization: covering the edges of a graph by vertex stars.
-The ground set is the edge set of `G` (as a subtype, so it is a genuine
-finite type), the family has one set per vertex — the *star* of `v`, i.e. the
-edges incident to `v` — listed in the order of `Finset.univ.toList`, and the
-threshold is unchanged.
+The ground set is the edge set of `G`, the family is the star system
+(`Sets/StarSystem.lean`), and the threshold is unchanged.
 
 A set of at most `k` vertices covers every edge iff the corresponding at most
 `k` stars cover the ground set. Vertex selections and index selections are
-transferred via images under `vertexIdx` (position in `Finset.univ.toList`)
-and `vertexAt` (vertex at a position); both cardinality bounds follow from
-`Finset.card_image_le`, so no injectivity argument is needed.
+transferred via images under `vertexIdx` and `vertexAt`; both cardinality
+bounds follow from `Finset.card_image_le`, so no injectivity argument is
+needed here (the packing reading of the same construction,
+`Sets/SetPacking/FromIndepSet.lean`, does need one).
 -/
 
 namespace Hardness
@@ -23,43 +22,6 @@ namespace Hardness
 open SimpleGraph
 
 variable {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
-
-/-- The star of a vertex `v`: the edges of `G` incident to `v`, as a finite
-set of elements of the edge type `↥G.edgeSet`. -/
-def vertexStar (v : V) : Finset ↥G.edgeSet :=
-  Finset.univ.filter fun e ↦ v ∈ (e : Sym2 V)
-
-@[simp]
-theorem mem_vertexStar {v : V} {e : ↥G.edgeSet} :
-    e ∈ vertexStar G v ↔ v ∈ (e : Sym2 V) := by
-  simp [vertexStar]
-
-/-- The family of the produced SET COVER instance: the stars of the vertices,
-listed in the order of `Finset.univ.toList` (so every vertex contributes an
-item, including isolated ones). Noncomputable because listing an abstract
-`Fintype` in some order requires choice; the eventual `Code` certificate will
-operate on concretely encoded instances instead. -/
-noncomputable def vertexStarFamily : List (Finset ↥G.edgeSet) :=
-  Finset.univ.toList.map (vertexStar G)
-
-/-- The position of a vertex in the star family. -/
-noncomputable def vertexIdx (v : V) : Fin (vertexStarFamily G).length :=
-  ⟨Finset.univ.toList.idxOf v, by
-    simpa [vertexStarFamily] using
-      List.idxOf_lt_length_of_mem (Finset.mem_toList.mpr (Finset.mem_univ v))⟩
-
-/-- The vertex whose star sits at a given position of the star family. -/
-noncomputable def vertexAt (i : Fin (vertexStarFamily G).length) : V :=
-  Finset.univ.toList[i.1]'(by simpa [vertexStarFamily] using i.isLt)
-
-@[simp]
-theorem vertexStarFamily_getElem (i : Fin (vertexStarFamily G).length) :
-    (vertexStarFamily G)[i.1]'i.isLt = vertexStar G (vertexAt G i) := by
-  simp [vertexStarFamily, vertexAt]
-
-@[simp]
-theorem vertexAt_vertexIdx (v : V) : vertexAt G (vertexIdx G v) = v := by
-  simp [vertexAt, vertexIdx]
 
 /-- The mathematical content: a set of at most `k` vertices covers every edge
 iff at most `k` of the vertex stars cover the edge type. -/
