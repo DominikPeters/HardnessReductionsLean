@@ -198,21 +198,6 @@ def homeClause (χ : CNF U) (i : Fin χ.length) : Clause χ.Occ :=
 def homes (χ : CNF U) : CNF χ.Occ :=
   List.ofFn fun i ↦ homeClause χ i
 
-/-- All occurrences of a formula — the variable list of `relabelCycles χ`. -/
-def allOccs (χ : CNF U) : List χ.Occ :=
-  (List.finRange χ.length).sigma fun i ↦ List.finRange (χ[i.1]'i.isLt).length
-
-omit [DecidableEq U] in
-/-- `allOccs` is complete: every occurrence is listed. -/
-theorem mem_allOccs (χ : CNF U) (o : χ.Occ) : o ∈ allOccs χ := by
-  obtain ⟨i, j⟩ := o
-  exact List.mem_sigma.mpr ⟨List.mem_finRange i, List.mem_finRange j⟩
-
-omit [DecidableEq U] in
-/-- `allOccs` has no duplicates. -/
-theorem nodup_allOccs (χ : CNF U) : (allOccs χ).Nodup :=
-  (List.nodup_finRange _).sigma fun _ ↦ List.nodup_finRange _
-
 /-- The occurrences carrying variable `u` — the fresh copies of `u`. -/
 def occsOf (χ : CNF U) (u : U) : List χ.Occ :=
   (allOccs χ).filter fun o ↦ decide ((χ.occLit o).var = u)
@@ -226,10 +211,6 @@ theorem mem_occsOf {χ : CNF U} {u : U} {o : χ.Occ} :
 /-- `occsOf` has no duplicates. -/
 theorem nodup_occsOf (χ : CNF U) (u : U) : (occsOf χ u).Nodup :=
   (nodup_allOccs χ).filter _
-
-/-- The variables of `χ`, without duplicates. -/
-def cnfVars (χ : CNF U) : List U :=
-  ((allOccs χ).map fun o ↦ (χ.occLit o).var).dedup
 
 /-- The rotation underlying the cycle clauses, in closed form over the raw
 index: the successor, wrapping to zero at the end. This is the form in which

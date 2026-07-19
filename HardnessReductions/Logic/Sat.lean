@@ -1,4 +1,6 @@
 import Mathlib.Data.List.Basic
+import Mathlib.Data.List.Dedup
+import Mathlib.Data.List.ProdSigma
 import Mathlib.Logic.Function.Basic
 import HardnessReductions.Core
 
@@ -163,6 +165,44 @@ abbrev CNF.Occ (φ : CNF V) : Type :=
 /-- The literal sitting at a given occurrence. -/
 def CNF.occLit (φ : CNF V) (o : φ.Occ) : Literal V :=
   (φ[o.1.1]'o.1.isLt)[o.2.1]'o.2.isLt
+
+/-- The literal at an occurrence lies in the clause the occurrence points
+into. -/
+theorem CNF.occLit_mem (φ : CNF V) (o : φ.Occ) :
+    φ.occLit o ∈ (φ[o.1.1]'o.1.isLt) :=
+  List.getElem_mem _
+
+/-- All occurrences of a formula, in clause-by-clause order. -/
+def allOccs (φ : CNF V) : List φ.Occ :=
+  (List.finRange φ.length).sigma fun i ↦ List.finRange (φ[i.1]'i.isLt).length
+
+/-- `allOccs` is complete: every occurrence is listed. -/
+theorem mem_allOccs (φ : CNF V) (o : φ.Occ) : o ∈ allOccs φ := by
+  obtain ⟨i, j⟩ := o
+  exact List.mem_sigma.mpr ⟨List.mem_finRange i, List.mem_finRange j⟩
+
+/-- `allOccs` has no duplicates. -/
+theorem nodup_allOccs (φ : CNF V) : (allOccs φ).Nodup :=
+  (List.nodup_finRange _).sigma fun _ ↦ List.nodup_finRange _
+
+/-- The variables of `φ`, listed without duplicates. Gadget reductions that
+need one component per *variable* (rather than per occurrence) index it by
+this list; `mem_cnfVars` is the completeness property they rely on. -/
+def cnfVars [DecidableEq V] (φ : CNF V) : List V :=
+  ((allOccs φ).map fun o ↦ (φ.occLit o).var).dedup
+
+/-- `cnfVars` is complete: every variable occurring anywhere in `φ` is
+listed. -/
+theorem mem_cnfVars [DecidableEq V] {φ : CNF V} {c : Clause V} (hc : c ∈ φ)
+    {l : Literal V} (hl : l ∈ c) : l.var ∈ cnfVars φ := by
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hc
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hl
+  exact List.mem_dedup.mpr
+    (List.mem_map.mpr ⟨⟨⟨i, hi⟩, ⟨j, hj⟩⟩, mem_allOccs φ _, rfl⟩)
+
+/-- `cnfVars` has no duplicates. -/
+theorem nodup_cnfVars [DecidableEq V] (φ : CNF V) : (cnfVars φ).Nodup :=
+  List.nodup_dedup _
 
 /-- An instance of a satisfiability problem: a variable type with decidable
 equality, and a CNF formula over it. -/
