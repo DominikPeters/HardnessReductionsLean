@@ -1,5 +1,6 @@
 import Mathlib.Combinatorics.SimpleGraph.VertexCover
 import Mathlib.Combinatorics.SimpleGraph.Finite
+import HardnessReductions.Counting
 
 /-!
 # Graphs presented by an explicit edge list
@@ -115,18 +116,5 @@ theorem degree_ofEdgeList_le [Fintype W] [DecidableEq W] (l : List (W × W)) (v 
   refine le_trans (Finset.card_le_card (neighborFinset_ofEdgeList_subset l v)) ?_
   refine le_trans (List.toFinset_card_le _) ?_
   rw [List.length_map, ← List.countP_eq_length_filter]
-
-/-! ## Counting entries
-
-The three list lemmas a degree computation needs: the families of an edge list
-are concatenated, each family is a `map` or a `flatMap` over an index list, and
-the count of a family that misses `v` entirely is zero. -/
-
-/-- `countP` distributes over `flatMap`. -/
-theorem countP_flatMap {α β : Type*} (p : β → Bool) (l : List α) (f : α → List β) :
-    (l.flatMap f).countP p = (l.map fun a ↦ (f a).countP p).sum := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => rw [List.flatMap_cons, List.countP_append, List.map_cons, List.sum_cons, ih]
 
 end Hardness

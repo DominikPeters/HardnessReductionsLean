@@ -1,4 +1,5 @@
 import HardnessReductions.Core
+import HardnessReductions.Counting
 import HardnessReductions.Cycle
 import HardnessReductions.Cert.Language
 import HardnessReductions.Cert.Bridge

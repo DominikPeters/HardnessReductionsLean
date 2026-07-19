@@ -1,0 +1,78 @@
+import Mathlib.Algebra.BigOperators.Group.List.Basic
+import Mathlib.Data.List.Basic
+
+/-!
+# Counting a family block by block
+
+The catalog's optimization problems — MAX 2SAT, and SIMPLE MAX CUT after it —
+ask how *many* members of a family a witness satisfies, where every previous
+predicate only exhibited or bounded a set. Their constructions all have the same
+shape: the family is a concatenation of one block per source object, each block
+contributes at most `m`, and the threshold is `m` times the number of blocks. So
+the threshold is attained only if *every* block attains `m`, and that is the step
+that turns a global count back into a local statement about each source object.
+
+The three lemmas here are that argument, stated over `List.countP` and
+`List.sum`:
+
+* `countP_flatMap` splits the count of a concatenated family into the counts of
+  its blocks;
+* `sum_map_le_mul_length` is the upper bound, `blocks × m`;
+* `eq_of_sum_map_ge` is the forcing step — at the threshold, no block has any
+  slack to give.
+
+The pair `sum_map_le_mul_length` / `eq_of_sum_map_ge` is deliberately stated
+about the *same* two hypotheses, because a reduction needs both directions of
+the same block bound: the upper bound is what makes an over-threshold instance
+impossible (and so what lets a junk instance be excluded by raising the
+threshold above it), and the forcing step is what extracts the witness.
+-/
+
+namespace Hardness
+
+variable {α : Type*}
+
+/-- `countP` distributes over `flatMap`: the count of a concatenated family is
+the sum of the counts of its blocks. -/
+theorem countP_flatMap (p : α → Bool) {β : Type*} (l : List β) (f : β → List α) :
+    (l.flatMap f).countP p = (l.map fun a ↦ (f a).countP p).sum := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => rw [List.flatMap_cons, List.countP_append, List.map_cons, List.sum_cons, ih]
+
+/-- **The upper bound**: if every block contributes at most `m`, the total is at
+most `m` per block. Stated with no hypothesis on the blocks beyond the bound, so
+that a construction may apply it to junk inputs as well — which is what makes a
+threshold above it a sound way to reject them. -/
+theorem sum_map_le_mul_length {l : List α} {g : α → ℕ} {m : ℕ}
+    (h : ∀ a ∈ l, g a ≤ m) : (l.map g).sum ≤ l.length * m := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    rw [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul]
+    have ha := h a List.mem_cons_self
+    have hl := ih fun b hb ↦ h b (List.mem_cons_of_mem _ hb)
+    omega
+
+/-- **The forcing step**: a family whose blocks each contribute at most `m`, and
+whose total reaches `m` per block, has *every* block contributing exactly `m`.
+This is what turns "the threshold is met" into a statement about each source
+object separately. -/
+theorem eq_of_sum_map_ge {l : List α} {g : α → ℕ} {m : ℕ}
+    (hle : ∀ a ∈ l, g a ≤ m) (hsum : l.length * m ≤ (l.map g).sum) :
+    ∀ a ∈ l, g a = m := by
+  induction l with
+  | nil => intro a ha; exact absurd ha (List.not_mem_nil)
+  | cons a l ih =>
+    rw [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul] at hsum
+    have hrest : (l.map g).sum ≤ l.length * m :=
+      sum_map_le_mul_length fun b hb ↦ hle b (List.mem_cons_of_mem _ hb)
+    have ha : g a = m := by
+      have := hle a List.mem_cons_self
+      omega
+    intro b hb
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact ha
+    · exact ih (fun c hc ↦ hle c (List.mem_cons_of_mem _ hc)) (by omega) b hb
+
+end Hardness
