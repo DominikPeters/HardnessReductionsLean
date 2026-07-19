@@ -1,5 +1,6 @@
 import Mathlib.Data.Nat.Size
 import Mathlib.Data.Nat.Pairing
+import Mathlib.Data.List.Dedup
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Algebra.Order.BigOperators.Group.List
 import Mathlib.Tactic.Linarith
@@ -238,6 +239,56 @@ theorem filter_zipIdx_eq_singleton {α : Type*} {l : List α} {k : ℕ} (h : k <
     (l.zipIdx.filter fun q ↦ decide (q.2 = k)) = [(l[k], k)] := by
   have h0 := filter_zipIdx_eq_singleton_aux l 0 k h
   rwa [Nat.zero_add] at h0
+
+private theorem filter_zipIdx_lastOcc_aux {α : Type*} [DecidableEq α] (l : List α) (s : ℕ) :
+    ((l.zipIdx s).filter fun q ↦
+        (l.zipIdx s).all fun r ↦ !(decide (q.2 < r.2) && decide (r.1 = q.1))).map
+      Prod.fst = l.dedup := by
+  induction l generalizing s with
+  | nil => rfl
+  | cons a t ih =>
+    rw [List.zipIdx_cons, List.filter_cons]
+    have hfst : ∀ r : α × ℕ, r ∈ t.zipIdx (s + 1) → r.1 ∈ t := fun r hr ↦
+      List.zipIdx_map_fst (s + 1) t ▸ List.mem_map_of_mem hr
+    have htail : ∀ q ∈ t.zipIdx (s + 1),
+        (((a, s) :: t.zipIdx (s + 1)).all fun r ↦
+            !(decide (q.2 < r.2) && decide (r.1 = q.1)))
+          = (t.zipIdx (s + 1)).all fun r ↦ !(decide (q.2 < r.2) && decide (r.1 = q.1)) := by
+      intro q hq
+      have hq2 : s + 1 ≤ q.2 := List.le_snd_of_mem_zipIdx hq
+      rw [List.all_cons, decide_eq_false (show ¬(q.2 < s) by omega), Bool.false_and,
+        Bool.not_false, Bool.true_and]
+    by_cases hmem : a ∈ t
+    · have hhead : ¬((((a, s) :: t.zipIdx (s + 1)).all fun r ↦
+          !(decide (s < r.2) && decide (r.1 = a))) = true) := by
+        rw [← List.zipIdx_map_fst (s + 1) t] at hmem
+        obtain ⟨r, hr, hra⟩ := List.mem_map.mp hmem
+        intro hall
+        have h := List.all_eq_true.mp hall r (List.mem_cons_of_mem _ hr)
+        rw [decide_eq_true (show s < r.2 by have := List.le_snd_of_mem_zipIdx hr; omega),
+          decide_eq_true hra, Bool.true_and, Bool.not_true] at h
+        exact Bool.false_ne_true h
+      rw [if_neg hhead, List.filter_congr htail, ih (s + 1), List.dedup_cons_of_mem hmem]
+    · have hhead : (((a, s) :: t.zipIdx (s + 1)).all fun r ↦
+          !(decide (s < r.2) && decide (r.1 = a))) = true := by
+        rw [List.all_eq_true]
+        rintro r hr
+        rcases List.mem_cons.mp hr with rfl | hr'
+        · rw [decide_eq_false (lt_irrefl s), Bool.false_and, Bool.not_false]
+        · rw [decide_eq_false (show ¬(r.1 = a) from fun h ↦ hmem (h ▸ hfst r hr')),
+            Bool.and_false, Bool.not_false]
+      rw [if_pos hhead, List.map_cons, List.filter_congr htail, ih (s + 1),
+        List.dedup_cons_of_notMem hmem]
+
+/-- The last-occurrence filter computes `List.dedup`: keeping exactly the
+enumerated positions whose value never recurs later leaves each distinct value
+once. (Mathlib's `dedup` keeps *last* occurrences, which is why the test looks
+forward, not back.) -/
+theorem filter_zipIdx_lastOcc_map_fst_eq_dedup {α : Type*} [DecidableEq α] (l : List α) :
+    ((l.zipIdx.filter fun q ↦
+        l.zipIdx.all fun r ↦ !(decide (q.2 < r.2) && decide (r.1 = q.1))).map
+      Prod.fst) = l.dedup :=
+  filter_zipIdx_lastOcc_aux l 0
 
 /-! ## Per-primitive resource bounds
 
@@ -837,8 +888,53 @@ def powEnum : Code (.pair .nat (.list τ)) (.list (.pair τ .nat)) :=
                         (.comp (.listMapEnv prefixKeep) .listJoin)))
           .natPowLen)))
 
+/-- Keep-at-position test: with an index `k` in the environment, an enumerated
+element `(a, i)` survives exactly when `i = k`. -/
+def keepNth : Code (.pair .nat (.pair τ .nat)) (.list (.pair τ .nat)) :=
+  .branch (.comp (.pair (.comp .snd .snd) .fst) .natEq)
+    (.comp .snd .listSingle) (.const (.list (.pair τ .nat)) [])
+
+/-- The element of a list at a position, as a one-element list — empty when
+the position is out of range. The language has no indexing primitive: the
+enumeration is filtered down to the wanted position instead. -/
+def listNth : Code (.pair (.list τ) .nat) (.list τ) :=
+  .comp (.pair .snd (.comp .fst .listEnum))
+    (.comp (.comp (.listMapEnv keepNth) .listJoin) (.listMap .fst))
+
+/-- Keep-or-drop for the later-equal test behind `dedupBy`: with the reference
+element `(a, p)` in the environment, an enumerated element `(b, i)` survives
+when it sits strictly later (`p < i`) and `eq` judges `b` equal to `a`. -/
+def laterEqKeep (eq : Code (.pair τ τ) .bool) :
+    Code (.pair (.pair τ .nat) (.pair τ .nat)) (.list (.pair τ .nat)) :=
+  .branch (.comp (.pair (.comp (.pair (.comp .fst .snd) (.comp .snd .snd)) natLt)
+                        (.comp (.pair (.comp .snd .fst) (.comp .fst .fst)) eq))
+             .boolAnd)
+    (.comp .snd .listSingle) (.const (.list (.pair τ .nat)) [])
+
+/-- Deduplication by an equality test, keeping *last* occurrences — exactly
+mathlib's `List.dedup` (`dedupBy_eval`). Keep-or-drop over the enumeration: a
+position survives iff no later position holds an equal value. The language has
+no type-generic equality, so the test is a parameter (`natEq` for labels). -/
+def dedupBy (eq : Code (.pair τ τ) .bool) : Code (.list τ) (.list τ) :=
+  .comp (.pair .listEnum .listEnum)
+    (.comp
+      (.listMapEnv
+        (.branch
+          (.comp (.pair (.comp (.comp (.pair .snd .fst)
+                     (.comp (.listMapEnv (laterEqKeep eq)) .listJoin)) .listLen)
+                   (.const .nat 0)) .natEq)
+          (.comp (.comp .snd .fst) .listSingle)
+          (.const (.list τ) [])))
+      .listJoin)
+
 example : boolNe.eval (true, false) = true := by rfl
 example : boolNe.eval (true, true) = false := by rfl
+
+example : (listNth (τ := .nat)).eval ([4, 5, 6], 1) = [5] := by rfl
+example : (listNth (τ := .nat)).eval ([4, 5, 6], 7) = [] := by rfl
+
+example : (dedupBy .natEq).eval [1, 2, 1, 3, 2] = [1, 3, 2] := by rfl
+example : (dedupBy .natEq).eval [] = [] := by rfl
 
 example : (cross (σ := .nat) (τ := .bool)).eval ([1, 2], [true, false]) =
     [(1, true), (1, false), (2, true), (2, false)] := by rfl
@@ -917,6 +1013,12 @@ theorem natLt_eval_true (a b : ℕ) : Code.natLt.eval (a, b) = true ↔ a < b :=
   have h : Code.natLt.eval (a, b) = !decide (b ≤ a) := rfl
   rw [h, Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_le]
 
+/-- `Code.natLt`, as a `decide`. -/
+theorem natLt_eval (a b : ℕ) : Code.natLt.eval (a, b) = decide (a < b) := by
+  have h : Code.natLt.eval (a, b) = !decide (b ≤ a) := rfl
+  rw [h, ← decide_not, decide_eq_decide]
+  exact Nat.not_le
+
 /-- `Code.natPair` computes mathlib's pairing bijection — in particular it is
 injective, which is what fresh-name constructions need. -/
 theorem natPair_eval (a b : ℕ) : Code.natPair.eval (a, b) = Nat.pair a b := by
@@ -957,6 +1059,53 @@ theorem length_filter_zipIdx_lt {α : Type*} (l : List α) (j : ℕ) :
       = (l.zipIdx.map Prod.snd).countP fun i ↦ i < j := by
     rw [List.countP_map]; rfl
   rw [h, List.zipIdx_map_snd, ← List.range_eq_range', countP_range_lt]
+
+/-- `Code.listNth` reads the element at an in-range position. -/
+theorem listNth_eval {τ : Ty} {l : List τ.denote} {k : ℕ} (h : k < l.length) :
+    (Code.listNth (τ := τ)).eval (l, k) = [l[k]] := by
+  have h1 : (Code.listNth (τ := τ)).eval (l, k) =
+      ((l.zipIdx.map fun q ↦ if decide (q.2 = k) = true then [q] else []).flatten).map
+        Prod.fst := rfl
+  rw [h1, flatten_map_ite_eq_filter, filter_zipIdx_eq_singleton h, List.map_cons,
+    List.map_nil]
+
+/-- `Code.dedupBy` computes mathlib's `List.dedup` whenever its parameter
+computes equality (as `natEq` does, by `rfl`). -/
+theorem dedupBy_eval {τ : Ty} [DecidableEq τ.denote] {eq : Code (.pair τ τ) .bool}
+    (heq : ∀ a b : τ.denote, eq.eval (a, b) = decide (a = b)) (l : List τ.denote) :
+    (Code.dedupBy eq).eval l = l.dedup := by
+  have h1 : (Code.dedupBy eq).eval l =
+      (l.zipIdx.map fun q ↦
+        if decide (((l.zipIdx.map fun r ↦
+              if (!decide (r.2 ≤ q.2) && eq.eval (r.1, q.1)) = true
+              then [r] else []).flatten).length = 0) = true
+        then [q.1] else []).flatten := rfl
+  rw [h1, flatten_map_ite_eq_map_filter]
+  have hcond : ∀ q ∈ l.zipIdx,
+      (decide (((l.zipIdx.map fun r ↦
+            if (!decide (r.2 ≤ q.2) && eq.eval (r.1, q.1)) = true
+            then [r] else []).flatten).length = 0))
+        = l.zipIdx.all fun r ↦ !(decide (q.2 < r.2) && decide (r.1 = q.1)) := by
+    intro q _
+    rw [flatten_map_ite_eq_filter]
+    refine Bool.eq_iff_iff.mpr ?_
+    rw [decide_eq_true_iff, List.length_eq_zero_iff, List.filter_eq_nil_iff,
+      List.all_eq_true]
+    constructor
+    · intro h r hr
+      have hh := h r hr
+      by_cases hle : r.2 ≤ q.2
+      · rw [decide_eq_false (Nat.not_lt.mpr hle), Bool.false_and, Bool.not_false]
+      · rw [decide_eq_false hle, Bool.not_false, Bool.true_and, heq] at hh
+        rw [Bool.eq_false_iff.mpr hh, Bool.and_false, Bool.not_false]
+    · intro h r hr
+      have hh := h r hr
+      intro hc
+      rw [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_le, heq] at hc
+      rw [decide_eq_true hc.1, Bool.true_and, Bool.not_eq_true'] at hh
+      exact Bool.false_ne_true (hh ▸ hc.2)
+  rw [List.filter_congr hcond]
+  exact filter_zipIdx_lastOcc_map_fst_eq_dedup l
 
 /-- `Code.powEnum` tags each element with its base-`b` place value. -/
 theorem powEnum_eval {τ : Ty} (b : ℕ) (l : List τ.denote) :

@@ -61,6 +61,33 @@ theorem decodeSat_width_iff {n : ℕ} (x : SatTy.denote) :
       List.mem_map.mp (show c ∈ x.map (List.map litOf) from hc)
     exact le_of_eq_of_le (List.length_map (as := d) (f := litOf)) (h d hd)
 
+/-! ### The label scheme of gadget certificates
+
+Gadget programs on concrete SAT instances need fresh variables that cannot
+collide with the input's, however it is labelled: original variables are
+*doubled*, and a fresh variable tagged `(i, k)` in the mathematical layer gets
+the *odd* label `2 * ⟨i, k⟩ + 1`. Parity separates the two families, and
+`Nat.pair` keeps distinct tags apart — injectivity is all a certificate ever
+needs of the scheme (`CNF.satisfiable_relabel`). -/
+
+/-- The concrete face of doubling a literal's label, keeping its polarity. -/
+def embedLit : Code LitTy LitTy :=
+  .pair (.comp (.pair (.const .nat 2) .fst) .natMul) .snd
+
+theorem embedLit_eval (p : LitTy.denote) : embedLit.eval p = (2 * p.1, p.2) := rfl
+
+/-- The odd label realizing the tag `(i, k)`: `2 * ⟨i, k⟩ + 1`. -/
+def oddLabel (i k : ℕ) : ℕ := 2 * Nat.pair i k + 1
+
+/-- `oddLabel` as a program. -/
+def oddVar : Code (.pair .nat .nat) .nat :=
+  .comp (.pair (.comp (.pair (.const .nat 2) Code.natPair) .natMul) (.const .nat 1)) .natAdd
+
+theorem oddVar_eval (i k : ℕ) : oddVar.eval (i, k) = oddLabel i k := by
+  have h : oddVar.eval (i, k) = 2 * Code.natPair.eval (i, k) + 1 := rfl
+  rw [h, natPair_eval]
+  rfl
+
 namespace Concrete
 
 /-- SAT on concrete instances. -/

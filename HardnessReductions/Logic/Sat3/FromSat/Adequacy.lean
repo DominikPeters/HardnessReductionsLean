@@ -31,15 +31,13 @@ namespace Split3Code
 
 /-! ## Realizing the tags as labels -/
 
-/-- The concrete label of the chain variable tagged `(i, k)`. -/
-def chainLabel (i k : ℕ) : ℕ := 2 * Nat.pair i k + 1
-
 /-- The naming map: original variables are doubled, chain variables get odd
-labels. Parity keeps the two families apart and `Nat.pair` keeps distinct tags
-apart, which is all that is asked of it. -/
+labels (the shared scheme of `Sat/Encoding.lean`). Parity keeps the two
+families apart and `Nat.pair` keeps distinct tags apart, which is all that is
+asked of it. -/
 def splitVar (n : ℕ) : ℕ ⊕ (Fin n × ℕ) → ℕ
   | .inl v => 2 * v
-  | .inr q => chainLabel (q.1 : ℕ) q.2
+  | .inr q => oddLabel (q.1 : ℕ) q.2
 
 theorem splitVar_injective (n : ℕ) : Function.Injective (splitVar n) := by
   rintro (v | ⟨i, k⟩) (w | ⟨i', k'⟩) h
@@ -56,21 +54,11 @@ theorem splitVar_injective (n : ℕ) : Function.Injective (splitVar n) := by
 
 /-! ## What the program computes -/
 
-theorem embedLit_eval (p : LitTy.denote) : embedLit.eval p = (2 * p.1, p.2) := rfl
-
-theorem chainVar_eval (i k : ℕ) : chainVar.eval (i, k) = chainLabel i k := by
-  have h : chainVar.eval (i, k) = 2 * Code.natPair.eval (i, k) + 1 := rfl
-  rw [h, natPair_eval]
-  rfl
-
-/-- Reading the literal at a position: the enumeration filtered down to that
-position, which `filter_zipIdx_eq_singleton` identifies. -/
+/-- Reading the literal at a position (`Code.listNth`), embedded. -/
 theorem nthLit_eval {d : ClauseTy.denote} {k : ℕ} (h : k < d.length) :
     nthLit.eval (d, k) = [embedLit.eval d[k]] := by
-  have h1 : nthLit.eval (d, k) =
-      ((d.zipIdx.map fun q ↦ if decide (q.2 = k) = true then [q] else []).flatten).map
-        fun q ↦ embedLit.eval q.1 := rfl
-  rw [h1, flatten_map_ite_eq_filter, filter_zipIdx_eq_singleton h, List.map_cons, List.map_nil]
+  have h1 : nthLit.eval (d, k) = (Code.listNth.eval (d, k)).map embedLit.eval := rfl
+  rw [h1, listNth_eval h, List.map_cons, List.map_nil]
 
 theorem splitEnv_eval (d : ClauseTy.denote) (i : ℕ) :
     splitEnv.eval (d, i) =
@@ -80,19 +68,19 @@ theorem splitEnv_eval (d : ClauseTy.denote) (i : ℕ) :
 theorem posClause_eval (e : SplitEnvTy.denote) (q : LitTy.denote × ℕ) :
     posClause.eval (e, q) =
       if decide (1 ≤ q.2 ∧ q.2 + 2 ≤ e.1.2) = true then
-        [(if q.2 = 1 then e.2.1 else [(chainLabel e.1.1 (q.2 - 1), false)]) ++
+        [(if q.2 = 1 then e.2.1 else [(oddLabel e.1.1 (q.2 - 1), false)]) ++
           (embedLit.eval q.1 ::
-            (if q.2 + 2 = e.1.2 then e.2.2 else [(chainLabel e.1.1 q.2, true)]))]
+            (if q.2 + 2 = e.1.2 then e.2.2 else [(oddLabel e.1.1 q.2, true)]))]
       else [] := by
   have hp : posClause.eval (e, q) =
       if (decide (1 ≤ q.2) && decide (q.2 + 2 ≤ e.1.2)) = true then
         [(if decide (q.2 = 1) = true then e.2.1
-          else [(chainVar.eval (e.1.1, q.2 - 1), false)]) ++
+          else [(oddVar.eval (e.1.1, q.2 - 1), false)]) ++
           (embedLit.eval q.1 ::
             (if decide (q.2 + 2 = e.1.2) = true then e.2.2
-             else [(chainVar.eval (e.1.1, q.2), true)]))]
+             else [(oddVar.eval (e.1.1, q.2), true)]))]
       else [] := rfl
-  rw [hp, chainVar_eval e.1.1 (q.2 - 1), chainVar_eval e.1.1 q.2]
+  rw [hp, oddVar_eval e.1.1 (q.2 - 1), oddVar_eval e.1.1 q.2]
   simp only [Bool.and_eq_true, decide_eq_true_eq]
 
 /-- The program on a clause that is already narrow: it is kept, relabelled. -/
@@ -109,10 +97,10 @@ theorem splitClauseCode_eval_wide (i : ℕ) {d : ClauseTy.denote} {a z : LitTy.d
     (h : 3 ≤ d.length) (ha : d.head? = some a) (hz : d.getLast? = some z) :
     splitClauseCode.eval (d, i) =
       (d.zipIdx.filter fun q ↦ decide (1 ≤ q.2 ∧ q.2 + 2 ≤ d.length)).map fun q ↦
-        (if q.2 = 1 then [embedLit.eval a] else [(chainLabel i (q.2 - 1), false)]) ++
+        (if q.2 = 1 then [embedLit.eval a] else [(oddLabel i (q.2 - 1), false)]) ++
           (embedLit.eval q.1 ::
             (if q.2 + 2 = d.length then [embedLit.eval z]
-             else [(chainLabel i q.2, true)])) := by
+             else [(oddLabel i q.2, true)])) := by
   have hb : splitClauseCode.eval (d, i) =
       if decide (d.length ≤ 2) = true then [d.map embedLit.eval]
       else (d.zipIdx.map fun q ↦ posClause.eval (splitEnv.eval (d, i), q)).flatten := rfl
@@ -124,10 +112,10 @@ theorem splitClauseCode_eval_wide (i : ℕ) {d : ClauseTy.denote} {a z : LitTy.d
     exact (Option.some_inj.mp hz).symm
   have hfun : ∀ q : LitTy.denote × ℕ, posClause.eval (splitEnv.eval (d, i), q) =
       if decide (1 ≤ q.2 ∧ q.2 + 2 ≤ d.length) = true then
-        [(if q.2 = 1 then [embedLit.eval a] else [(chainLabel i (q.2 - 1), false)]) ++
+        [(if q.2 = 1 then [embedLit.eval a] else [(oddLabel i (q.2 - 1), false)]) ++
           (embedLit.eval q.1 ::
             (if q.2 + 2 = d.length then [embedLit.eval z]
-             else [(chainLabel i q.2, true)]))]
+             else [(oddLabel i q.2, true)]))]
       else [] := by
     intro q
     rw [posClause_eval, splitEnv_eval, nthLit_eval (show 0 < d.length by omega),

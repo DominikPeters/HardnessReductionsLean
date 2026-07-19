@@ -41,33 +41,16 @@ abbrev PosTy : Ty := .pair SplitEnvTy (.pair LitTy .nat)
 
 namespace Split3Code
 
-/-! ### Labels -/
+/-! ### Labels
 
-/-- The concrete label of an original variable: doubling. Original labels are
-even and chain labels odd, so no gadget variable can collide with an input
-one however the input is labelled. -/
-def embedLit : Code LitTy LitTy :=
-  .pair (.comp (.pair (.const .nat 2) .fst) .natMul) .snd
-
-/-- The concrete label of the chain variable `(i, k)` of the mathematical
-layer: the odd number `2 * ⟨i, k⟩ + 1`, for `Nat.pair`'s injective `⟨·, ·⟩`. -/
-def chainVar : Code (.pair .nat .nat) .nat :=
-  .comp (.pair (.comp (.pair (.const .nat 2) Code.natPair) .natMul) (.const .nat 1)) .natAdd
-
-/-! ### Reading a literal at a position -/
-
-/-- Keep an enumerated literal exactly when its position is the index carried
-in the environment. -/
-def keepIdx : Code (.pair .nat (.pair LitTy .nat)) (.list (.pair LitTy .nat)) :=
-  .branch (.comp (.pair (.comp .snd .snd) .fst) .natEq)
-    (.comp .snd .listSingle) (.const (.list (.pair LitTy .nat)) [])
+The label scheme is the shared one of `Sat/Encoding.lean`: original variables
+are doubled (`embedLit`), the chain variable tagged `(i, k)` gets the odd
+label `2 * ⟨i, k⟩ + 1` (`oddVar`). -/
 
 /-- The `k`-th literal of a clause, embedded, as a one-element list — empty if
-`k` is out of range. There is no indexing primitive in the language: the
-enumeration is filtered down to the wanted position instead. -/
+`k` is out of range (`Code.listNth`). -/
 def nthLit : Code (.pair ClauseTy .nat) ClauseTy :=
-  .comp (.pair .snd (.comp .fst .listEnum))
-    (.comp (.comp (.listMapEnv keepIdx) .listJoin) (.listMap (.comp .fst embedLit)))
+  .comp Code.listNth (.listMap embedLit)
 
 /-! ### Accessors of the per-position map -/
 
@@ -94,7 +77,7 @@ def posIdx : Code PosTy .nat := .comp .snd .snd
 /-- The chain literal with chain index computed by `k` and the given polarity,
 as a one-element clause. -/
 def chainLit (k : Code PosTy .nat) (b : Bool) : Code PosTy ClauseTy :=
-  .comp (.pair (.comp (.pair envIdx k) chainVar) (.const .bool b)) .listSingle
+  .comp (.pair (.comp (.pair envIdx k) oddVar) (.const .bool b)) .listSingle
 
 /-- The interior positions — every position but the first and the last — are
 the ones that emit a clause. -/
