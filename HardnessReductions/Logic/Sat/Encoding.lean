@@ -2,6 +2,7 @@ import Mathlib.Algebra.BigOperators.Fin
 import HardnessReductions.Cert.Bridge
 import HardnessReductions.Logic.Sat3
 import HardnessReductions.Logic.Sat3.BoundedOcc
+import HardnessReductions.Logic.Nae3Sat
 
 /-!
 # Concrete encoding of SAT instances
@@ -442,6 +443,14 @@ def SAT3 : Problem SatTy.denote := Hardness.SAT3.comap decodeSat
 /-- Bounded-occurrence 3SAT on concrete instances. -/
 def SAT3_OCC3 : Problem SatTy.denote := Hardness.SAT3_OCC3.comap decodeSat
 
+/-- NAE-SAT on concrete instances. -/
+def NAE_SAT : Problem SatTy.denote := Hardness.NAE_SAT.comap decodeSat
+
+/-- NAE3SAT on concrete instances. The same encoding once more: not-all-equal
+satisfiability asks a different *question* of a SAT instance, not a different
+instance type. -/
+def NAE_SAT3 : Problem SatTy.denote := Hardness.NAE_SAT3.comap decodeSat
+
 /-- Unfolding of `Concrete.SAT`. -/
 theorem sat_iff (x : SatTy.denote) : SAT x ↔ (decodeCNF x).Satisfiable := Iff.rfl
 
@@ -461,6 +470,13 @@ theorem sat3occ3_iff (x : SatTy.denote) :
       ∧ (decodeCNF x).Satisfiable :=
   and_congr_left' (and_congr_left'
     (decodeSat_lengths_iff (P := fun m ↦ 2 ≤ m ∧ m ≤ 3) x))
+
+/-- Unfolding of `Concrete.NAE_SAT3`: not-all-equal satisfiability of the
+decoded formula together with the width condition, read off the concrete
+clause list. -/
+theorem nae3Sat_iff (x : SatTy.denote) :
+    NAE_SAT3 x ↔ (∀ c ∈ x, c.length = 3) ∧ (decodeCNF x).NaeSatisfiable :=
+  and_congr_left' (decodeSat_lengths_iff (P := (· = 3)) x)
 
 end Concrete
 

@@ -13,6 +13,8 @@ import HardnessReductions.Logic.Sat3.BoundedOcc.FromSat.Code
 import HardnessReductions.Logic.Sat3.BoundedOcc.FromSat.Adequacy
 import HardnessReductions.Logic.Nae3Sat
 import HardnessReductions.Logic.Nae3Sat.FromSat3
+import HardnessReductions.Logic.Nae3Sat.FromSat3.Code
+import HardnessReductions.Logic.Nae3Sat.FromSat3.Adequacy
 import HardnessReductions.Logic.Representation
 import HardnessReductions.Graph.Defs
 import HardnessReductions.Graph.Encoding
