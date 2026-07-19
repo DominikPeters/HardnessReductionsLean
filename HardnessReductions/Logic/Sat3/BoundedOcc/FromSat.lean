@@ -30,6 +30,10 @@ conditions on *every* input, as `Reduction.codRestrict` demands.
 All fresh names are tagged tuples of input objects, never counters: stage 2
 tags are `Fin ψ.length × Fin 4` (clause index × gadget slot), stage 3 names
 are the occurrences of the input formula itself.
+
+The pipeline is certified in `FromSat/Code.lean` and `FromSat/Adequacy.lean`;
+`cycleOf_eq` below is the closed form of the cycle construction the
+certificate computes.
 -/
 
 namespace Hardness
@@ -253,6 +257,33 @@ def cycleOf (χ : CNF U) (u : U) : CNF χ.Occ :=
   List.ofFn fun i : Fin (occsOf χ u).length ↦
     [⟨(occsOf χ u)[i.1]'i.isLt, false⟩,
      ⟨(occsOf χ u)[(finRotate _ i).1]'(finRotate _ i).isLt, true⟩]
+
+/-- The cycle clauses in closed form over raw positions: one two-literal
+clause per enumerated occurrence of `u`, the cyclic successor read *totally*
+(`getD` — positions are in range, so the default is never taken) at the
+branch-and-successor index of `val_finRotate`. `getD` takes its index as a
+plain number, so the certificate's index arithmetic can be rewritten without
+motive trouble; this is the shape `FromSat/Code.lean` computes. -/
+theorem cycleOf_eq (χ : CNF U) (u : U) :
+    cycleOf χ u = (occsOf χ u).zipIdx.map fun q ↦
+      [⟨q.1, false⟩,
+       ⟨(occsOf χ u).getD
+          (if q.2 + 1 = (occsOf χ u).length then 0 else q.2 + 1) q.1, true⟩] := by
+  unfold cycleOf
+  refine List.ext_getElem (by simp) fun m hm1 hm2 ↦ ?_
+  have hm : m < (occsOf χ u).length := by simpa using hm1
+  rw [List.getElem_ofFn, List.getElem_map, List.getElem_zipIdx]
+  simp only [Nat.zero_add]
+  have hget : ∀ (a b : ℕ) (hab : a = b) (ha : a < (occsOf χ u).length),
+      (occsOf χ u)[a]'ha = (occsOf χ u)[b]'(hab ▸ ha) := fun a b hab ha ↦ by
+    subst hab
+    rfl
+  have hlt : (if m + 1 = (occsOf χ u).length then 0 else m + 1) < (occsOf χ u).length := by
+    split <;> omega
+  have hgd : ∀ (i : ℕ) (d : χ.Occ) (hi : i < (occsOf χ u).length),
+      (occsOf χ u).getD i d = (occsOf χ u)[i]'hi := fun i d hi ↦
+    (List.getElem_eq_getD d).symm
+  rw [hget _ _ (val_finRotate ⟨m, hm⟩) _, hgd _ _ hlt]
 
 /-- All cycle clauses of all variables of `χ`. -/
 def cycles (χ : CNF U) : CNF χ.Occ :=

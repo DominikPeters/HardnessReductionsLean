@@ -15,7 +15,7 @@ occurrences make the formula *always* satisfiable.
 
 Hardness proofs (in `BoundedOcc/`): from SAT and from 3SAT
 (`FromSat.lean`; relabel occurrences and chain them with implication
-cycles).
+cycles; certified in `FromSat/Code.lean` and `FromSat/Adequacy.lean`).
 -/
 
 namespace Hardness

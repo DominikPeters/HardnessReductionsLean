@@ -9,6 +9,8 @@ import HardnessReductions.Logic.Sat3.FromSat.Code
 import HardnessReductions.Logic.Sat3.FromSat.Adequacy
 import HardnessReductions.Logic.Sat3.BoundedOcc
 import HardnessReductions.Logic.Sat3.BoundedOcc.FromSat
+import HardnessReductions.Logic.Sat3.BoundedOcc.FromSat.Code
+import HardnessReductions.Logic.Sat3.BoundedOcc.FromSat.Adequacy
 import HardnessReductions.Graph.Defs
 import HardnessReductions.Graph.Encoding
 import HardnessReductions.Graph.Clique
