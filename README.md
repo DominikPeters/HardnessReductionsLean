@@ -101,6 +101,7 @@ flowchart LR
   end
   subgraph Sets
     SC["SET COVER"]
+    M3D["3-DIMENSIONAL MATCHING"]
   end
   subgraph Numbers
     SS["SUBSET SUM"]
@@ -109,6 +110,8 @@ flowchart LR
   SAT -- ✓ --> SAT3
   SAT -- ✓ --> OCC3
   SAT3 -. ✓ .-> OCC3
+  SAT -- ✓ --> M3D
+  SAT3 -. ✓ .-> M3D
   SAT -- ✓ --> CLIQUE
   CLIQUE -- ✓ --> IS
   IS -- ✓ --> CLIQUE
@@ -145,6 +148,13 @@ flowchart LR
   transporting the abstract one).
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
   — hard from VERTEX COVER ✓ (cover the edges by vertex stars).
+- **3-DIMENSIONAL MATCHING** ([`Sets/Matching3D.lean`](HardnessReductions/Sets/Matching3D.lean))
+  — hard from SAT ✓ and from 3SAT ✓ (Garey–Johnson's truth-setting /
+  satisfaction-testing / garbage-collection construction, the catalog's first
+  genuinely multi-part gadget). The certificate numbers the gadget's tagged
+  elements in mixed radix and shows the numbering is a *bijection* onto the
+  positions of the element lists; 3DM is invariant under renaming its three
+  coordinate sets, so that transports the whole construction.
 - **SUBSET SUM** ([`Numbers/SubsetSum.lean`](HardnessReductions/Numbers/SubsetSum.lean))
   — hard from VERTEX COVER ✓ (Karp's base-4 digit construction; the
   certificate assigns one digit position per *occurrence* in the edge list,
@@ -152,7 +162,7 @@ flowchart LR
 - **PARTITION** ([`Numbers/Partition.lean`](HardnessReductions/Numbers/Partition.lean))
   — hard from SUBSET SUM ✓.
 
-Ten problems and sixteen reductions, all sixteen certified end to end. The
+Eleven problems and eighteen reductions, all eighteen certified end to end. The
 correctness graph and the certified-reduction graph — the subgraph of ✓
 edges — are deliberately tracked as distinct objects, and as of now they
 coincide: every hardness proof in the catalog carries a certificate. The
@@ -259,9 +269,9 @@ prioritized queue. The standing themes:
   SUBSET SUM. Further aggregates will be admitted on the same terms: an
   operation is eligible exactly when its output size is bounded by the input's
   bit content, and it must carry its own case of the blanket theorem.
-- **More catalog entries and restrictions** — next up are 3-DIMENSIONAL
-  MATCHING and HAMILTONIAN CIRCUIT, the two members of Garey–Johnson's "six
-  basic problems" the catalog is still missing, and degree-bounded
-  "hard even if" variants.
+- **More catalog entries and restrictions** — next up are EXACT COVER BY
+  3-SETS and the rest of 3-DIMENSIONAL MATCHING's descendants, HAMILTONIAN
+  CIRCUIT (the last member of Garey–Johnson's "six basic problems" the catalog
+  is missing), and degree-bounded "hard even if" variants.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.

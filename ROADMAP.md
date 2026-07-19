@@ -6,9 +6,10 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-19.
 
-Current state: ten problems and sixteen reductions, **all sixteen certified
-end to end** — the certified subgraph reached the whole graph on 2026-07-19
-with the bounded-occurrence 3SAT certificates. The standing milestone is now
+Current state: eleven problems and eighteen reductions, **all eighteen
+certified end to end** — the certified subgraph reached the whole graph on
+2026-07-19 with the bounded-occurrence 3SAT certificates, and 3-DIMENSIONAL
+MATCHING landed with its certificate the same day. The standing milestone is
 to keep it that way as the catalog grows.
 
 ## How items are ordered
@@ -22,9 +23,9 @@ to keep it that way as the catalog grows.
    new domain folder, a new combinator, a new proof pattern. A tenth
    graph-to-graph subset problem teaches nothing.
 3. **Prefer unlockers.** Of Garey–Johnson's "six basic problems" (3SAT, 3DM,
-   VERTEX COVER, PARTITION, HAMILTONIAN CIRCUIT, CLIQUE), the catalog is
-   missing exactly 3-DIMENSIONAL MATCHING and HAMILTONIAN CIRCUIT; each
-   unlocks an appendix section of descendants.
+   VERTEX COVER, PARTITION, HAMILTONIAN CIRCUIT, CLIQUE), the catalog is now
+   missing only HAMILTONIAN CIRCUIT; it unlocks an appendix section of
+   descendants.
 4. **Engine features on demand only.** A combinator or primitive lands with
    the first certificate that needs it, never speculatively — the same
    discipline that keeps the blanket theorem's induction tractable.
@@ -44,26 +45,23 @@ cooperates. Establishes the pattern for every future graph restriction
 
 Roughly in order:
 
-1. **3-DIMENSIONAL MATCHING** [SP1] ← 3SAT (GJ §3.1.2). New instance shape
-   (triples over element lists) and new `Sets/` material. The
-   truth-setting / satisfaction-testing / garbage-collection gadget is the
-   first genuinely multi-part construction in the catalog — a good stress
-   test of the annex style, and the tagged-tuple fresh-name convention is
-   built for exactly this. Unlocks X3C, 3-PARTITION, and much of GJ's A3.
-2. **EXACT COVER BY 3-SETS** [SP2] ← 3DM: near-one-liner once 3DM lands.
-3. **SET PACKING** [SP3] ← CLIQUE and **HITTING SET** [SP8] ← VERTEX COVER
+1. **EXACT COVER BY 3-SETS** [SP2] ← 3DM: near-one-liner now that 3DM has
+   landed, and the first client for the positional-numbering pattern of
+   `Matching3D/FromSat/Adequacy.lean` — `matching3D_iff_of_equiv` is already
+   the general renaming-invariance lemma such a certificate needs.
+2. **SET PACKING** [SP3] ← CLIQUE and **HITTING SET** [SP8] ← VERTEX COVER
    (Karp): cheap, fill out `Sets/`; HITTING SET is SET COVER's dual, worth
    documenting the pairing.
-4. **NOT-ALL-EQUAL 3SAT** [LO3] ← 3SAT, then **SIMPLE MAX CUT** [ND16
+3. **NOT-ALL-EQUAL 3SAT** [LO3] ← 3SAT, then **SIMPLE MAX CUT** [ND16
    restriction] ← NAE3SAT: a new Logic entry plus the first genuinely
    quantitative graph problem, in the smallest dose (unit weights; the
    weighted version can wait for a weights convention).
-5. **GRAPH 3-COLORABILITY** [GT4] ← 3SAT: the certificate needs nothing new
+4. **GRAPH 3-COLORABILITY** [GT4] ← 3SAT: the certificate needs nothing new
    (graph → graph); the novelty is the problem statement (existence of a
    proper coloring — mathlib has `SimpleGraph.Coloring`).
-6. **CLIQUE COVER** [GT17] ← 3-COLORABILITY: complement construction; the
+5. **CLIQUE COVER** [GT17] ← 3-COLORABILITY: complement construction; the
    certified `complementCode` is reusable as-is.
-7. **KNAPSACK (0-1 decision form)** [MP9] ← SUBSET SUM: near-trivial filler;
+6. **KNAPSACK (0-1 decision form)** [MP9] ← SUBSET SUM: near-trivial filler;
    first two-list `Numbers/` instance type.
 
 ## P2 — the big constructions

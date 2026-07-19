@@ -171,6 +171,28 @@ that the target is hard.
   elements with `getD`, not `getElem`: the index is then a plain `ℕ`
   argument, so `rw`/`omega` work on it without motive trouble, and
   `List.getElem_eq_getD` converts at the end (precedent: `cycleOf_eq`).
+- Gadgets over *structured* element types (sums/products of `Fin`, as in 3DM's
+  `Ext`/`Slot`) are certified by a **positional numbering**, the set analogue
+  of the SAT gadgets' relabelling: give the tags a mixed-radix number
+  (`extIdx`, `slotIdx`), prove *injectivity* only (`mulAdd_inj` is the one
+  arithmetic fact needed), and upgrade to a bijection for free with
+  `Fintype.bijective_iff_injective_and_card` — the element list has exactly as
+  many positions as there are tags. The problem then transports along a
+  renaming-invariance lemma stated once at the catalog entry
+  (`matching3D_iff_of_equiv`), so the mathematical layer never learns that
+  elements are numbers.
+- When only a *length* matters — element lists whose entries are ignored
+  labels — build the list with `Code.cross` from lists already in hand
+  (`length_cross_eval`). The language has no `range`; `Code.indices` gets the
+  positions when the numbers themselves are wanted.
+- `simp only [foo_iff]` on an `↔` goal rewrites **both** sides, so witnesses
+  afterwards must be supplied in the rewritten form (`Or.inl ⟨_, _, rfl⟩`
+  rather than the membership lemma). Conversely `rw` with an iff cannot fire
+  under a binder — `∃ T ∈ S, …` needs `simp only`.
+- `Code.branch` yields a *Bool*-conditioned `ite`; relating it to a `Prop`
+  `ite` (a closed form like `next_val`) fails `rw`'s motive check on the
+  `Decidable` instance. Split with `by_cases` and close each side by
+  `if_pos (decide_eq_true h)` / `if_neg`.
 
 ### Adding a `Code` primitive
 
