@@ -2,6 +2,7 @@ import HardnessReductions.Cycle
 import HardnessReductions.Graph.EdgeList
 import HardnessReductions.Graph.VertexCover.BoundedDegree
 import HardnessReductions.Logic.Sat3
+import HardnessReductions.Logic.Slots
 
 /-!
 # 3SAT → VERTEX COVER on graphs of maximum degree at most three
@@ -28,152 +29,31 @@ connection edge.
 ## Three slots per clause, always
 
 The paper assumes clauses of exactly three literals, "possibly with
-duplication". Here that assumption is discharged by the *slots*: a clause always
-has three of them, and a slot past the clause's width reads the clause's first
-literal again. Duplication costs nothing — the duplicate gets its own circuit
-slot — and it keeps the whole construction a rectangle, `Fin p × Fin 3`, with
-no dependence on the widths anywhere in the vertex names.
+duplication". That assumption is discharged positionally by the *slots* of
+`Logic/Slots.lean`: a clause always has three of them, and a slot past the
+clause's width reads the clause's first literal again. Duplication costs nothing
+— the duplicate gets its own circuit slot — and it keeps the whole construction
+a rectangle, `Fin p × Fin 3`, with no dependence on the widths anywhere in the
+vertex names.
 
 ## The junk, absorbed by the threshold
 
-Two kinds of input are not what the construction is for: a clause of more than
-three literals (the slots would silently drop the rest, which would turn an
-unsatisfiable formula into a yes-instance) and an empty clause (whose slots read
-nothing). Neither can be repaired locally, but neither needs to be: the *graph*
-is built the same way regardless, and only the threshold is guarded. A cover
-needs `5p` vertices whatever the formula looks like (`le_card_of_isVertexCover`,
-which assumes nothing), so asking for `5p - 1` on junk inputs makes them
-no-instances — which is right, because a formula with an over-wide clause is a
-no-instance of 3SAT, and one with an empty clause is unsatisfiable.
+The two widths the slots do not cover — an over-wide clause, whose extra
+literals no slot reads, and an empty clause, whose slots read nothing — are
+what `WidthsOk` names, and neither can be repaired locally. Neither needs to
+be: the *graph* is built the same way regardless, and only the threshold is
+guarded. A cover needs `5p` vertices whatever the formula looks like
+(`le_card_of_isVertexCover`, which assumes nothing), so asking for `5p - 1` on
+junk inputs makes them no-instances — which is right, because a formula with an
+over-wide clause is a no-instance of 3SAT, and one with an empty clause is
+unsatisfiable.
 -/
 
 namespace Hardness
 
 variable {V : Type*} {φ : CNF V}
 
-/-! ## Slots
-
-A slot is a clause index with one of three positions. It reads the literal at
-that position of its clause, or the clause's first literal when the clause is
-shorter — the paper's duplication, done positionally. `slotLit?` is an `Option`
-because the clause may be empty; every statement of substance is about slots
-that do read a literal, and `slotHolds_iff` is the bridge. -/
-
-/-- A slot of `φ`: a clause index together with one of three positions. -/
-abbrev Slot (φ : CNF V) : Type := Fin φ.length × Fin 3
-
-/-- Every slot of `φ`, clause by clause. -/
-def allSlots (φ : CNF V) : List (Slot φ) :=
-  (List.finRange φ.length).flatMap fun i ↦ (List.finRange 3).map fun t ↦ (i, t)
-
-theorem mem_allSlots (s : Slot φ) : s ∈ allSlots φ :=
-  List.mem_flatMap.mpr ⟨s.1, List.mem_finRange _,
-    List.mem_map.mpr ⟨s.2, List.mem_finRange _, rfl⟩⟩
-
-theorem nodup_allSlots (φ : CNF V) : (allSlots φ).Nodup := by
-  refine List.nodup_flatMap.mpr ⟨fun i _ ↦ ?_, ?_⟩
-  · exact (List.nodup_finRange 3).map fun t t' h ↦ (Prod.mk.injEq .. ▸ h).2
-  · refine (List.nodup_finRange _).imp_of_mem fun _ _ hne ↦ ?_
-    simp only [Function.onFun, List.disjoint_left, List.mem_map]
-    rintro _ ⟨t, -, rfl⟩ ⟨t', -, hc⟩
-    exact hne (congrArg Prod.fst hc).symm
-
-/-- The position of its clause that a slot reads: its own, or position zero
-when the clause is shorter. -/
-def slotPos (φ : CNF V) (s : Slot φ) : ℕ :=
-  if s.2.1 < (φ[s.1.1]'s.1.isLt).length then s.2.1 else 0
-
-/-- The literal a slot reads — `none` exactly for the slots of an empty
-clause. -/
-def slotLit? (φ : CNF V) (s : Slot φ) : Option (Literal V) :=
-  (φ[s.1.1]'s.1.isLt)[slotPos φ s]?
-
-/-- The variable a slot reads. -/
-def slotVar? (φ : CNF V) (s : Slot φ) : Option V := (slotLit? φ s).map Literal.var
-
-/-- The polarity a slot reads; `true` at a slot reading nothing. -/
-def slotPol (φ : CNF V) (s : Slot φ) : Bool :=
-  ((slotLit? φ s).map Literal.polarity).getD true
-
-/-- The value an assignment gives a slot's variable; `false` at a slot reading
-nothing. -/
-def slotVal (φ : CNF V) (σ : V → Bool) (s : Slot φ) : Bool :=
-  ((slotVar? φ s).map σ).getD false
-
-/-- A slot's literal holds: its variable's value matches its polarity. At a slot
-reading nothing this is `false = true`, so such a slot never holds — which is
-the right junk convention, an empty clause being unsatisfiable. -/
-def SlotHolds (φ : CNF V) (σ : V → Bool) (s : Slot φ) : Prop :=
-  slotVal φ σ s = slotPol φ s
-
-instance (φ : CNF V) (σ : V → Bool) (s : Slot φ) : Decidable (SlotHolds φ σ s) := by
-  unfold SlotHolds
-  infer_instance
-
-/-- A slot of a nonempty clause reads a literal of that clause. -/
-theorem exists_slotLit? {s : Slot φ} (h : 0 < (φ[s.1.1]'s.1.isLt).length) :
-    ∃ l, slotLit? φ s = some l ∧ l ∈ (φ[s.1.1]'s.1.isLt) := by
-  have hlt : slotPos φ s < (φ[s.1.1]'s.1.isLt).length := by
-    unfold slotPos
-    split <;> omega
-  exact ⟨_, List.getElem?_eq_getElem hlt, List.getElem_mem hlt⟩
-
-/-- A position inside its clause is read by the slot of that position. -/
-theorem slotLit?_mk {i : Fin φ.length} {j : ℕ} (h3 : j < 3)
-    (hj : j < (φ[i.1]'i.isLt).length) :
-    slotLit? φ (i, ⟨j, h3⟩) = some ((φ[i.1]'i.isLt)[j]'hj) := by
-  have h : slotPos φ (i, ⟨j, h3⟩) = j := if_pos hj
-  unfold slotLit?
-  rw [h]
-  exact List.getElem?_eq_getElem hj
-
-/-- **The bridge**: at a slot that reads a literal, holding is that literal's
-holding. -/
-theorem slotHolds_iff {σ : V → Bool} {s : Slot φ} {l : Literal V}
-    (h : slotLit? φ s = some l) : SlotHolds φ σ s ↔ l.Holds σ := by
-  unfold SlotHolds slotVal slotVar? slotPol Literal.Holds
-  rw [h]
-  simp
-
-/-- Slots reading the same variable get the same value. -/
-theorem slotVal_congr {σ : V → Bool} {s s' : Slot φ}
-    (h : slotVar? φ s = slotVar? φ s') : slotVal φ σ s = slotVal φ σ s' := by
-  unfold slotVal
-  rw [h]
-
-/-! ## The groups
-
-The slots reading one variable, in the order `allSlots` lists them. Their
-`finRotate` cycle is the variable's circuit. -/
-
 variable [DecidableEq V]
-
-/-- The slots reading variable `u`. -/
-def slotsOf (φ : CNF V) (u : V) : List (Slot φ) :=
-  (allSlots φ).filter fun s ↦ decide (slotVar? φ s = some u)
-
-theorem mem_slotsOf {u : V} {s : Slot φ} : s ∈ slotsOf φ u ↔ slotVar? φ s = some u := by
-  rw [slotsOf, List.mem_filter]
-  simp [mem_allSlots]
-
-theorem nodup_slotsOf (φ : CNF V) (u : V) : (slotsOf φ u).Nodup :=
-  (nodup_allSlots φ).filter _
-
-/-- The variables the slots read, without duplicates: the groups the
-construction builds a circuit for. Not `cnfVars`: what matters here is what the
-*slots* read, which on an over-wide clause is less than what the formula
-contains — and the certificate computes this list from its slot table, so the
-two layers agree by construction. -/
-def slotKeys (φ : CNF V) : List V := ((allSlots φ).filterMap (slotVar? φ)).dedup
-
-theorem nodup_slotKeys (φ : CNF V) : (slotKeys φ).Nodup := List.nodup_dedup _
-
-/-- The variable a slot reads is one of the keys — so the slot lies in a group
-the construction actually builds a circuit for. -/
-theorem mem_slotKeys_of_slotVar? {s : Slot φ} {u : V} (h : slotVar? φ s = some u) :
-    u ∈ slotKeys φ := by
-  rw [slotKeys, List.mem_dedup, List.mem_filterMap]
-  exact ⟨s, mem_allSlots s, h⟩
 
 /-! ## The vertices and the edges -/
 
@@ -634,28 +514,10 @@ theorem coverPol_eq_assignOf (hS : (vcGraph φ).IsVertexCover ↑S)
 
 /-! ## The threshold -/
 
-/-- The widths the construction is built for: every clause has between one and
-three literals. -/
-def WidthsOk (φ : CNF V) : Prop := ∀ c ∈ φ, 1 ≤ c.length ∧ c.length ≤ 3
-
-instance (φ : CNF V) : Decidable (WidthsOk φ) := by
-  unfold WidthsOk
-  infer_instance
-
 /-- The cover threshold: `5` per clause, or one less — below the graph's cover
 number, hence unreachable — on the inputs the construction is not built for. -/
 def vcThreshold (φ : CNF V) : ℕ :=
   if WidthsOk φ then 5 * φ.length else 5 * φ.length - 1
-
-omit [DecidableEq V] in
-/-- A satisfiable formula of width at most three has the widths the
-construction is built for: a satisfied clause is nonempty. -/
-theorem widthsOk_of_satisfiable (h3 : ∀ c ∈ φ, c.length ≤ 3)
-    (hsat : φ.Satisfiable) : WidthsOk φ := by
-  obtain ⟨σ, hσ⟩ := hsat
-  refine fun c hc ↦ ⟨?_, h3 c hc⟩
-  obtain ⟨l, hl, -⟩ := hσ c hc
-  exact List.length_pos_of_mem hl
 
 /-! ## Correctness -/
 
@@ -692,12 +554,8 @@ of each slot, the circuit vertex matching the assignment, and, of each clause
 triangle, all but one vertex whose literal the assignment makes true. -/
 theorem exists_cover_of_sat (hw : WidthsOk φ) {σ : V → Bool} (hσ : φ.Sat σ) :
     ∃ S : Finset (VcVtx φ), (vcGraph φ).IsVertexCover ↑S ∧ S.card ≤ 5 * φ.length := by
-  have hpick : ∀ i : Fin φ.length, ∃ t : Fin 3, SlotHolds φ σ (i, t) := by
-    intro i
-    obtain ⟨l, hl, hh⟩ := hσ _ (List.getElem_mem i.isLt)
-    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hl
-    have h3 : j < 3 := lt_of_lt_of_le hj (hw _ (List.getElem_mem i.isLt)).2
-    exact ⟨⟨j, h3⟩, (slotHolds_iff (slotLit?_mk h3 hj)).mpr hh⟩
+  have hpick : ∀ i : Fin φ.length, ∃ t : Fin 3, SlotHolds φ σ (i, t) := fun i ↦
+    exists_slotHolds_of_sat (hw _ (List.getElem_mem i.isLt)).2 (hσ _ (List.getElem_mem i.isLt))
   choose pick hpick using hpick
   classical
   refine ⟨(Finset.univ.image fun s : Slot φ ↦ circVtx φ s (slotVal φ σ s)) ∪

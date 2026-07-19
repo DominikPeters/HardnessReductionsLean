@@ -5,6 +5,8 @@ import HardnessReductions.Cert.Language
 import HardnessReductions.Cert.Bridge
 import HardnessReductions.Logic.Sat
 import HardnessReductions.Logic.Sat.Encoding
+import HardnessReductions.Logic.Slots
+import HardnessReductions.Logic.Slots.Code
 import HardnessReductions.Logic.Sat3
 import HardnessReductions.Logic.Sat3.FromSat
 import HardnessReductions.Logic.Sat3.FromSat.Code

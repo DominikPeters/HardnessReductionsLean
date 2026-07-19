@@ -116,119 +116,9 @@ theorem mem_map_idxPair {φ : CNF ℕ} {L : List (VcVtx φ × VcVtx φ)} {u w : 
     exact hp
   · exact fun h ↦ ⟨(u, w), h, rfl⟩
 
-/-! ## The slot table is the slot list -/
-
-/-- The entry the program's slot table holds for a slot. -/
-def entryOf (x : SatTy.denote) (s : Slot (decodeCNF x)) : SlotTy.denote :=
-  ((s.1.1, s.2.1),
-    ((slotLit? (decodeCNF x) s).isSome,
-      (((slotLit? (decodeCNF x) s).map Literal.var).getD 0,
-        if slotPol (decodeCNF x) s then 1 else 0)))
-
+/-- The slot table's entry number is the slot number. -/
 @[simp] theorem eNum_entryOf (x : SatTy.denote) (s : Slot (decodeCNF x)) :
     eNum.eval (entryOf x s) = slotNum s := rfl
-
-/-- The slot table, entry by entry: reading a clause at a slot's position is the
-mathematical layer's `slotLit?`, both branches — the literal when the clause is
-that long, nothing when it is empty. -/
-theorem slotEntry_eval (x : SatTy.denote) {k : ℕ} (hk : k < (decodeCNF x).length)
-    {t : ℕ} (ht : t < 3) (hkx : k < x.length) :
-    (slotEntry t).eval (x[k]'hkx, k) = entryOf x (⟨k, hk⟩, ⟨t, ht⟩) := by
-  set s : Slot (decodeCNF x) := (⟨k, hk⟩, ⟨t, ht⟩) with hs
-  have hclause : (decodeCNF x)[k]'hk = (x[k]'hkx).map litOf := getElem_decodeCNF x k hk
-  have hlen : ((decodeCNF x)[k]'hk).length = (x[k]'hkx).length := by
-    rw [hclause, List.length_map]
-  have hpos : slotPos (decodeCNF x) s = (readPos t).eval (x[k]'hkx, k) := by
-    have hr : (readPos t).eval (x[k]'hkx, k)
-        = if t < (x[k]'hkx).length then t else 0 := by
-      have h : (readPos t).eval (x[k]'hkx, k)
-          = if Code.natLt.eval (t, (x[k]'hkx).length) = true then t else 0 := rfl
-      rw [h, natLt_eval]
-      by_cases hc : t < (x[k]'hkx).length
-      · rw [if_pos (decide_eq_true hc), if_pos hc]
-      · rw [if_neg (by simp [hc]), if_neg hc]
-    rw [hr, slotPos, hlen]
-  have hlit : slotLit? (decodeCNF x) s
-      = ((x[k]'hkx)[slotPos (decodeCNF x) s]?).map litOf := by
-    rw [slotLit?, hclause, List.getElem?_map]
-  by_cases hin : slotPos (decodeCNF x) s < (x[k]'hkx).length
-  · have hread : (readLit t).eval (x[k]'hkx, k) = [(x[k]'hkx)[slotPos (decodeCNF x) s]'hin] := by
-      have h : (readLit t).eval (x[k]'hkx, k)
-          = Code.listNth.eval (x[k]'hkx, (readPos t).eval (x[k]'hkx, k)) := rfl
-      rw [h, ← hpos, listNth_eval hin]
-    have hsome : slotLit? (decodeCNF x) s
-        = some (litOf ((x[k]'hkx)[slotPos (decodeCNF x) s]'hin)) := by
-      rw [hlit, List.getElem?_eq_getElem hin]
-      rfl
-    have hfound : (readFound t).eval (x[k]'hkx, k) = true := by
-      have h : (readFound t).eval (x[k]'hkx, k)
-          = decide (1 ≤ ((readLit t).eval (x[k]'hkx, k)).length) := rfl
-      rw [h, hread]
-      simp
-    have h : (slotEntry t).eval (x[k]'hkx, k) =
-        ((k, t), ((readFound t).eval (x[k]'hkx, k),
-          (((readLit t).eval (x[k]'hkx, k)).map Prod.fst).sum,
-          if (readFound t).eval (x[k]'hkx, k) = true
-          then (((readLit t).eval (x[k]'hkx, k)).map (fun p ↦ polBit.eval p)).sum
-          else 1)) := rfl
-    rw [h, hread, hfound]
-    unfold entryOf
-    rw [hsome]
-    have hpol : polBit.eval ((x[k]'hkx)[slotPos (decodeCNF x) s]'hin)
-        = if ((x[k]'hkx)[slotPos (decodeCNF x) s]'hin).2 then 1 else 0 := rfl
-    simp only [slotPol, hsome, Option.map_some, Option.getD_some, Option.isSome_some,
-      List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, hpol, if_true]
-    rfl
-  · have hle : (x[k]'hkx).length ≤ slotPos (decodeCNF x) s := by omega
-    have hread : (readLit t).eval (x[k]'hkx, k) = [] := by
-      have h : (readLit t).eval (x[k]'hkx, k)
-          = Code.listNth.eval (x[k]'hkx, (readPos t).eval (x[k]'hkx, k)) := rfl
-      rw [h, ← hpos, listNth_eval_of_le hle]
-    have hnone : slotLit? (decodeCNF x) s = none := by
-      rw [hlit, List.getElem?_eq_none_iff.mpr hle]
-      rfl
-    have hfound : (readFound t).eval (x[k]'hkx, k) = false := by
-      have h : (readFound t).eval (x[k]'hkx, k)
-          = decide (1 ≤ ((readLit t).eval (x[k]'hkx, k)).length) := rfl
-      rw [h, hread]
-      simp
-    have h : (slotEntry t).eval (x[k]'hkx, k) =
-        ((k, t), ((readFound t).eval (x[k]'hkx, k),
-          (((readLit t).eval (x[k]'hkx, k)).map Prod.fst).sum,
-          if (readFound t).eval (x[k]'hkx, k) = true
-          then (((readLit t).eval (x[k]'hkx, k)).map (fun p ↦ polBit.eval p)).sum
-          else 1)) := rfl
-    rw [h, hread, hfound]
-    unfold entryOf
-    simp only [List.map_nil, List.sum_nil, Bool.false_eq_true, ↓reduceIte, hnone,
-      Option.isSome_none, Option.map_none, Option.getD_none, slotPol, Prod.mk.injEq, and_true]
-    exact ⟨rfl, rfl⟩
-
-/-- **The slot table is the slot list**, entry by entry. -/
-theorem slotData_eval (x : SatTy.denote) :
-    slotData.eval x = (allSlots (decodeCNF x)).map (entryOf x) := by
-  have hfr : (List.finRange 3) = [0, 1, 2] := by decide
-  have hL : slotData.eval x = (x.zipIdx.map fun q ↦ slotBlock.eval q).flatten := rfl
-  have hR : (allSlots (decodeCNF x)).map (entryOf x)
-      = ((List.finRange (decodeCNF x).length).map fun i ↦
-          [entryOf x (i, 0), entryOf x (i, 1), entryOf x (i, 2)]).flatten := by
-    rw [allSlots, List.flatMap_def, List.map_flatten, List.map_map]
-    refine congrArg List.flatten (List.map_congr_left fun i _ ↦ ?_)
-    rw [Function.comp_apply, List.map_map, hfr]
-    rfl
-  rw [hL, hR]
-  refine congrArg List.flatten (List.ext_getElem (by simp [length_decodeCNF]) fun k hk1 hk2 ↦ ?_)
-  have hkx : k < x.length := by simpa using hk1
-  have hk : k < (decodeCNF x).length := by rw [length_decodeCNF]; exact hkx
-  rw [List.getElem_map, List.getElem_map, List.getElem_zipIdx, List.getElem_finRange]
-  have hblock : slotBlock.eval (x[k]'hkx, 0 + k) =
-      [(slotEntry 0).eval (x[k]'hkx, k), (slotEntry 1).eval (x[k]'hkx, k),
-        (slotEntry 2).eval (x[k]'hkx, k)] := by
-    rw [Nat.zero_add]
-    rfl
-  rw [hblock, slotEntry_eval x hk (by omega) hkx, slotEntry_eval x hk (by omega) hkx,
-    slotEntry_eval x hk (by omega) hkx]
-  rfl
 
 /-! ## The slot-local families -/
 
@@ -454,26 +344,6 @@ theorem length_vertsCode (x : SatTy.denote) :
   have hs := length_slotUnits x
   rw [h, List.length_append, List.length_append, hs, length_decodeCNF]
   omega
-
-theorem widthsOkTest_eval (x : SatTy.denote) :
-    widthsOkTest.eval x = true ↔ WidthsOk (decodeCNF x) := by
-  have h : widthsOkTest.eval x = decide ((x.filter fun c ↦ widthBad.eval c).length = 0) := rfl
-  rw [h, decide_eq_true_iff, List.length_eq_zero_iff, List.filter_eq_nil_iff]
-  rw [WidthsOk, decodeSat_lengths_iff (P := fun n ↦ 1 ≤ n ∧ n ≤ 3)]
-  refine forall_congr' fun c ↦ forall_congr' fun _ ↦ ?_
-  have hbad : widthBad.eval c = !(decide (1 ≤ c.length) && decide (c.length ≤ 3)) := rfl
-  rw [hbad]
-  constructor
-  · intro h
-    have h' : (decide (1 ≤ c.length) && decide (c.length ≤ 3)) = true := by
-      cases hc : (decide (1 ≤ c.length) && decide (c.length ≤ 3))
-      · exact absurd (by rw [hc]; rfl) h
-      · rfl
-    rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at h'
-    exact h'
-  · rintro ⟨h1, h2⟩
-    rw [decide_eq_true h1, decide_eq_true h2]
-    simp
 
 theorem thresholdCode_eval (x : SatTy.denote) :
     thresholdCode.eval x = vcThreshold (decodeCNF x) := by

@@ -1,5 +1,5 @@
 import HardnessReductions.Graph.Encoding
-import HardnessReductions.Logic.Sat.Encoding
+import HardnessReductions.Logic.Slots.Code
 
 /-!
 # 3SAT → degree-bounded VERTEX COVER as a certified program
@@ -40,64 +40,6 @@ namespace Hardness
 namespace Cert
 
 namespace VcCode
-
-/-! ## The slot table -/
-
-/-- A slot entry: `((clause index, position), (reads a literal, (label, polarity
-bit)))`. -/
-abbrev SlotTy : Ty := .pair (.pair .nat .nat) (.pair .bool (.pair .nat .nat))
-
-/-- The clause index of an entry. -/
-def eClause : Code SlotTy .nat := .comp .fst .fst
-
-/-- The position of an entry. -/
-def ePos : Code SlotTy .nat := .comp .fst .snd
-
-/-- Whether the entry's slot reads a literal. -/
-def eFound : Code SlotTy .bool := .comp .snd .fst
-
-/-- The label the entry's slot reads. -/
-def eVar : Code SlotTy .nat := .comp .snd (.comp .snd .fst)
-
-/-- The polarity bit the entry's slot reads. -/
-def ePolBit : Code SlotTy .nat := .comp .snd (.comp .snd .snd)
-
-/-- The slot number of an entry: `3i + t`. -/
-def eNum : Code SlotTy .nat := Code.add (Code.mul (.const .nat 3) eClause) ePos
-
-/-- The position of clause `c` that slot `t` reads: its own, or zero when the
-clause is shorter. -/
-def readPos (t : ℕ) : Code (.pair ClauseTy .nat) .nat :=
-  .branch (Code.lt (.const .nat t) (.comp .fst .listLen)) (.const .nat t) (.const .nat 0)
-
-/-- The one-or-zero element list of literals slot `t` of the clause reads. -/
-def readLit (t : ℕ) : Code (.pair ClauseTy .nat) (.list LitTy) :=
-  .comp (.pair .fst (readPos t)) Code.listNth
-
-/-- Whether slot `t` of the clause reads a literal at all. -/
-def readFound (t : ℕ) : Code (.pair ClauseTy .nat) .bool :=
-  .comp (.pair (.const .nat 1) (.comp (readLit t) .listLen)) .natLe
-
-/-- A literal's polarity as a bit. -/
-def polBit : Code LitTy .nat := .branch .snd (.const .nat 1) (.const .nat 0)
-
-/-- The entry for slot `t` of an enumerated clause `(c, i)`. -/
-def slotEntry (t : ℕ) : Code (.pair ClauseTy .nat) SlotTy :=
-  .pair (.pair .snd (.const .nat t))
-    (.pair (readFound t)
-      (.pair (.comp (.comp (readLit t) (.listMap .fst)) .listSum)
-        (.branch (readFound t)
-          (.comp (.comp (readLit t) (.listMap polBit)) .listSum)
-          (.const .nat 1))))
-
-/-- The three entries of one enumerated clause. -/
-def slotBlock : Code (.pair ClauseTy .nat) (.list SlotTy) :=
-  Code.cons (slotEntry 0)
-    (Code.cons (slotEntry 1) (Code.cons (slotEntry 2) (.const (.list SlotTy) [])))
-
-/-- The slot table: three entries per clause, clause by clause. -/
-def slotData : Code SatTy (.list SlotTy) :=
-  .comp .listEnum (.comp (.listMap slotBlock) .listJoin)
 
 /-! ## The vertex blocks -/
 
@@ -215,15 +157,6 @@ def edgesCode : Code SatTy (.list (.pair .nat .nat)) :=
   Code.append (slotPass slotPairOf)
     (Code.append linkEdges
       (Code.append (slotPass trianglePairOf) (slotPass connPairOf)))
-
-/-- Is this clause of a width the construction is built for? -/
-def widthBad : Code ClauseTy .bool :=
-  .comp (.comp (.pair (.comp (.pair (.const .nat 1) .listLen) .natLe)
-    (.comp (.pair .listLen (.const .nat 3)) .natLe)) .boolAnd) .boolNot
-
-/-- Are all the widths as the construction needs them? -/
-def widthsOkTest : Code SatTy .bool :=
-  .comp (.comp (.listFilter widthBad) .listLen) (.comp (.pair .id (.const .nat 0)) .natEq)
 
 /-- The threshold: `5` per clause, or one less — below the graph's cover number,
 hence unreachable — on the inputs the construction is not built for. -/
