@@ -227,6 +227,25 @@ theorem nodup_occsOf (χ : CNF U) (u : U) : (occsOf χ u).Nodup :=
 def cnfVars (χ : CNF U) : List U :=
   ((allOccs χ).map fun o ↦ (χ.occLit o).var).dedup
 
+/-- The rotation underlying the cycle clauses, in closed form over the raw
+index: the successor, wrapping to zero at the end. This is the form in which
+the certificate (`FromSat/Code.lean`) computes the cycle successor, `Code`
+having branches but no `Fin` arithmetic. -/
+theorem val_finRotate : ∀ {k : ℕ} (i : Fin k),
+    (finRotate k i).1 = if i.1 + 1 = k then 0 else i.1 + 1
+  | 0, i => i.elim0
+  | k + 1, i => by
+    by_cases h : i.1 < k
+    · have heq : finRotate (k + 1) i = ⟨i.1 + 1, Nat.succ_lt_succ h⟩ := by
+        have h0 := finRotate_of_lt (n := k) h
+        have hi : (⟨i.1, h.trans_le k.le_succ⟩ : Fin (k + 1)) = i := Fin.ext rfl
+        rwa [hi] at h0
+      rw [heq, if_neg (by omega)]
+    · have hi : i = Fin.last k := Fin.ext (by have := i.isLt; simp only [Fin.val_last]; omega)
+      subst hi
+      rw [finRotate_last]
+      simp
+
 /-- The cycle clauses of `u`: with `os := occsOf χ u`, the implications
 `x_{os[i]} → x_{os[i + 1 mod k]}` chaining the occurrences of `u` cyclically —
 under any satisfying assignment all fresh copies of `u` are equal. -/

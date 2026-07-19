@@ -105,14 +105,24 @@ def Literal.relabel (f : V → W) (l : Literal V) : Literal W :=
 def CNF.relabel (f : V → W) (φ : CNF V) : CNF W :=
   φ.map (List.map (Literal.relabel f))
 
+/-- Relabeling changes no clause widths: any property of the widths holds of
+the relabeled formula iff it holds of the original. -/
+theorem CNF.forall_length_relabel {f : V → W} {φ : CNF V} {P : ℕ → Prop} :
+    (∀ c ∈ φ.relabel f, P c.length) ↔ ∀ c ∈ φ, P c.length := by
+  constructor
+  · intro h c hc
+    have hm := h (c.map (Literal.relabel f)) (List.mem_map_of_mem hc)
+    rwa [List.length_map] at hm
+  · intro h c hc
+    obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
+    rw [List.length_map]
+    exact h d hd
+
 /-- Relabeling does not change clause widths, so it preserves every width
 restriction. -/
 theorem CNF.width_relabel {f : V → W} {φ : CNF V} {n : ℕ} (h : ∀ c ∈ φ, c.length ≤ n) :
-    ∀ c ∈ φ.relabel f, c.length ≤ n := by
-  intro c hc
-  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
-  rw [List.length_map]
-  exact h d hd
+    ∀ c ∈ φ.relabel f, c.length ≤ n :=
+  CNF.forall_length_relabel (P := (· ≤ n)).mpr h
 
 /-- Relabeling along an *injective* map preserves and reflects satisfiability.
 

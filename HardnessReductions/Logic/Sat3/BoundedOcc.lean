@@ -1,3 +1,4 @@
+import Mathlib.Algebra.BigOperators.Group.List.Basic
 import HardnessReductions.Logic.Sat
 
 /-!
@@ -43,6 +44,35 @@ theorem CNF.varOccs_flatMap [DecidableEq V] {ι : Type*} (t : List ι)
   | cons a t ih =>
     rw [List.flatMap_cons, List.map_cons, List.sum_cons, ← ih]
     exact CNF.varOccs_append ..
+
+/-- Relabeling along an injection cannot increase occurrence counts: `f v`
+occurs in the relabeled formula exactly as often as `v` in the original, and
+labels outside the range of `f` do not occur at all. This is what transports
+the occurrence bound of a gadget across the realization of its tagged fresh
+names as numbers. -/
+theorem CNF.varOccs_relabel_le [DecidableEq V] [DecidableEq W] {f : V → W}
+    (hf : Function.Injective f) {φ : CNF V} {m : ℕ}
+    (h : ∀ v, φ.varOccs v ≤ m) (w : W) : (φ.relabel f).varOccs w ≤ m := by
+  have hrw : (φ.relabel f).varOccs w
+      = (φ.map fun c ↦ c.countP fun l ↦ decide (f l.var = w)).sum := by
+    unfold CNF.varOccs CNF.relabel
+    rw [List.map_map]
+    refine congrArg List.sum (List.map_congr_left fun c _ ↦ ?_)
+    rw [Function.comp_apply, List.countP_map]
+    rfl
+  by_cases hw : ∃ v, f v = w
+  · obtain ⟨v, rfl⟩ := hw
+    have hv : (φ.map fun c ↦ c.countP fun l ↦ decide (f l.var = f v)).sum
+        = φ.varOccs v := by
+      unfold CNF.varOccs
+      refine congrArg List.sum (List.map_congr_left fun c _ ↦ ?_)
+      exact List.countP_congr fun l _ ↦ by simp [hf.eq_iff]
+    rw [hrw, hv]
+    exact h v
+  · rw [hrw, List.sum_eq_zero fun x hx ↦ ?_]
+    · exact Nat.zero_le m
+    · obtain ⟨c, -, rfl⟩ := List.mem_map.mp hx
+      exact List.countP_eq_zero.mpr fun l _ hl ↦ hw ⟨l.var, of_decide_eq_true hl⟩
 
 /-- 3SAT, restricted to clauses of length *two or three* with every variable
 occurring at most three times — the bounded-occurrence version of 3SAT, in
