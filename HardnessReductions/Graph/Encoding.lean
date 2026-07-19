@@ -97,19 +97,17 @@ theorem mem_positions_eval (x : GraphTy.denote) (i : ℕ) :
     i ∈ positions.eval x ↔ i < x.1.length := by
   rw [positions_eval, List.mem_range]
 
-/-- The keep-or-drop idiom computes a filter: mapping a `branch` that emits
-`[a]` or `[]` and flattening is exactly `List.filter`. (`listFilter`'s
-predicate cannot see the environment, so environment-dependent filtering must
-go through this idiom.) -/
-theorem flatten_map_ite_eq_filter {α : Type*} (l : List α) (p : α → Bool) :
-    (l.map fun a ↦ if p a = true then [a] else []).flatten = l.filter p := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    rw [List.map_cons, List.flatten_cons, ih, List.filter_cons]
-    by_cases h : p a = true
-    · rw [if_pos h, if_pos h, List.cons_append, List.nil_append]
-    · rw [if_neg h, if_neg h, List.nil_append]
+/-- Incidence test for a position `p` (threaded as environment) against a raw
+index pair `(a, b)`: does the edge touch `p`? -/
+def edgeTouchTest : Code (.pair .nat (.pair .nat .nat)) .bool :=
+  .comp (.pair (.comp (.pair (.comp .snd .fst) .fst) .natEq)
+               (.comp (.pair (.comp .snd .snd) .fst) .natEq)) .boolOr
+
+/-- `edgeTouchTest` decides incidence of an edge with a position. -/
+theorem edgeTouchTest_eval_true (p : ℕ) (q : ℕ × ℕ) :
+    edgeTouchTest.eval (p, q) = true ↔ q.1 = p ∨ q.2 = p := by
+  have h : edgeTouchTest.eval (p, q) = (decide (q.1 = p) || decide (q.2 = p)) := rfl
+  rw [h, Bool.or_eq_true, decide_eq_true_iff, decide_eq_true_iff]
 
 /-! ### The sanitized edge list
 

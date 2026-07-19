@@ -29,8 +29,8 @@ open SimpleGraph
 
 /-! ## The program
 
-The edge-list sanitizer `goodEdges` is shared graph-encoding toolkit
-(`Graph/Encoding.lean`). -/
+The edge-list sanitizer `goodEdges` and the incidence test `edgeTouchTest` are
+shared graph-encoding toolkit (`Graph/Encoding.lean`). -/
 
 namespace VcToDomSetCode
 
@@ -59,12 +59,6 @@ def triEdgesAll : Code GraphTy (.list (.pair .nat .nat)) :=
 /-- Output edge list: the sanitized edges plus all triangle edges. -/
 def outEdges : Code GraphTy (.list (.pair .nat .nat)) :=
   .comp (.pair goodEdges triEdgesAll) .listAppend
-
-/-- Incidence test for a position `p` (environment) against a raw edge `(a, b)`:
-does the edge touch `p`? -/
-def edgeTouchTest : Code (.pair .nat (.pair .nat .nat)) .bool :=
-  .comp (.pair (.comp (.pair (.comp .snd .fst) .fst) .natEq)
-               (.comp (.pair (.comp .snd .snd) .fst) .natEq)) .boolOr
 
 /-- Isolation test for a position `p` against the sanitized edge list
 (environment): no sanitized edge touches `p`. -/
@@ -108,12 +102,6 @@ example : vcToDomSetCode.eval ([5, 7, 9], ([(0, 1), (2, 7)], 1)) =
 /-! ## Specifications of the pieces -/
 
 namespace VcToDomSetCode
-
-/-- `edgeTouchTest` decides incidence of an edge with a position. -/
-theorem edgeTouchTest_eval_true (p : ℕ) (q : ℕ × ℕ) :
-    edgeTouchTest.eval (p, q) = true ↔ q.1 = p ∨ q.2 = p := by
-  have h : edgeTouchTest.eval (p, q) = (decide (q.1 = p) || decide (q.2 = p)) := rfl
-  rw [h, Bool.or_eq_true, decide_eq_true_iff, decide_eq_true_iff]
 
 /-- `isolatedKeep` decides isolation: no sanitized edge touches the position. -/
 theorem isolatedKeep_eval_true (es : List (ℕ × ℕ)) (p : ℕ) :

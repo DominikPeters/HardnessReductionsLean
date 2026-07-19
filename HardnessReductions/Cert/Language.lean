@@ -1,4 +1,6 @@
 import Mathlib.Data.Nat.Size
+import Mathlib.Data.Nat.Pairing
+import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Algebra.Order.BigOperators.Group.List
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
@@ -21,8 +23,10 @@ Design notes:
   there is deliberately no combinator that iterates a numerically-encoded
   number of times.
 * Cost is charged by a naive interpreter model: constant per structural step,
-  bit-length costs for arithmetic, one unit per element for list traversals.
-  The absolute constants are irrelevant; only polynomial boundedness matters.
+  bit-length costs for arithmetic, one unit per element for list traversals,
+  and — for the one exponentiation primitive — the cost of repeated
+  multiplication. The absolute constants are irrelevant; only polynomial
+  boundedness matters.
 -/
 
 namespace Hardness
@@ -92,6 +96,18 @@ theorem size_mul_le (a b : ℕ) : (a * b).size ≤ a.size + b.size := by
   rw [Nat.size_le, pow_add]
   exact mul_lt_mul'' (Nat.lt_size_self a) (Nat.lt_size_self b)
     (Nat.zero_le _) (Nat.zero_le _)
+
+/-- The bit-length of a power grows linearly in the exponent: `b ^ n` needs at
+most `n` copies of `b`'s bits. This is what makes exponentiation safe when the
+exponent is a list *length* (bounded by the input size) and catastrophic when
+it is a binary-encoded value. -/
+theorem size_pow_le (b n : ℕ) : (b ^ n).size ≤ n * b.size + 1 := by
+  rw [Nat.size_le]
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simp
+  · calc b ^ n < (2 ^ b.size) ^ n := Nat.pow_lt_pow_left (Nat.lt_size_self b) (by omega)
+      _ = 2 ^ (n * b.size) := by rw [← pow_mul, Nat.mul_comm]
+      _ ≤ 2 ^ (n * b.size + 1) := Nat.pow_le_pow_right (by omega) (by omega)
 
 theorem size_le_succ_self (n : ℕ) : n.size ≤ n + 1 := by
   rw [Nat.size_le]
@@ -166,6 +182,63 @@ theorem mem_zipIdx_bounds {α : Type*} {l : List α} {x : α × ℕ} (hx : x ∈
   obtain ⟨h, heq⟩ := List.getElem?_eq_some_iff.mp hx
   exact ⟨heq ▸ List.getElem_mem h, h⟩
 
+/-- An "each element with its index" computation over a list is an indexed
+family over its positions: `List.zipIdx` and `List.ofFn` are inverse views. -/
+theorem map_zipIdx_eq_ofFn {α β : Type*} (l : List α) (f : α → ℕ → β) :
+    (l.zipIdx.map fun p ↦ f p.1 p.2) = List.ofFn fun j : Fin l.length ↦ f l[(j : ℕ)] (j : ℕ) :=
+  List.ext_getElem (by simp) fun i h₁ h₂ ↦ by simp
+
+/-- Summing an "each element with its index" computation, as a sum over
+positions. -/
+theorem sum_map_zipIdx {α : Type*} (l : List α) (f : α → ℕ → ℕ) :
+    (l.zipIdx.map fun p ↦ f p.1 p.2).sum = ∑ j : Fin l.length, f l[(j : ℕ)] (j : ℕ) := by
+  rw [map_zipIdx_eq_ofFn, List.sum_ofFn]
+
+private theorem filter_zipIdx_eq_singleton_aux {α : Type*} (l : List α) (s k : ℕ)
+    (h : k < l.length) : ((l.zipIdx s).filter fun q ↦ decide (q.2 = s + k)) = [(l[k], s + k)] := by
+  induction l generalizing s k with
+  | nil => simp at h
+  | cons a t ih =>
+    rw [show (a :: t).zipIdx s = (a, s) :: t.zipIdx (s + 1) from rfl]
+    match k with
+    | 0 =>
+      rw [List.filter_cons_of_pos (by simp),
+        List.filter_eq_nil_iff.mpr fun q hq ↦ by
+          have := List.le_snd_of_mem_zipIdx hq
+          simp only [decide_eq_true_eq]
+          omega]
+      simp
+    | k + 1 =>
+      have hk : k < t.length := by simp only [List.length_cons] at h; omega
+      rw [List.filter_cons_of_neg (by simp), show s + (k + 1) = s + 1 + k by omega, ih (s + 1) k hk]
+      simp
+
+/-- Enumerating commutes with a map on the elements — the positions do not
+move — so a filter-then-map over the enumeration of a mapped list is one over
+the enumeration of the original. This is the transport that lets a certificate
+compare its output with a construction carried out on decoded elements. -/
+theorem filter_map_zipIdx {α β γ : Type*} (l : List α) (f : α → β) (s : ℕ)
+    (p : β × ℕ → Bool) (F : β × ℕ → γ) :
+    (((l.map f).zipIdx s).filter p).map F
+      = ((l.zipIdx s).filter fun q ↦ p (f q.1, q.2)).map fun q ↦ F (f q.1, q.2) := by
+  induction l generalizing s with
+  | nil => rfl
+  | cons a t ih =>
+    rw [List.map_cons,
+      show (f a :: t.map f).zipIdx s = (f a, s) :: (t.map f).zipIdx (s + 1) from rfl,
+      show (a :: t).zipIdx s = (a, s) :: t.zipIdx (s + 1) from rfl,
+      List.filter_cons, List.filter_cons]
+    by_cases h : p (f a, s) = true
+    · rw [if_pos h, if_pos h, List.map_cons, List.map_cons, ih]
+    · rw [if_neg h, if_neg h, ih]
+
+/-- Reading a value out of a list, in a language with no indexing primitive:
+filtering the enumeration by position leaves exactly the element there. -/
+theorem filter_zipIdx_eq_singleton {α : Type*} {l : List α} {k : ℕ} (h : k < l.length) :
+    (l.zipIdx.filter fun q ↦ decide (q.2 = k)) = [(l[k], k)] := by
+  have h0 := filter_zipIdx_eq_singleton_aux l 0 k h
+  rwa [Nat.zero_add] at h0
+
 /-! ## Per-primitive resource bounds
 
 Stated as standalone lemmas over `ℕ` so that the corresponding cases of the
@@ -197,6 +270,34 @@ private theorem natLe_case (a b : ℕ) :
     (max a.size b.size + 1) + 1 ≤ polyBound 3 1 (a.size + 1 + (b.size + 1) + 1) := by
   simp only [polyBound, pow_one]
   omega
+
+/-- The exponentiation case. Both the charged cost `((n + 1) * (bits b)) ^ 2`
+and the output bit-length `n * bits b` are bounded by the square of the input
+size, because the exponent `n` is a list length and therefore *itself* bounded
+by the input size — the crux of why `natPowLen` is safe. -/
+private theorem natPowLen_case (b n s : ℕ) :
+    ((n + 1) * (b.size + 1)) ^ 2 + 1 + ((b ^ n).size + 1)
+      ≤ polyBound 3 4 (b.size + 1 + (s + n + 1) + 1) := by
+  set S := b.size + 1 + (s + n + 1) + 1 with hS
+  have hfac : (n + 1) * (b.size + 1) ≤ S * S :=
+    Nat.mul_le_mul (by omega) (by omega)
+  have hcost : ((n + 1) * (b.size + 1)) ^ 2 ≤ S ^ 4 := by
+    calc ((n + 1) * (b.size + 1)) ^ 2 ≤ (S * S) ^ 2 := Nat.pow_le_pow_left hfac 2
+      _ = S ^ 4 := by ring
+  have hout : (b ^ n).size ≤ S ^ 2 := by
+    have h := size_pow_le b n
+    have : n * b.size + 1 ≤ (n + 1) * (b.size + 1) := by nlinarith
+    calc (b ^ n).size ≤ (n + 1) * (b.size + 1) := by omega
+      _ ≤ S * S := hfac
+      _ = S ^ 2 := by ring
+  have h4 : S ^ 4 ≤ (S + 1) ^ 4 := Nat.pow_le_pow_left (by omega) 4
+  have h2 : S ^ 2 ≤ (S + 1) ^ 4 :=
+    (Nat.pow_le_pow_left (Nat.le_succ S) 2).trans (Nat.pow_le_pow_right (by omega) (by omega))
+  have h0 : 3 ≤ (S + 1) ^ 4 := by
+    have : (4 : ℕ) ^ 4 ≤ (S + 1) ^ 4 := Nat.pow_le_pow_left (by omega) 4
+    omega
+  simp only [polyBound]
+  linarith
 
 /-! ## The combinator language -/
 
@@ -255,6 +356,14 @@ inductive Code : Ty → Ty → Type where
   polynomial theorem); an individually-charged sum is safe because the sum's
   bit-length is bounded by the list's total bit content (`sum_size_le`). -/
   | listSum : Code (.list .nat) .nat
+  /-- Exponentiation with the exponent given by a *list length*:
+  `(b, l) ↦ b ^ l.length`. Charging exponentiation at all is delicate — with a
+  binary-encoded exponent the output alone is exponentially long — so the
+  exponent is not a number of the language at all: it can only be read off a
+  list, and lists are bounded by the input size. A program wanting `b ^ j` must
+  therefore exhibit a list of length `j`, which is exactly the discipline that
+  keeps the blanket polynomial theorem true. -/
+  | natPowLen : Code (.pair .nat (.list τ)) .nat
 
 namespace Code
 
@@ -284,6 +393,7 @@ def eval : Code σ τ → σ.denote → τ.denote
   | .listMapEnv f, (e, l) => l.map (fun a ↦ eval f (e, a))
   | .listEnum, l => l.zipIdx
   | .listSum, l => l.sum
+  | .natPowLen, (b, l) => b ^ l.length
 
 /-- Interpreter cost of programs, in the naive charging model. -/
 def cost : Code σ τ → σ.denote → ℕ
@@ -311,6 +421,7 @@ def cost : Code σ τ → σ.denote → ℕ
   | .listMapEnv f, (e, l) => (l.map (fun a ↦ cost f (e, a) + 1)).sum + 1
   | .listEnum, l => (l.length + 1) * (l.length + 1) + 1
   | .listSum, l => (l.map fun n ↦ n.size + 1).sum + 1
+  | .natPowLen, (b, l) => ((l.length + 1) * (b.size + 1)) ^ 2 + 1
 
 /-- **The generic safety theorem**: cost and output size of every program of
 the builder language are polynomially bounded in the input size. Proved once,
@@ -650,6 +761,10 @@ theorem cost_size_le_polyBound {σ τ : Ty} (c : Code σ τ) :
     have h : (List.sum l).size ≤ (l.map fun n ↦ n.size + 1).sum := sum_size_le l
     simp only [cost, eval, polyBound, pow_one, Ty.size_list, Ty.size_nat]
     omega
+  | @natPowLen τ =>
+    refine ⟨3, 4, fun x ↦ ?_⟩
+    obtain ⟨b, l⟩ := x
+    exact natPowLen_case b l.length ((l.map (τ.size ·)).sum)
 
 /-! ### Derived combinators
 
@@ -664,6 +779,25 @@ def cross : Code (.pair (.list σ) (.list τ)) (.list (.pair σ τ)) :=
 
 /-- Inequality test on binary naturals. -/
 def natNe : Code (.pair .nat .nat) .bool := .comp .natEq .boolNot
+
+/-- Strict order test on binary naturals. -/
+def natLt : Code (.pair .nat .nat) .bool :=
+  .comp (.comp (.pair .snd .fst) .natLe) .boolNot
+
+/-- Mathlib's pairing bijection `Nat.pair` as a program:
+`(a, b) ↦ if a < b then b * b + a else a * a + a + b`.
+
+This is the naming device for gadget constructions in the concrete layer.
+Fresh names in the mathematical layer are *tagged tuples* of input objects
+(`Sum.inr (i, k)` and the like); a concrete instance has only `ℕ` labels, so
+the tags have to be realized as numbers, and an injective pairing is what
+makes that realization faithful. Squaring costs one doubling of bit length,
+which is why the labels stay honest under the size discipline. -/
+def natPair : Code (.pair .nat .nat) .nat :=
+  .branch natLt
+    (.comp (.pair (.comp (.pair .snd .snd) .natMul) .fst) .natAdd)
+    (.comp (.pair (.comp (.pair (.comp (.pair .fst .fst) .natMul) .fst) .natAdd) .snd)
+      .natAdd)
 
 /-- Componentwise equality test on pairs of binary naturals (index pairs). -/
 def natPairEq : Code (.pair (.pair .nat .nat) (.pair .nat .nat)) .bool :=
@@ -680,6 +814,29 @@ def boolNe : Code (.pair .bool .bool) .bool :=
 def cons (a : Code σ τ) (l : Code σ (.list τ)) : Code σ (.list τ) :=
   .comp (.pair (.comp a .listSingle) l) .listAppend
 
+/-- Keep-or-drop for the strict-prefix test: with an index `j` riding in the
+environment, an enumerated element `(a, i)` survives exactly when `i < j`. -/
+def prefixKeep : Code (.pair .nat (.pair τ .nat)) (.list (.pair τ .nat)) :=
+  .branch (.comp (.comp (.pair .fst (.comp .snd .snd)) .natLe) .boolNot)
+    (.comp .snd .listSingle) (.const (.list (.pair τ .nat)) [])
+
+/-- Tag each element of a list with its base-`b` place value:
+`(b, l) ↦ [(a₀, b ^ 0), (a₁, b ^ 1), …]`.
+
+Derived rather than primitive, and the derivation is the whole point of
+`natPowLen`'s interface: an exponent may only be read off a list, so a program
+wanting `b ^ j` must *exhibit* a list of length `j`. The list exhibited here is
+the prefix of the enumerated input strictly before position `j` — so the
+geometric progression is built without ever exponentiating a number. -/
+def powEnum : Code (.pair .nat (.list τ)) (.list (.pair τ .nat)) :=
+  .comp (.pair (.pair .fst (.comp .snd .listEnum)) (.comp .snd .listEnum))
+    (.listMapEnv
+      (.pair (.comp .snd .fst)
+        (.comp (.pair (.comp .fst .fst)
+                      (.comp (.pair (.comp .snd .snd) (.comp .fst .snd))
+                        (.comp (.listMapEnv prefixKeep) .listJoin)))
+          .natPowLen)))
+
 example : boolNe.eval (true, false) = true := by rfl
 example : boolNe.eval (true, true) = false := by rfl
 
@@ -689,7 +846,40 @@ example : (cross (σ := .nat) (τ := .bool)).eval ([1, 2], [true, false]) =
 example : (cons (σ := .pair (.list .nat) .nat) .snd .fst).eval ([2, 3], 1) = [1, 2, 3] := by
   rfl
 
+example : (powEnum (τ := .nat)).eval (4, [7, 8, 9]) = [(7, 1), (8, 4), (9, 16)] := by rfl
+
+example : natPair.eval (2, 5) = 27 := by rfl
+example : natPair.eval (5, 2) = 32 := by rfl
+
 end Code
+
+/-! ### The filter-with-environment idiom
+
+`listFilter`'s predicate cannot see the environment, so environment-dependent
+filtering goes through `listMapEnv` + `listJoin`: map a `branch` emitting `[a]`
+or `[]`, then flatten. These lemmas identify that idiom with `List.filter`;
+the specifications below and the certificate annexes lean on them. -/
+
+/-- The keep-or-drop idiom computes a filter, and the kept elements may be
+transformed on the way out: mapping a `branch` that emits `[f a]` or `[]` and
+flattening is exactly filter-then-map. -/
+theorem flatten_map_ite_eq_map_filter {α β : Type*} (l : List α) (p : α → Bool)
+    (f : α → β) :
+    (l.map fun a ↦ if p a = true then [f a] else []).flatten = (l.filter p).map f := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.map_cons, List.flatten_cons, ih, List.filter_cons]
+    by_cases h : p a = true
+    · rw [if_pos h, if_pos h, List.map_cons, List.cons_append, List.nil_append]
+    · rw [if_neg h, if_neg h, List.nil_append]
+
+/-- The keep-or-drop idiom computes a filter: mapping a `branch` that emits
+`[a]` or `[]` and flattening is exactly `List.filter`. -/
+theorem flatten_map_ite_eq_filter {α : Type*} (l : List α) (p : α → Bool) :
+    (l.map fun a ↦ if p a = true then [a] else []).flatten = l.filter p := by
+  have h := flatten_map_ite_eq_map_filter l p id
+  rwa [List.map_id] at h
 
 /-! ### Specifications of the derived combinators -/
 
@@ -721,6 +911,63 @@ theorem natPairEq_eval_true (p q : ℕ × ℕ) :
   have h : Code.natPairEq.eval ((a, b), (c, d)) =
       (decide (a = c) && decide (b = d)) := rfl
   rw [h, Bool.and_eq_true, decide_eq_true_iff, decide_eq_true_iff, Prod.mk.injEq]
+
+/-- `Code.natLt` decides the strict order. -/
+theorem natLt_eval_true (a b : ℕ) : Code.natLt.eval (a, b) = true ↔ a < b := by
+  have h : Code.natLt.eval (a, b) = !decide (b ≤ a) := rfl
+  rw [h, Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_le]
+
+/-- `Code.natPair` computes mathlib's pairing bijection — in particular it is
+injective, which is what fresh-name constructions need. -/
+theorem natPair_eval (a b : ℕ) : Code.natPair.eval (a, b) = Nat.pair a b := by
+  have h : Code.natPair.eval (a, b) =
+      if Code.natLt.eval (a, b) = true then b * b + a else a * a + a + b := rfl
+  rw [h, Nat.pair]
+  by_cases hab : a < b
+  · rw [if_pos ((natLt_eval_true a b).mpr hab), if_pos hab]
+  · rw [if_neg (fun hc ↦ hab ((natLt_eval_true a b).mp hc)), if_neg hab]
+
+/-- The prefix filter behind `Code.powEnum`: keeping the elements of an
+enumerated list whose index is below `j`. -/
+theorem prefixKeep_map_flatten {τ : Ty} (j : ℕ) (L : List (Ty.denote (.pair τ .nat))) :
+    (L.map fun q ↦ (Code.prefixKeep (τ := τ)).eval (j, q)).flatten = L.filter fun q ↦ q.2 < j := by
+  rw [← flatten_map_ite_eq_filter]
+  refine congrArg List.flatten (List.map_congr_left fun q _ ↦ ?_)
+  have h : (Code.prefixKeep (τ := τ)).eval (j, q) =
+      if (!decide (j ≤ q.2)) = true then [q] else [] := rfl
+  rw [h]
+  by_cases hc : q.2 < j
+  · rw [if_pos (by simp [Nat.not_le.mpr hc]), if_pos (by simp [hc])]
+  · rw [if_neg (by simp [Nat.not_lt.mp hc]), if_neg (by simp [hc])]
+
+/-- Counting the entries of `range m` below `j`. -/
+theorem countP_range_lt (j : ℕ) : ∀ m : ℕ, ((List.range m).countP fun i ↦ i < j) = min j m
+  | 0 => by simp
+  | m + 1 => by
+    rw [List.range_succ, List.countP_append, countP_range_lt j m]
+    by_cases h : m < j <;> simp [h] <;> omega
+
+/-- The prefix of an enumerated list strictly before position `j` has length
+`j` — this is what lets `Code.powEnum` feed the exponent `j` to `natPowLen` as
+a list length. -/
+theorem length_filter_zipIdx_lt {α : Type*} (l : List α) (j : ℕ) :
+    ((l.zipIdx.filter fun q ↦ q.2 < j).length) = min j l.length := by
+  rw [← List.countP_eq_length_filter]
+  have h : (l.zipIdx.countP fun q ↦ q.2 < j)
+      = (l.zipIdx.map Prod.snd).countP fun i ↦ i < j := by
+    rw [List.countP_map]; rfl
+  rw [h, List.zipIdx_map_snd, ← List.range_eq_range', countP_range_lt]
+
+/-- `Code.powEnum` tags each element with its base-`b` place value. -/
+theorem powEnum_eval {τ : Ty} (b : ℕ) (l : List τ.denote) :
+    (Code.powEnum (τ := τ)).eval (b, l) = l.zipIdx.map fun p ↦ (p.1, b ^ p.2) := by
+  have h : (Code.powEnum (τ := τ)).eval (b, l) =
+      l.zipIdx.map fun p ↦ (p.1, b ^ ((l.zipIdx.map fun q ↦
+        (Code.prefixKeep (τ := τ)).eval (p.2, q)).flatten).length) := rfl
+  rw [h]
+  refine List.map_congr_left fun p hp ↦ ?_
+  rw [prefixKeep_map_flatten, length_filter_zipIdx_lt,
+    Nat.min_eq_left (le_of_lt (mem_zipIdx_bounds hp).2)]
 
 end Cert
 end Hardness
