@@ -172,6 +172,19 @@ theorem CNF.occLit_mem (φ : CNF V) (o : φ.Occ) :
     φ.occLit o ∈ (φ[o.1.1]'o.1.isLt) :=
   List.getElem_mem _
 
+/-- Occurrences enumerate the literals clause by clause: a property holds of
+some occurrence exactly when it holds of some literal of some clause, together
+with that clause's index. Certificates use this to match a `φ.Occ` existential
+against a loop over the concrete clause list. -/
+theorem CNF.exists_occ_iff {φ : CNF V} (Q : Literal V → ℕ → Prop) :
+    (∃ o : φ.Occ, Q (φ.occLit o) o.1.1) ↔ ∃ j, ∃ hj : j < φ.length, ∃ l ∈ φ[j], Q l j := by
+  constructor
+  · rintro ⟨⟨⟨j, hj⟩, ⟨k, hk⟩⟩, hQ⟩
+    exact ⟨j, hj, _, List.getElem_mem hk, hQ⟩
+  · rintro ⟨j, hj, l, hl, hQ⟩
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hl
+    exact ⟨⟨⟨j, hj⟩, ⟨k, hk⟩⟩, hQ⟩
+
 /-- All occurrences of a formula, in clause-by-clause order. -/
 def allOccs (φ : CNF V) : List φ.Occ :=
   (List.finRange φ.length).sigma fun i ↦ List.finRange (φ[i.1]'i.isLt).length

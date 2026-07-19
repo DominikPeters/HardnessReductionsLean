@@ -371,36 +371,6 @@ example : Concrete.SAT ⟶ᵣ Concrete.SAT3_OCC3 := occ3Certified.toReduction
 
 /-! ## 3SAT → bounded-occurrence 3SAT, by certified weakening -/
 
-/-- The width test: no clause of width four or more. -/
-def sat3Test : Code SatTy .bool :=
-  .comp (.listFilter (.comp (.pair (.const .nat 4) .listLen) .natLe))
-    (.comp .listLen (.comp (.pair .id (.const .nat 0)) .natEq))
-
-/-- `sat3Test` decides the width restriction of `Concrete.SAT3`. -/
-theorem sat3Test_eval_true (x : SatTy.denote) :
-    sat3Test.eval x = true ↔ ∀ c ∈ decodeCNF x, c.length ≤ 3 := by
-  have h : sat3Test.eval x
-      = decide ((x.filter fun c ↦ decide (4 ≤ c.length)).length = 0) := rfl
-  rw [h, decide_eq_true_iff, List.length_eq_zero_iff, List.filter_eq_nil_iff,
-    decodeSat_lengths_iff (P := (· ≤ 3))]
-  constructor
-  · intro hf c hc
-    have := hf c hc
-    simp only [decide_eq_true_eq] at this
-    omega
-  · intro hf c hc
-    simp only [decide_eq_true_eq]
-    have := hf c hc
-    omega
-
-/-- 3SAT weakens to SAT, certifiedly: test the width, and send offenders to
-the fixed unsatisfiable no-instance `[[]]`. -/
-def sat3ToSatCertified : CertifiedReduction Concrete.SAT3 Concrete.SAT :=
-  CertifiedReduction.ofRestrict
-    (R := fun x ↦ ∀ c ∈ (decodeSat x).φ, c.length ≤ 3)
-    sat3Test sat3Test_eval_true [[]]
-    (fun h ↦ CNF.not_satisfiable_of_nil_mem (List.mem_singleton_self _) h)
-
 /-- 3SAT → bounded-occurrence 3SAT, certified: weaken to SAT, then run the
 pipeline — `sat3ToSat3Occ3` at the certificate level. -/
 def sat3ToOcc3Certified : CertifiedReduction Concrete.SAT3 Concrete.SAT3_OCC3 :=

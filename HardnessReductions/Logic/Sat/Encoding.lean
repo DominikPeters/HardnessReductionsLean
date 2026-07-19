@@ -1,4 +1,4 @@
-import HardnessReductions.Cert.Language
+import HardnessReductions.Cert.Bridge
 import HardnessReductions.Logic.Sat3
 import HardnessReductions.Logic.Sat3.BoundedOcc
 
@@ -68,6 +68,38 @@ theorem decodeSat_width_iff {n : ℕ} (x : SatTy.denote) :
     (∀ c ∈ decodeCNF x, c.length ≤ n) ↔ ∀ c ∈ x, c.length ≤ n :=
   decodeSat_lengths_iff (P := (· ≤ n)) x
 
+/-- The decoded formula has one clause per concrete clause. -/
+theorem length_decodeCNF (x : SatTy.denote) : (decodeCNF x).length = x.length :=
+  List.length_map ..
+
+/-- A clause of the decoded formula is the concrete clause, literal by
+literal. -/
+theorem getElem_decodeCNF (x : SatTy.denote) (j : ℕ) (hj : j < (decodeCNF x).length) :
+    (decodeCNF x)[j] = (x[j]'(by rwa [length_decodeCNF] at hj)).map litOf :=
+  List.getElem_map ..
+
+/-- Literal occurrences of the decoded formula are the literals of the
+enumerated concrete clauses — the transport a gadget certificate needs to match
+a `CNF.Occ` existential against its own loop over `listEnum`. -/
+theorem exists_occ_decodeCNF_iff (x : SatTy.denote) (Q : Literal ℕ → ℕ → Prop) :
+    (∃ o : (decodeCNF x).Occ, Q ((decodeCNF x).occLit o) o.1.1)
+      ↔ ∃ q ∈ x.zipIdx, ∃ p ∈ q.1, Q (litOf p) q.2 := by
+  rw [CNF.exists_occ_iff]
+  constructor
+  · rintro ⟨j, hj, l, hl, hQ⟩
+    have hjx : j < x.length := by rwa [length_decodeCNF] at hj
+    rw [getElem_decodeCNF x j hj] at hl
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hl
+    exact ⟨(x[j], j), List.mem_zipIdx_iff_getElem?.mpr (List.getElem?_eq_getElem hjx),
+      p, hp, hQ⟩
+  · rintro ⟨q, hq, p, hp, hQ⟩
+    rw [List.mem_zipIdx_iff_getElem?] at hq
+    obtain ⟨hjx, hqe⟩ := List.getElem?_eq_some_iff.mp hq
+    have hj : q.2 < (decodeCNF x).length := by rwa [length_decodeCNF]
+    refine ⟨q.2, hj, litOf p, ?_, hQ⟩
+    rw [getElem_decodeCNF x q.2 hj]
+    exact List.mem_map.mpr ⟨p, by rw [hqe]; exact hp, rfl⟩
+
 /-! ### The label scheme of gadget certificates
 
 Gadget programs on concrete SAT instances need fresh variables that cannot
@@ -128,6 +160,43 @@ theorem sat3occ3_iff (x : SatTy.denote) :
     (decodeSat_lengths_iff (P := fun m ↦ 2 ≤ m ∧ m ≤ 3) x))
 
 end Concrete
+
+/-! ### Certified weakening of the width restriction
+
+3SAT is a `Problem.restrict`ion of SAT on the same instance type, so weakening
+it is `CertifiedReduction.ofRestrict` with a program deciding the width. It
+lives here rather than in any one annex because every reduction *from* 3SAT
+composes through it. -/
+
+/-- The width test: no clause of width four or more. -/
+def sat3Test : Code SatTy .bool :=
+  .comp (.listFilter (.comp (.pair (.const .nat 4) .listLen) .natLe))
+    (.comp .listLen (.comp (.pair .id (.const .nat 0)) .natEq))
+
+/-- `sat3Test` decides the width restriction of `Concrete.SAT3`. -/
+theorem sat3Test_eval_true (x : SatTy.denote) :
+    sat3Test.eval x = true ↔ ∀ c ∈ decodeCNF x, c.length ≤ 3 := by
+  have h : sat3Test.eval x
+      = decide ((x.filter fun c ↦ decide (4 ≤ c.length)).length = 0) := rfl
+  rw [h, decide_eq_true_iff, List.length_eq_zero_iff, List.filter_eq_nil_iff,
+    decodeSat_lengths_iff (P := (· ≤ 3))]
+  constructor
+  · intro hf c hc
+    have := hf c hc
+    simp only [decide_eq_true_eq] at this
+    omega
+  · intro hf c hc
+    simp only [decide_eq_true_eq]
+    have := hf c hc
+    omega
+
+/-- 3SAT weakens to SAT, certifiedly: test the width, and send offenders to
+the fixed unsatisfiable no-instance `[[]]`. -/
+def sat3ToSatCertified : CertifiedReduction Concrete.SAT3 Concrete.SAT :=
+  CertifiedReduction.ofRestrict
+    (R := fun x ↦ ∀ c ∈ (decodeSat x).φ, c.length ≤ 3)
+    sat3Test sat3Test_eval_true [[]]
+    (fun h ↦ CNF.not_satisfiable_of_nil_mem (List.mem_singleton_self _) h)
 
 end Cert
 end Hardness

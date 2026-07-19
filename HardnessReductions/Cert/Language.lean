@@ -865,6 +865,18 @@ def boolNe : Code (.pair .bool .bool) .bool :=
 def cons (a : Code σ τ) (l : Code σ (.list τ)) : Code σ (.list τ) :=
   .comp (.pair (.comp a .listSingle) l) .listAppend
 
+/-- Applied addition: `natAdd` fed by two computed summands. Point-free index
+arithmetic is unreadable without the applied forms. -/
+def add (a b : Code σ .nat) : Code σ .nat := .comp (.pair a b) .natAdd
+
+/-- Applied multiplication. -/
+def mul (a b : Code σ .nat) : Code σ .nat := .comp (.pair a b) .natMul
+
+/-- The positions of a list, as a list of binary naturals: `l ↦ [0, 1, …]`.
+The language has no `range` primitive — positions are read off the
+enumeration, which is the only thing that can produce them. -/
+def indices : Code (.list τ) (.list .nat) := .comp .listEnum (.listMap .snd)
+
 /-- Keep-or-drop for the strict-prefix test: with an index `j` riding in the
 environment, an enumerated element `(a, i)` survives exactly when `i < j`. -/
 def prefixKeep : Code (.pair .nat (.pair τ .nat)) (.list (.pair τ .nat)) :=
@@ -944,6 +956,8 @@ example : (cons (σ := .pair (.list .nat) .nat) .snd .fst).eval ([2, 3], 1) = [1
 
 example : (powEnum (τ := .nat)).eval (4, [7, 8, 9]) = [(7, 1), (8, 4), (9, 16)] := by rfl
 
+example : (indices (τ := .nat)).eval [7, 8, 9] = [0, 1, 2] := by rfl
+
 example : natPair.eval (2, 5) = 27 := by rfl
 example : natPair.eval (5, 2) = 32 := by rfl
 
@@ -998,6 +1012,33 @@ theorem mem_cross_eval {σ τ : Ty} (l₁ : List σ.denote) (l₂ : List τ.deno
   · rintro ⟨h₁, h₂⟩
     exact ⟨l₂.map fun b ↦ (q.1, b), List.mem_map_of_mem h₁,
       List.mem_map_of_mem h₂⟩
+
+/-- `Code.add` adds. -/
+theorem add_eval {σ : Ty} (a b : Code σ .nat) (x : σ.denote) :
+    (Code.add a b).eval x = a.eval x + b.eval x := rfl
+
+/-- `Code.mul` multiplies. -/
+theorem mul_eval {σ : Ty} (a b : Code σ .nat) (x : σ.denote) :
+    (Code.mul a b).eval x = a.eval x * b.eval x := rfl
+
+/-- `Code.indices` lists the positions of its input. -/
+theorem indices_eval {τ : Ty} (l : List τ.denote) :
+    (Code.indices (τ := τ)).eval l = List.range l.length := by
+  have h : (Code.indices (τ := τ)).eval l = l.zipIdx.map Prod.snd := rfl
+  rw [h, List.zipIdx_map_snd, ← List.range_eq_range']
+
+/-- The length of a Cartesian product is the product of the lengths — which is
+how a certificate builds an element list of a *prescribed* size out of the
+lists it already has. -/
+theorem length_cross_eval {σ τ : Ty} (l₁ : List σ.denote) (l₂ : List τ.denote) :
+    ((Code.cross (σ := σ) (τ := τ)).eval (l₁, l₂)).length = l₁.length * l₂.length := by
+  have h : (Code.cross (σ := σ) (τ := τ)).eval (l₁, l₂) =
+      (l₁.map fun a ↦ l₂.map fun b ↦ (a, b)).flatten := rfl
+  have hmap : (l₁.map (List.length ∘ fun a ↦ l₂.map fun b ↦ (a, b)))
+      = l₁.map fun _ ↦ l₂.length :=
+    List.map_congr_left fun a _ ↦ by simp
+  rw [h, List.length_flatten, List.map_map, hmap, List.map_const', List.sum_replicate,
+    smul_eq_mul]
 
 /-- `Code.natPairEq` decides equality of index pairs. -/
 theorem natPairEq_eval_true (p q : ℕ × ℕ) :
