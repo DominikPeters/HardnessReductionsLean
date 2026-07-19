@@ -1,4 +1,5 @@
 import HardnessReductions.Logic.Sat.Encoding
+import HardnessReductions.Logic.MaxSat.Encoding
 import HardnessReductions.Logic.Sat3.FromSat.Adequacy
 import HardnessReductions.Logic.Nae3Sat.FromSat3.Adequacy
 
@@ -146,6 +147,32 @@ def nae3SatToConcrete : NAE_SAT3 ⟶ᵣ Concrete.NAE_SAT3 :=
 /-- Concrete NAE3SAT interprets back: definitional. -/
 def concreteToNae3Sat : Concrete.NAE_SAT3 ⟶ᵣ NAE_SAT3 :=
   ⟨decodeSat, fun _ ↦ Iff.rfl⟩
+
+/-! ## MAX 2SAT
+
+The counting entry needs one thing the others did not: the encode direction has
+to preserve a *number*, not merely the existence of a witness. It comes out the
+same length, because `CNF.maxSatAtLeast_relabel_of_injOn` was proved to exactly
+the shape `satLabel_injOn` supplies — the labelling separates the occurring
+variables, and the count sees nothing else. -/
+
+/-- Encode a bundled MAX SAT instance: encode the formula, keep the threshold. -/
+def encodeMaxSat (x : SatThresholdInstance) : MaxSatTy.denote :=
+  (encodeSat x.toSat, x.k)
+
+/-- MAX 2SAT is faithfully represented by its concrete encoding. -/
+def maxSat2ToConcrete : MAX_2SAT ⟶ᵣ Concrete.MAX_2SAT :=
+  ⟨encodeMaxSat, fun x ↦ by
+    rw [Concrete.maxSat2_iff]
+    change ((∀ c ∈ x.toSat.φ, c.length ≤ 2) ∧ x.toSat.φ.MaxSatAtLeast x.k) ↔ _
+    refine and_congr (forall_length_encodeSat (P := (· ≤ 2)) x.toSat).symm ?_
+    change _ ↔ (decodeCNF (encodeSat x.toSat)).MaxSatAtLeast x.k
+    rw [decodeCNF_encodeSat,
+      CNF.maxSatAtLeast_relabel_of_injOn (satLabel_injOn x.toSat)]⟩
+
+/-- Concrete MAX 2SAT interprets back: definitional. -/
+def concreteToMaxSat2 : Concrete.MAX_2SAT ⟶ᵣ MAX_2SAT :=
+  ⟨decodeMaxSat, fun _ ↦ Iff.rfl⟩
 
 /-! ## The loop, closed -/
 

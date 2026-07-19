@@ -55,6 +55,15 @@ theorem Literal.holds_not {σ : V → Bool} {l : Literal V} :
   unfold Literal.Holds
   cases hσ : σ l.var <;> cases l.polarity <;> simp [hσ]
 
+/-- A literal's negation: the same variable, the opposite polarity. -/
+def Literal.neg (l : Literal V) : Literal V := ⟨l.var, !l.polarity⟩
+
+/-- A negated literal holds exactly when the literal fails. -/
+@[simp] theorem Literal.holds_neg {σ : V → Bool} {l : Literal V} :
+    l.neg.Holds σ ↔ ¬l.Holds σ := by
+  unfold Literal.Holds Literal.neg
+  cases l.polarity <;> simp
+
 /-- Two literals conflict if they assert opposite polarities of one variable. -/
 def Literal.Conflicts (l₁ l₂ : Literal V) : Prop :=
   l₁.var = l₂.var ∧ l₁.polarity ≠ l₂.polarity
@@ -77,6 +86,19 @@ theorem Literal.Holds.not_conflicts {σ : V → Bool} {l₁ l₂ : Literal V}
 /-- A clause is satisfied if some literal in it holds. -/
 def Clause.Sat (σ : V → Bool) (c : Clause V) : Prop :=
   ∃ l ∈ c, l.Holds σ
+
+instance {σ : V → Bool} {c : Clause V} : Decidable (c.Sat σ) := by
+  unfold Clause.Sat
+  infer_instance
+
+/-- A one-literal clause is satisfied iff its literal holds. -/
+@[simp] theorem Clause.sat_singleton_iff {σ : V → Bool} {l : Literal V} :
+    Clause.Sat σ [l] ↔ l.Holds σ := by
+  constructor
+  · rintro ⟨l', hl', hh⟩
+    obtain rfl := List.mem_singleton.mp hl'
+    exact hh
+  · exact fun h ↦ ⟨l, List.mem_singleton_self _, h⟩
 
 /-- A two-literal clause is satisfied iff one of its literals holds. -/
 theorem Clause.sat_pair_iff {σ : V → Bool} {l₁ l₂ : Literal V} :
@@ -165,6 +187,18 @@ restriction. -/
 theorem CNF.width_relabel {f : V → W} {φ : CNF V} {n : ℕ} (h : ∀ c ∈ φ, c.length ≤ n) :
     ∀ c ∈ φ.relabel f, c.length ≤ n :=
   CNF.forall_length_relabel (P := (· ≤ n)).mpr h
+
+/-- Satisfaction of a relabeled clause is satisfaction under the assignment read
+through the relabeling. The counting form of `CNF.satisfiable_relabel_of_injOn`'s
+easy direction, and what makes `CNF.numSat` transport along a relabeling. -/
+theorem Clause.sat_map_relabel {f : V → W} {τ : W → Bool} (c : Clause V) :
+    Clause.Sat τ (c.map (Literal.relabel f)) ↔ Clause.Sat (fun v ↦ τ (f v)) c := by
+  constructor
+  · rintro ⟨l', hl', hh⟩
+    obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hl'
+    exact ⟨l, hl, hh⟩
+  · rintro ⟨l, hl, hh⟩
+    exact ⟨l.relabel f, List.mem_map_of_mem hl, hh⟩
 
 /-- Embed a literal into a sum variable type: `Literal.relabel Sum.inl` under
 another name, used by gadget constructions to inject a formula's original
