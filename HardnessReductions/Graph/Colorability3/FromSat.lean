@@ -1,5 +1,6 @@
 import Mathlib.Data.Fintype.Sigma
 import HardnessReductions.Graph.Colorability
+import HardnessReductions.Graph.EdgeList
 import HardnessReductions.Logic.Sat3
 
 /-!
@@ -186,12 +187,10 @@ theorem chainAt_eq (i : Fin φ.length) (j : ℕ) :
 
 /-! ## The edges
 
-The gadget is presented as an explicit edge list in one orientation;
-`SimpleGraph.fromRel` supplies symmetry and drops the diagonal. A list rather
-than a relation for three reasons: it is what the size-model discipline counts,
-it makes adjacency decidable by plain list membership, and it is the shape the
-certificate has to reproduce. `mem_colorEdges` names the families and is the
-only way any proof below looks at the list. -/
+The gadget is presented as an explicit edge list in one orientation and handed
+to `ofEdgeList` (`Graph/EdgeList.lean`), which supplies symmetry and drops the
+diagonal. `mem_colorEdges` names the families and is the only way any proof
+below looks at the list. -/
 
 /-- The edges of the colouring gadget, in one orientation. -/
 def colorEdges [DecidableEq V] (φ : CNF V) (vs : List V) :
@@ -244,17 +243,7 @@ theorem mem_colorEdges [DecidableEq V] (u w : ColVtx φ vs) :
 
 /-- The colouring gadget graph of `φ` over the variable list `vs`. -/
 def satColorGraph [DecidableEq V] (φ : CNF V) (vs : List V) : SimpleGraph (ColVtx φ vs) :=
-  SimpleGraph.fromRel fun u w ↦ (u, w) ∈ colorEdges φ vs
-
-/-- Adjacency is a membership test on a list of vertex pairs, so it is
-decidable. Not by the default route: list membership is decided through
-`LawfulBEq`, which instance search will not reach for a pair of `ColVtx`s even
-though `DecidableEq` is right there. Deciding the equivalent bounded
-existential instead needs only the decidable equality. -/
-instance colorEdgesDecidableRel [DecidableEq V] (φ : CNF V) (vs : List V) :
-    DecidableRel (fun u w : ColVtx φ vs ↦ (u, w) ∈ colorEdges φ vs) := fun u w ↦
-  decidable_of_iff (∃ p ∈ colorEdges φ vs, p = (u, w))
-    ⟨by rintro ⟨p, hp, rfl⟩; exact hp, fun h ↦ ⟨(u, w), h, rfl⟩⟩
+  ofEdgeList (colorEdges φ vs)
 
 instance [DecidableEq V] (φ : CNF V) (vs : List V) :
     DecidableRel (satColorGraph φ vs).Adj := by
@@ -265,12 +254,12 @@ instance [DecidableEq V] (φ : CNF V) (vs : List V) :
 theorem satColorGraph_adj [DecidableEq V] (u w : ColVtx φ vs) :
     (satColorGraph φ vs).Adj u w ↔
       u ≠ w ∧ ((u, w) ∈ colorEdges φ vs ∨ (w, u) ∈ colorEdges φ vs) :=
-  SimpleGraph.fromRel_adj _ _ _
+  ofEdgeList_adj _ u w
 
 /-- Building an adjacency: exhibit the edge in its stated orientation. -/
 theorem adj_of_mem_colorEdges [DecidableEq V] {u w : ColVtx φ vs}
     (hne : u ≠ w) (h : (u, w) ∈ colorEdges φ vs) : (satColorGraph φ vs).Adj u w :=
-  (satColorGraph_adj u w).mpr ⟨hne, Or.inl h⟩
+  adj_of_mem_ofEdgeList hne h
 
 /-! ## From an assignment to a colouring
 
