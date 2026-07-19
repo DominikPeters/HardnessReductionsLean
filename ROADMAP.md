@@ -6,7 +6,7 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-19.
 
-Current state: twenty problems and thirty-six reductions, **all of them
+Current state: twenty-one problems and thirty-seven reductions, **all of them
 certified end to end**, and every problem carries its representation pair
 (one `Representation.lean` per domain): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
@@ -34,29 +34,21 @@ problem once the domain's encoding exists.
    the first certificate that needs it, never speculatively — the same
    discipline that keeps the blanket theorem's induction tractable.
 
-## P1 — MAX 2SAT and SIMPLE MAX CUT: the first counting predicates
+## P1 — SIMPLE MAX CUT: counting, in graph form
 
-The route is Garey–Johnson–Stockmeyer's original two-step proof — the
-transformation [ND16] itself files — not the modern NAE3SAT one:
+MAX 2SAT landed (2026-07-19), bringing the catalog its first counting
+predicate — `CNF.numSat`, a `List.countP` — and the block-by-block toolkit
+that reasons about one (`Counting.lean`: an upper bound per block rejects
+junk, and a forcing step extracts the witness). The second step of
+Garey–Johnson–Stockmeyer's original proof remains. That route — the
+transformation [ND16] itself files — was chosen over the modern NAE3SAT one:
 Papadimitriou's construction needs parallel edges, which `SimpleGraph`
 decoding collapses, and repairing it for simple graphs re-derives GJS's
 ladder machinery anyway. (NAE3SAT stays; its natural descendant here is SET
-SPLITTING [SP4].) The obstacle in both steps is not the gadget but the
-*counting*: every catalog predicate so far only exhibits or bounds a set.
-Expect the mathematical layer to be the expensive half for once, and budget
-for it. Full text of the paper: `materials/gjs-1976/markdown.md`.
+SPLITTING [SP4].) The obstacle is not the gadget but the counting entangling
+with graph structure. Full text of the paper: `materials/gjs-1976/markdown.md`.
 
-1. **MAX 2SAT** [LO5] ← 3SAT (GJS Theorem 1.1, line 87): per source clause,
-   ten clauses over one fresh variable, threshold `7m` — a satisfied clause
-   admits exactly seven of its ten, an unsatisfied one at most six. The
-   catalog's first counting predicate ("at least `k` clauses satisfied",
-   which is `List.countP`) in the cheapest possible setting: counting on
-   lists, before it entangles with graph structure. The paper's WLOG — pad a
-   short clause by repeating a literal — is the one degree-bounded VERTEX
-   COVER already discharges positionally: give every clause three *slots* and
-   let a slot past the clause's width read its first literal again, keeping
-   the index type a rectangle (`STYLE.md`, "Building a gadget").
-2. **SIMPLE MAX CUT** [ND16 restriction] ← MAX 2SAT (GJS Theorem 1.2,
+1. **SIMPLE MAX CUT** [ND16 restriction] ← MAX 2SAT (GJS Theorem 1.2,
    line 98): `T`/`F` rails of `3p + 1` nodes joined completely
    bipartitely, a ladder of `3p + 1` disjoint 3-edge paths per variable,
    two or three clause edges; threshold `|A₁| + 2k`. The amplification
@@ -65,7 +57,11 @@ for it. Full text of the paper: `materials/gjs-1976/markdown.md`.
    plus counting, in its simplest graph form. Unit weights only, the
    weighted version waiting for a weights convention. Node families are
    ranges and edge families rectangles, so the certificate is `Code.cross`
-   shapes despite the quadratic size.
+   shapes despite the quadratic size. Note that the slot apparatus now sits
+   at domain level (`Logic/Slots.lean`, `Logic/Slots/Code.lean`) with two
+   clients, both at width three; this is the reduction that would want it at
+   width two, and so the one that decides whether the width becomes a
+   parameter or the file grows a second instantiation.
 
 ## P2 — the big constructions
 

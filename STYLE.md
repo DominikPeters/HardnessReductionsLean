@@ -52,6 +52,18 @@ hardness that was already proved, and the descendants (SIMPLE MAX CUT wants
 exactly three) would have to win it back. Say in the docstring why the two
 differ, since the next reader will wonder.
 
+**A counting predicate needs a counting twin of every transport lemma the
+entry already has.** Satisfiability is invariant under anything preserving
+*some* witness; a count is invariant only under maps preserving the counted
+objects one for one. So `CNF.numSat` could not reuse a single lemma of
+`Logic/Sat.lean` — `sat_congr`, `satisfiable_relabel_of_injOn` and the rest
+each needed a `numSat_…` counterpart (`Logic/MaxSat.lean`). Budget for that
+when adding the first counting entry of a domain: the twins are short, but
+there is one per transport lemma and the representation pair needs them all.
+The compensation is that relabeling now needs *no* injectivity to preserve the
+count (`numSat_relabel` is `List.countP_map`); injectivity comes back only for
+the threshold, where an assignment has to be transported the other way.
+
 **When an instance carries two functions on the same index set, carry one list
 of pairs, not two parallel lists.** Garey–Johnson's KNAPSACK has `s, v : U → ℕ`;
 two lists would represent that with a length agreement between them, which is a
@@ -157,7 +169,12 @@ Beyond that:
   gadget's index type stays a **rectangle** (`Fin p × Fin 3`). Rectangles
   number by mixed radix; sigma types need `finSigmaFinEquiv` and an occurrence
   enumeration in the concrete layer. Prefer the rectangle whenever the padding
-  is expressible positionally.
+  is expressible positionally. The apparatus is now shared
+  (`Logic/Slots.lean` + `Logic/Slots/Code.lean`), so a third client writes no
+  slot code at all: the interface is `sat_of_slotHolds` and
+  `exists_slotHolds_of_sat`, which is all a correctness proof needs on either
+  direction. It is fixed at width three because both current clients want
+  three; generalize when one wants two, not before.
 - **Guard junk with the threshold, not with the construction.** A minimization
   target whose objective has an *unconditional* lower bound (every vertex cover
   of the gadget has at least `5p` vertices, whatever the input formula looks
@@ -168,6 +185,36 @@ Beyond that:
   the empty clause and the over-wide clause — two junk shapes with no local
   repair between them. The tell that it applies: the lower-bound lemma needs no
   hypotheses (`le_card_of_isVertexCover`).
+
+  **The maximization mirror**: raise the threshold *above* an unconditional
+  *upper* bound. MAX 2SAT's `maxSatThreshold` is `7 * φ.length` when the widths
+  are in range and one more when they are not, and `numSat_le_seven_mul` — the
+  hypothesis-free upper bound — makes the raised threshold unreachable. Same
+  shape, opposite sign, and worth recognizing as the same trick: whenever the
+  objective admits a bound that does not look at the input, the guard is one
+  `if` in the threshold and one lemma, never a preprocessing pass.
+- **Abstract a fixed-size gadget to `Bool`, once, and then `by decide`.** The
+  ten clauses of the MAX 2SAT block depend on the input only through the truth
+  values of four literals, so `numSat_gadgetClauses` transfers the count to
+  `boolCount : Bool → Bool → Bool → Bool → ℕ` in a single `simp`, and every
+  fact about the gadget after that (`boolCount_le_seven`, `boolCount_dBit`,
+  `or_of_le_boolCount`) is a finite check over `Bool⁴` that `decide` closes in
+  a line. No later proof mentions a clause. The condition is that the gadget's
+  size be fixed and its behaviour depend only on literal values — which is what
+  "a gadget" usually means — and the payoff is that the paper's case analysis,
+  the part a human reader is asked to take on trust, becomes machine-checked
+  exhaustion. Name the winning assignment as a function (`dBit A B C`) rather
+  than existentially: the `decide` then proves an equation, not an `∃`.
+- **Count a `flatMap` block by block** (`Counting.lean`). The pattern has two
+  halves and both are needed. To reject junk: bound each block by the maximum
+  (`sum_map_le_mul_length`), so the total cannot reach a threshold set above
+  `length * max`. To extract a witness: from a total *at* `length * max`,
+  `eq_of_sum_map_ge` forces *every* block to the maximum, and the per-block
+  characterization then hands back the local data the source's proof reads off
+  (here: each clause is satisfied). Constructing the other direction is
+  `sum_map_const`. Stating these four over an arbitrary `g : α → ℕ` rather than
+  inline for `countP` is what made them reusable; expect any counting reduction
+  to want all four.
 - **Carry the position data the certificate will need.** The language has no
   prefix-sum scan, so a program cannot recover where a clause's block of
   occurrences starts. Anything a chained gadget needs to know about an
@@ -224,6 +271,13 @@ needed, so prove that and nothing more.
   keep gadget labels off the input's (`splitVar`). `CNF.satisfiable_relabel`
   and `CNF.width_relabel` transport everything else, so state the adequacy
   lemma "up to relabelling" rather than on the nose.
+  A gadget whose *output* is another formula is the cheapest certificate in the
+  library, and worth noticing as a class: there are no positions to number and
+  no coordinate bijection at all, only variables, and the shared doubling /
+  odd-label scheme names those with a parity argument. 3SAT → MAX 2SAT is
+  entirely `decodeCNF_formulaCode` — "the output *is* the mathematical formula
+  relabeled" — stated as a `map` image, with no disjunction over families to
+  bookkeep (`MaxSat/FromSat3/Adequacy.lean`).
 - For **structured element types** (sums/products of `Fin`, as in 3DM's
   `Ext`/`Slot`): a **positional numbering**, the set analogue of relabelling.
   Give the tags a mixed-radix number (`extIdx`, `slotIdx`), prove injectivity
@@ -337,7 +391,10 @@ fails in the backward direction.
   reading position `0` of the result is therefore exactly `List.getD` — which
   is how a program pads a short list to a fixed width (precedent: `padLit`).
   The one-element shape is then reused rather than unwrapped: an emitted clause
-  is the concatenation of three such lists.
+  is the concatenation of three such lists. When the *output* is a formula this
+  is the whole program — `listNth`'s result already **is** a clause, so
+  `slotClause` reads a slot and `Code.append` builds the two-literal clauses of
+  the MAX 2SAT gadget with nothing unwrapped anywhere.
 - **`listSum` is the missing `head`.** The language has no way to project a
   scalar out of a list, and `listNth` hands back a one-or-zero element list. For
   a *numeric* field that is not a problem: a singleton list of numbers is its
@@ -528,7 +585,20 @@ dependent proof mentions, and the fix is term mode.
   state list predicates Bool-natively with `List.all` and reason via
   `List.all_eq_true`.
 - `∀ a b c d : Fin 3, …` overruns `Decidable` synthesis — do `Fin` pigeonhole
-  through `.isLt` and `omega` (`fin3_pin`).
+  through `.isLt` and `omega` (`fin3_pin`). `∀ A B C D : Bool, …` is the
+  opposite: sixteen cases, and `decide` closes it instantly. That asymmetry is
+  the reason to abstract a gadget to `Bool` rather than to `Fin`.
+- `fin_cases` is *not available* — `Mathlib.Tactic.FinCases` is not imported by
+  this library's import surface. To case on a `Fin 3` variable, prove
+  `∀ u : Fin 3, u = 0 ∨ u = 1 ∨ u = 2` by `decide` and `rcases … with rfl | rfl
+  | rfl`.
+- `decide_or` and `decide_congr` do not exist under those names. When a goal
+  mixes `decide` with Boolean connectives, do not hunt for the projection
+  lemma — give `simp` the unfolding lemmas for the *definitions involved* and
+  let it converge (`numSat_gadgetClauses` is one `simp` over
+  `CNF.numSat`/`gadgetClauses`/`boolCount`/`countP_cons` plus the entry's own
+  `sat_singleton_iff`/`sat_pair_iff`). For `decide_congr` specifically, the
+  lemma wanted is `decide_eq_decide.mpr`.
 - `Code.branch` yields a *Bool*-conditioned `ite`; relating it to a `Prop` `ite`
   (a closed form like `next_val`) fails `rw`'s motive check on the `Decidable`
   instance. Split with `by_cases` and close each side by
@@ -546,6 +616,15 @@ dependent proof mentions, and the fix is term mode.
   (`Fintype.card_fin _`, plain `exact`) instead.
 - mathlib's `isClique_compl`/`isIndepSet_compl` take `G` explicitly, so
   dot-notation `.mp` fails on them — write `(isClique_compl G).mp`.
+- `rw` with a lemma whose statement quantifies over a *predicate*
+  (`CNF.forall_length_relabel`, with its `P : ℕ → Prop`) fails higher-order
+  unification: "did not find an occurrence of the pattern". Reach for the
+  specialized form when there is one (`CNF.width_relabel`) rather than
+  instantiating `P` by hand.
+- When a helper `have` must match a goal mentioning a `Fin` numeral, state it
+  *at the numeral* with an explicit type ascription (`(0 : Fin 3)`), not at
+  `⟨0, by omega⟩` with a trailing `rfl` to reconcile them. The two are defeq
+  and `rw` still refuses; restating is one line, chasing the mismatch is not.
 
 ## Adding a `Code` primitive
 

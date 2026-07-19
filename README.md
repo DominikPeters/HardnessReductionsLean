@@ -107,6 +107,7 @@ flowchart LR
     SAT3["3SAT"]
     OCC3["3SAT, clauses of length 2–3,<br>≤3 occurrences per variable"]
     NAE3["NOT-ALL-EQUAL 3SAT"]
+    M2SAT["MAX 2SAT"]
   end
   subgraph Graphs
     CLIQUE
@@ -147,6 +148,7 @@ flowchart LR
   SS --> PART
   SS --> KNAP
   SAT3 --> NAE3
+  SAT3 --> M2SAT
   SAT3 --> VCD3
   SAT --> COL3
   COL3 --> COL
@@ -167,6 +169,14 @@ flowchart LR
   standing in for the constant `false`). Its restriction is clause width
   *exactly* three, where 3SAT's is at most three: each entry states the
   sharpest restriction its own construction delivers.
+- **MAX 2SAT** ([`Logic/MaxSat.lean`](HardnessReductions/Logic/MaxSat.lean))
+  — hard from 3SAT (ten clauses of width at most two per source clause, over
+  one fresh variable; threshold seven per clause, since a satisfied source
+  clause admits exactly seven of its ten and an unsatisfied one at most six).
+  The catalog's first *counting* predicate: every entry before it asks whether
+  a set exists, this one asks how many clauses an assignment satisfies. The
+  width bound is what makes it hard rather than easy in the other direction —
+  asking whether *all* clauses of a 2CNF are satisfiable is 2SAT.
 - **CLIQUE** ([`Graph/Clique.lean`](HardnessReductions/Graph/Clique.lean)) —
   hard from SAT, from INDEPENDENT SET, from VERTEX COVER.
 - **INDEPENDENT SET** ([`Graph/IndepSet.lean`](HardnessReductions/Graph/IndepSet.lean))
@@ -239,7 +249,7 @@ flowchart LR
   — hard from SUBSET SUM (sizes and values both the given numbers, so the
   capacity bounds from above exactly what the goal bounds from below).
 
-Twenty problems and thirty-six reductions, all of them certified end to
+Twenty-one problems and thirty-seven reductions, all of them certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
@@ -356,9 +366,10 @@ prioritized queue. The standing themes:
   admitted so far). An operation is eligible exactly when its output size is
   bounded by the input's bit content, and it must carry its own case of the
   blanket theorem.
-- **More catalog entries and restrictions** — next up are MAX 2SAT and
-  SIMPLE MAX CUT (the catalog's first counting predicates) and HAMILTONIAN
-  CIRCUIT (the last member of Garey–Johnson's "six basic problems" the
-  catalog is missing), each unlocking appendix descendants of its own.
+- **More catalog entries and restrictions** — next up are SIMPLE MAX CUT
+  (carrying the counting predicate MAX 2SAT just introduced into graph
+  structure) and HAMILTONIAN CIRCUIT (the last member of Garey–Johnson's
+  "six basic problems" the catalog is missing), each unlocking appendix
+  descendants of its own.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.
