@@ -6,11 +6,11 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-19.
 
-Current state: eleven problems and eighteen reductions, **all eighteen
+Current state: twelve problems and twenty-one reductions, **all twenty-one
 certified end to end** — the certified subgraph reached the whole graph on
 2026-07-19 with the bounded-occurrence 3SAT certificates, and 3-DIMENSIONAL
-MATCHING landed with its certificate the same day. The standing milestone is
-to keep it that way as the catalog grows.
+MATCHING and EXACT COVER BY 3-SETS both landed with their certificates the same
+day. The standing milestone is to keep it that way as the catalog grows.
 
 ## How items are ordered
 
@@ -45,23 +45,19 @@ cooperates. Establishes the pattern for every future graph restriction
 
 Roughly in order:
 
-1. **EXACT COVER BY 3-SETS** [SP2] ← 3DM: near-one-liner now that 3DM has
-   landed, and the first client for the positional-numbering pattern of
-   `Matching3D/FromSat/Adequacy.lean` — `matching3D_iff_of_equiv` is already
-   the general renaming-invariance lemma such a certificate needs.
-2. **SET PACKING** [SP3] ← CLIQUE and **HITTING SET** [SP8] ← VERTEX COVER
+1. **SET PACKING** [SP3] ← CLIQUE and **HITTING SET** [SP8] ← VERTEX COVER
    (Karp): cheap, fill out `Sets/`; HITTING SET is SET COVER's dual, worth
    documenting the pairing.
-3. **NOT-ALL-EQUAL 3SAT** [LO3] ← 3SAT, then **SIMPLE MAX CUT** [ND16
+2. **NOT-ALL-EQUAL 3SAT** [LO3] ← 3SAT, then **SIMPLE MAX CUT** [ND16
    restriction] ← NAE3SAT: a new Logic entry plus the first genuinely
    quantitative graph problem, in the smallest dose (unit weights; the
    weighted version can wait for a weights convention).
-4. **GRAPH 3-COLORABILITY** [GT4] ← 3SAT: the certificate needs nothing new
+3. **GRAPH 3-COLORABILITY** [GT4] ← 3SAT: the certificate needs nothing new
    (graph → graph); the novelty is the problem statement (existence of a
    proper coloring — mathlib has `SimpleGraph.Coloring`).
-5. **CLIQUE COVER** [GT17] ← 3-COLORABILITY: complement construction; the
+4. **CLIQUE COVER** [GT17] ← 3-COLORABILITY: complement construction; the
    certified `complementCode` is reusable as-is.
-6. **KNAPSACK (0-1 decision form)** [MP9] ← SUBSET SUM: near-trivial filler;
+5. **KNAPSACK (0-1 decision form)** [MP9] ← SUBSET SUM: near-trivial filler;
    first two-list `Numbers/` instance type.
 
 ## P2 — the big constructions
@@ -77,8 +73,8 @@ Roughly in order:
 3. **UNDIRECTED HAMILTONIAN CIRCUIT** [GT37] ← directed (3-way vertex
    split), **HAMILTONIAN PATH** [GT39], **TSP** [ND22] ← HC (unit
    weights): all cheap once (2) lands.
-4. **STEINER TREE** [ND12] ← X3C: needs edge weights and
-   subtree/connectivity predicates (`SimpleGraph.Connected` exists).
+4. **STEINER TREE** [ND12] ← X3C (whose entry has landed): needs edge weights
+   and subtree/connectivity predicates (`SimpleGraph.Connected` exists).
 5. **3-PARTITION** [SP15] ← 3DM via 4-PARTITION (GJ §4.2). The numbers in
    the construction are polynomially bounded, so the reduction is honest in
    the bit-charged size model. The *strong* NP-hardness statement (hardness
@@ -91,10 +87,13 @@ Roughly in order:
 
 ## Engine and convenience features (each lands with its first client)
 
-- **Keep-or-drop as a combinator**: derived `Code.filterEnv` /
-  `Code.filterMapEnv` + spec lemmas, replacing the mapped-branch-plus-join
-  boilerplate now hand-rolled in several annexes. First client: any P1
-  certificate.
+- **Retrofit `Code.filterMapEnv`**: the combinator landed with the X3C
+  certificate (its sanitizer), together with `Code.filterEnv`, `Code.and`,
+  `Code.lt` and `Code.append`. The mapped-branch-plus-join boilerplate is
+  still hand-rolled in the older annexes (`goodEdges`, `starCode`,
+  `keepNth`/`laterEqKeep` in `Language.lean` itself); rewriting them on top of
+  the combinator is pure cleanup, worth doing when one of them is next
+  touched rather than as a flag-day change.
 - **New aggregates**, per the standing admission rule (output size bounded
   by input bit content; own case of the blanket theorem). Known-eligible
   candidate: `listProd` (product's bit length ≤ total bit content), whose

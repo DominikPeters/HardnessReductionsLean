@@ -193,6 +193,30 @@ that the target is hard.
   `ite` (a closed form like `next_val`) fails `rw`'s motive check on the
   `Decidable` instance. Split with `by_cases` and close each side by
   `if_pos (decide_eq_true h)` / `if_neg`.
+- **Sanitize when the tag space is smaller than the position space.** Junk
+  input that names nothing in the *source* instance can still name something
+  in the target: a 3DM index out of range for its own coordinate is often
+  still a position of the concatenated element list, so it would name a
+  spurious 3-set. Whenever the certificate's numbering is not onto the
+  target's positions from raw input alone, the program must filter first
+  (`goodEdges` is the older instance of the same obligation). The tell is that
+  the transport lemma's `↔` fails in the backward direction.
+- Environment-dependent filtering is `Code.filterMapEnv` / `Code.filterEnv`
+  (spec: `filterMapEnv_eval`, `mem_filterMapEnv_eval`) — do not hand-roll
+  `listMapEnv`-of-`branch`-then-`listJoin` again. Applied forms exist for the
+  common point-free noise too: `Code.add`, `Code.mul`, `Code.lt`, `Code.and`,
+  `Code.append`. Note the split: the *combinators* live in `namespace Code`,
+  their *spec lemmas* do not (`Code.filterMapEnv` but `mem_filterMapEnv_eval`).
+- A decoded instance's type fields are only *definitionally* `Fin _`
+  (`(decodeMatching3D x).W`), so `(t.1 : ℕ)` fails to elaborate and `rw` fails
+  its motive check on anything mentioning them. Ascribe the binder type in the
+  statement (`∃ t : Fin x.1.length × …, t ∈ (decode… x).triples ∧ …`) and close
+  with term-mode `Eq.trans`/`Iff.trans` rather than `rw`.
+- Every catalog entry whose elements a gadget will *tag* should ship a
+  renaming-invariance lemma next to the problem definition
+  (`matching3D_iff_of_equiv`, `exactCover3_iff_of_equiv`): it is what lets the
+  certificate transport a tagged construction onto positions, and it is
+  reusable by every later reduction into that problem.
 
 ### Adding a `Code` primitive
 

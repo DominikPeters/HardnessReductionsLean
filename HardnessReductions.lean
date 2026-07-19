@@ -44,6 +44,10 @@ import HardnessReductions.Sets.Matching3D.Encoding
 import HardnessReductions.Sets.Matching3D.FromSat
 import HardnessReductions.Sets.Matching3D.FromSat.Code
 import HardnessReductions.Sets.Matching3D.FromSat.Adequacy
+import HardnessReductions.Sets.ExactCover3
+import HardnessReductions.Sets.ExactCover3.Encoding
+import HardnessReductions.Sets.ExactCover3.FromMatching3D
+import HardnessReductions.Sets.ExactCover3.FromMatching3D.Certified
 import HardnessReductions.Numbers.Encoding
 import HardnessReductions.Numbers.SubsetSum
 import HardnessReductions.Numbers.SubsetSum.FromVertexCover
