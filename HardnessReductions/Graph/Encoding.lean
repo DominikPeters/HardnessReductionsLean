@@ -139,43 +139,20 @@ theorem keepGood_eval_true (n : ℕ) (q : ℕ × ℕ) :
     Nat.not_le, Nat.not_le]
   exact ⟨fun ⟨⟨h1, h2⟩, h3⟩ ↦ ⟨h1, h2, h3⟩, fun ⟨h1, h2, h3⟩ ↦ ⟨⟨h1, h2⟩, h3⟩⟩
 
-/-- Keep-or-drop for `keepGood`, in the filter-with-environment idiom: emit the
-singleton `[q]` when the keep-test passes, nothing otherwise (`listFilter`'s
-predicate cannot see the environment carrying the vertex count). -/
-def keepGoodOrDrop : Code (.pair .nat (.pair .nat .nat)) (.list (.pair .nat .nat)) :=
-  .branch keepGood (.comp .snd .listSingle) (.const (.list (.pair .nat .nat)) [])
-
 /-- The sanitized edge list: the raw edges that name genuine adjacencies of the
 decoded graph — in range and off the diagonal. Duplicates are *not* removed:
 they are harmless, and removing them would need an equality test against an
 accumulator. -/
 def goodEdges : Code GraphTy (.list (.pair .nat .nat)) :=
-  .comp (.pair gNumVertices gEdges) (.comp (.listMapEnv keepGoodOrDrop) .listJoin)
+  .comp (.pair gNumVertices gEdges) (Code.filterEnv keepGood)
 
 /-- Membership in `goodEdges`: exactly the raw edges that are in range and off
 the diagonal. -/
 theorem mem_goodEdges_eval (x : GraphTy.denote) (a b : ℕ) :
     (a, b) ∈ goodEdges.eval x ↔
       (a, b) ∈ x.2.1 ∧ a < x.1.length ∧ b < x.1.length ∧ a ≠ b := by
-  have h : goodEdges.eval x =
-      (x.2.1.map fun q ↦ if keepGood.eval (x.1.length, q) = true then [q] else []).flatten :=
-    rfl
-  rw [h, List.mem_flatten]
-  constructor
-  · rintro ⟨L, hL, hmem⟩
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hL
-    by_cases hk : keepGood.eval (x.1.length, q) = true
-    · rw [if_pos hk] at hmem
-      obtain rfl : (a, b) = q := List.mem_singleton.mp hmem
-      obtain ⟨h1, h2, h3⟩ := (keepGood_eval_true x.1.length (a, b)).mp hk
-      exact ⟨hq, h1, h2, h3⟩
-    · rw [if_neg hk] at hmem
-      simp at hmem
-  · rintro ⟨hmem, h1, h2, h3⟩
-    have hk : keepGood.eval (x.1.length, (a, b)) = true :=
-      (keepGood_eval_true x.1.length (a, b)).mpr ⟨h1, h2, h3⟩
-    exact ⟨[(a, b)], List.mem_map.mpr ⟨(a, b), hmem, by rw [if_pos hk]⟩,
-      List.mem_singleton.mpr rfl⟩
+  have h : goodEdges.eval x = (Code.filterEnv keepGood).eval (x.1.length, x.2.1) := rfl
+  rw [h, filterEnv_eval, List.mem_filter, keepGood_eval_true]
 
 /-- The spec of `goodEdges` phrased on a pair. -/
 theorem goodEdges_spec (x : GraphTy.denote) {p : ℕ × ℕ} (hp : p ∈ goodEdges.eval x) :

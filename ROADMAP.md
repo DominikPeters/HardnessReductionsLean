@@ -87,13 +87,6 @@ Roughly in order:
 
 ## Engine and convenience features (each lands with its first client)
 
-- **Retrofit `Code.filterMapEnv`**: the combinator landed with the X3C
-  certificate (its sanitizer), together with `Code.filterEnv`, `Code.and`,
-  `Code.lt` and `Code.append`. The mapped-branch-plus-join boilerplate is
-  still hand-rolled in the older annexes (`goodEdges`, `starCode`,
-  `keepNth`/`laterEqKeep` in `Language.lean` itself); rewriting them on top of
-  the combinator is pure cleanup, worth doing when one of them is next
-  touched rather than as a flag-day change.
 - **New aggregates**, per the standing admission rule (output size bounded
   by input bit content; own case of the blanket theorem). Known-eligible
   candidate: `listProd` (product's bit length ≤ total bit content), whose

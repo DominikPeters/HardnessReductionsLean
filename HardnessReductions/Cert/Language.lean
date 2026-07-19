@@ -903,11 +903,10 @@ def filterEnv {ε τ : Ty} (test : Code (.pair ε τ) .bool) :
     Code (.pair ε (.list τ)) (.list τ) :=
   filterMapEnv test .snd
 
-/-- Keep-or-drop for the strict-prefix test: with an index `j` riding in the
-environment, an enumerated element `(a, i)` survives exactly when `i < j`. -/
-def prefixKeep : Code (.pair .nat (.pair τ .nat)) (.list (.pair τ .nat)) :=
-  .branch (.comp (.comp (.pair .fst (.comp .snd .snd)) .natLe) .boolNot)
-    (.comp .snd .listSingle) (.const (.list (.pair τ .nat)) [])
+/-- The strict-prefix test: with an index `j` riding in the environment, an
+enumerated element `(a, i)` survives exactly when `i < j`. -/
+def prefixTest : Code (.pair .nat (.pair τ .nat)) .bool :=
+  .comp (.comp (.pair .fst (.comp .snd .snd)) .natLe) .boolNot
 
 /-- Tag each element of a list with its base-`b` place value:
 `(b, l) ↦ [(a₀, b ^ 0), (a₁, b ^ 1), …]`.
@@ -923,31 +922,29 @@ def powEnum : Code (.pair .nat (.list τ)) (.list (.pair τ .nat)) :=
       (.pair (.comp .snd .fst)
         (.comp (.pair (.comp .fst .fst)
                       (.comp (.pair (.comp .snd .snd) (.comp .fst .snd))
-                        (.comp (.listMapEnv prefixKeep) .listJoin)))
+                        (filterEnv prefixTest)))
           .natPowLen)))
 
 /-- Keep-at-position test: with an index `k` in the environment, an enumerated
 element `(a, i)` survives exactly when `i = k`. -/
-def keepNth : Code (.pair .nat (.pair τ .nat)) (.list (.pair τ .nat)) :=
-  .branch (.comp (.pair (.comp .snd .snd) .fst) .natEq)
-    (.comp .snd .listSingle) (.const (.list (.pair τ .nat)) [])
+def nthTest : Code (.pair .nat (.pair τ .nat)) .bool :=
+  .comp (.pair (.comp .snd .snd) .fst) .natEq
 
 /-- The element of a list at a position, as a one-element list — empty when
 the position is out of range. The language has no indexing primitive: the
 enumeration is filtered down to the wanted position instead. -/
 def listNth : Code (.pair (.list τ) .nat) (.list τ) :=
   .comp (.pair .snd (.comp .fst .listEnum))
-    (.comp (.comp (.listMapEnv keepNth) .listJoin) (.listMap .fst))
+    (.comp (filterEnv nthTest) (.listMap .fst))
 
-/-- Keep-or-drop for the later-equal test behind `dedupBy`: with the reference
-element `(a, p)` in the environment, an enumerated element `(b, i)` survives
-when it sits strictly later (`p < i`) and `eq` judges `b` equal to `a`. -/
-def laterEqKeep (eq : Code (.pair τ τ) .bool) :
-    Code (.pair (.pair τ .nat) (.pair τ .nat)) (.list (.pair τ .nat)) :=
-  .branch (.comp (.pair (.comp (.pair (.comp .fst .snd) (.comp .snd .snd)) natLt)
-                        (.comp (.pair (.comp .snd .fst) (.comp .fst .fst)) eq))
-             .boolAnd)
-    (.comp .snd .listSingle) (.const (.list (.pair τ .nat)) [])
+/-- The later-equal test behind `dedupBy`: with the reference element `(a, p)`
+in the environment, an enumerated element `(b, i)` survives when it sits
+strictly later (`p < i`) and `eq` judges `b` equal to `a`. -/
+def laterEqTest (eq : Code (.pair τ τ) .bool) :
+    Code (.pair (.pair τ .nat) (.pair τ .nat)) .bool :=
+  .comp (.pair (.comp (.pair (.comp .fst .snd) (.comp .snd .snd)) natLt)
+               (.comp (.pair (.comp .snd .fst) (.comp .fst .fst)) eq))
+    .boolAnd
 
 /-- Deduplication by an equality test, keeping *last* occurrences — exactly
 mathlib's `List.dedup` (`dedupBy_eval`). Keep-or-drop over the enumeration: a
@@ -955,15 +952,10 @@ position survives iff no later position holds an equal value. The language has
 no type-generic equality, so the test is a parameter (`natEq` for labels). -/
 def dedupBy (eq : Code (.pair τ τ) .bool) : Code (.list τ) (.list τ) :=
   .comp (.pair .listEnum .listEnum)
-    (.comp
-      (.listMapEnv
-        (.branch
-          (.comp (.pair (.comp (.comp (.pair .snd .fst)
-                     (.comp (.listMapEnv (laterEqKeep eq)) .listJoin)) .listLen)
-                   (.const .nat 0)) .natEq)
-          (.comp (.comp .snd .fst) .listSingle)
-          (.const (.list τ) [])))
-      .listJoin)
+    (filterMapEnv
+      (.comp (.pair (.comp (.comp (.pair .snd .fst) (filterEnv (laterEqTest eq))) .listLen)
+               (.const .nat 0)) .natEq)
+      (.comp .snd .fst))
 
 example : boolNe.eval (true, false) = true := by rfl
 example : boolNe.eval (true, true) = false := by rfl
@@ -1142,18 +1134,19 @@ theorem natPair_eval (a b : ℕ) : Code.natPair.eval (a, b) = Nat.pair a b := by
   · rw [if_pos ((natLt_eval_true a b).mpr hab), if_pos hab]
   · rw [if_neg (fun hc ↦ hab ((natLt_eval_true a b).mp hc)), if_neg hab]
 
-/-- The prefix filter behind `Code.powEnum`: keeping the elements of an
-enumerated list whose index is below `j`. -/
-theorem prefixKeep_map_flatten {τ : Ty} (j : ℕ) (L : List (Ty.denote (.pair τ .nat))) :
-    (L.map fun q ↦ (Code.prefixKeep (τ := τ)).eval (j, q)).flatten = L.filter fun q ↦ q.2 < j := by
-  rw [← flatten_map_ite_eq_filter]
-  refine congrArg List.flatten (List.map_congr_left fun q _ ↦ ?_)
-  have h : (Code.prefixKeep (τ := τ)).eval (j, q) =
-      if (!decide (j ≤ q.2)) = true then [q] else [] := rfl
-  rw [h]
-  by_cases hc : q.2 < j
-  · rw [if_pos (by simp [Nat.not_le.mpr hc]), if_pos (by simp [hc])]
-  · rw [if_neg (by simp [Nat.not_lt.mp hc]), if_neg (by simp [hc])]
+/-- `Code.prefixTest` decides the strict-prefix condition. -/
+theorem prefixTest_eval {τ : Ty} (j : ℕ) (q : Ty.denote (.pair τ .nat)) :
+    (Code.prefixTest (τ := τ)).eval (j, q) = decide (q.2 < j) := by
+  have h : (Code.prefixTest (τ := τ)).eval (j, q) = !decide (j ≤ q.2) := rfl
+  rw [h, ← decide_not, decide_eq_decide]
+  exact Nat.not_le
+
+/-- The prefix filter behind `Code.powEnum`: the elements of an enumerated list
+whose index is below `j`. -/
+theorem prefixTest_filterEnv_eval {τ : Ty} (j : ℕ) (L : List (Ty.denote (.pair τ .nat))) :
+    (Code.filterEnv (Code.prefixTest (τ := τ))).eval (j, L) = L.filter fun q ↦ q.2 < j := by
+  rw [filterEnv_eval]
+  exact congrArg (fun p ↦ List.filter p L) (funext fun q ↦ prefixTest_eval j q)
 
 /-- Counting the entries of `range m` below `j`. -/
 theorem countP_range_lt (j : ℕ) : ∀ m : ℕ, ((List.range m).countP fun i ↦ i < j) = min j m
@@ -1224,11 +1217,11 @@ theorem dedupBy_eval {τ : Ty} [DecidableEq τ.denote] {eq : Code (.pair τ τ) 
 theorem powEnum_eval {τ : Ty} (b : ℕ) (l : List τ.denote) :
     (Code.powEnum (τ := τ)).eval (b, l) = l.zipIdx.map fun p ↦ (p.1, b ^ p.2) := by
   have h : (Code.powEnum (τ := τ)).eval (b, l) =
-      l.zipIdx.map fun p ↦ (p.1, b ^ ((l.zipIdx.map fun q ↦
-        (Code.prefixKeep (τ := τ)).eval (p.2, q)).flatten).length) := rfl
+      l.zipIdx.map fun p ↦ (p.1, b ^
+        ((Code.filterEnv (Code.prefixTest (τ := τ))).eval (p.2, l.zipIdx)).length) := rfl
   rw [h]
   refine List.map_congr_left fun p hp ↦ ?_
-  rw [prefixKeep_map_flatten, length_filter_zipIdx_lt,
+  rw [prefixTest_filterEnv_eval, length_filter_zipIdx_lt,
     Nat.min_eq_left (le_of_lt (mem_zipIdx_bounds hp).2)]
 
 end Cert

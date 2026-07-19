@@ -50,37 +50,26 @@ theorem touchTest_eval_true (p : ℕ) (t : (ℕ × ℕ) × ℕ) :
   have h : touchTest.eval (p, t) = (decide (t.1.1 = p) || decide (t.1.2 = p)) := rfl
   rw [h, Bool.or_eq_true, decide_eq_true_iff, decide_eq_true_iff]
 
-/-- Keep-or-drop for `touchTest`, in the filter-with-environment idiom: emit the
-edge's index when it touches `p`, nothing otherwise. -/
-def touchOrDrop : Code (.pair .nat (.pair (.pair .nat .nat) .nat)) (.list .nat) :=
-  .branch touchTest (.comp (.comp .snd .snd) .listSingle) (.const (.list .nat) [])
-
 /-- The *star* of a vertex position `p` against an edge list (environment): the
-list of indices of the edges incident to `p`. -/
+list of indices of the edges incident to `p` — the enumerated edges filtered by
+`touchTest`, each mapped to its index. -/
 def starCode : Code (.pair (.list (.pair .nat .nat)) .nat) (.list .nat) :=
-  .comp (.pair .snd (.comp .fst .listEnum)) (.comp (.listMapEnv touchOrDrop) .listJoin)
+  .comp (.pair .snd (.comp .fst .listEnum))
+    (Code.filterMapEnv touchTest (.comp .snd .snd))
 
 /-- Membership in the star of `p`: the indices of the edges incident to `p`. -/
 theorem mem_starCode_eval (es : List (ℕ × ℕ)) (p e : ℕ) :
     e ∈ starCode.eval (es, p) ↔ ∃ q : ℕ × ℕ, es[e]? = some q ∧ (q.1 = p ∨ q.2 = p) := by
   have h : starCode.eval (es, p) =
-      (es.zipIdx.map fun t ↦ if touchTest.eval (p, t) = true then [t.2] else []).flatten := rfl
-  rw [h, List.mem_flatten]
+      (Code.filterMapEnv touchTest (.comp .snd .snd)).eval (p, es.zipIdx) := rfl
+  rw [h, mem_filterMapEnv_eval]
   constructor
-  · rintro ⟨L, hL, hmem⟩
-    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hL
-    by_cases hk : touchTest.eval (p, t) = true
-    · rw [if_pos hk] at hmem
-      obtain rfl : e = t.2 := List.mem_singleton.mp hmem
-      rw [List.mem_zipIdx_iff_getElem?] at ht
-      exact ⟨t.1, ht, (touchTest_eval_true p t).mp hk⟩
-    · rw [if_neg hk] at hmem
-      simp at hmem
+  · rintro ⟨t, ht, hk, rfl⟩
+    rw [List.mem_zipIdx_iff_getElem?] at ht
+    exact ⟨t.1, ht, (touchTest_eval_true p t).mp hk⟩
   · rintro ⟨q, hq, hor⟩
-    have hk : touchTest.eval (p, (q, e)) = true := (touchTest_eval_true p (q, e)).mpr hor
-    refine ⟨[e], List.mem_map.mpr ⟨(q, e), ?_, by rw [if_pos hk]⟩, List.mem_singleton_self _⟩
-    rw [List.mem_zipIdx_iff_getElem?]
-    exact hq
+    exact ⟨(q, e), List.mem_zipIdx_iff_getElem?.mpr hq,
+      (touchTest_eval_true p (q, e)).mpr hor, rfl⟩
 
 /-- The ground-element list: one (ignored) label per sanitized edge, so that
 the ground set has exactly one element per edge position. -/

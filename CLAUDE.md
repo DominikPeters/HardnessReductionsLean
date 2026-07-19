@@ -207,6 +207,10 @@ that the target is hard.
   common point-free noise too: `Code.add`, `Code.mul`, `Code.lt`, `Code.and`,
   `Code.append`. Note the split: the *combinators* live in `namespace Code`,
   their *spec lemmas* do not (`Code.filterMapEnv` but `mem_filterMapEnv_eval`).
+  A few annexes still hand-roll the idiom (`keepOrDrop`, `isolatedKeepOrDrop`,
+  `keepVar`, `keepEq`) — those are leftovers, not the pattern to copy; their
+  spec proofs already route through `flatten_map_ite_eq_*`, so converting them
+  buys nothing but diff.
 - A decoded instance's type fields are only *definitionally* `Fin _`
   (`(decodeMatching3D x).W`), so `(t.1 : ℕ)` fails to elaborate and `rw` fails
   its motive check on anything mentioning them. Ascribe the binder type in the
