@@ -10,11 +10,13 @@ Current state: seventeen problems and thirty-three reductions, **all of them
 certified end to end**. The certified subgraph is again the whole graph: GRAPH
 K-COLORABILITY and GRAPH 3-COLORABILITY landed with their mathematical layer
 only on 2026-07-19 and acquired their certificates the same day. The standing
-milestone is that the two graphs coincide; keep it that way. The graph domain
-additionally carries its representation theorems (2026-07-19,
-`Graph/Representation.lean`): every abstract graph problem provably
-interreduces with its concrete encoding, so certified conclusions transfer to
-the abstract problems by composition. The remaining domains are queued below.
+milestone is that the two graphs coincide; keep it that way. Every problem
+additionally carries its representation theorems (2026-07-19, one
+`Representation.lean` per domain): every abstract problem provably interreduces
+with its concrete encoding, so certified conclusions transfer to the abstract
+problems by composition, across domains as well as within one. That debt is
+closed; keep new entries landing with their representation pair too, which is
+one line per problem once the domain's encoding exists.
 
 ## How items are ordered
 
@@ -87,16 +89,6 @@ Roughly in order:
   by input bit content; own case of the blanket theorem). Known-eligible
   candidate: `listProd` (product's bit length ≤ total bit content), whose
   client would be SUBSET PRODUCT [SP14].
-- **Representation theorems for the remaining domains** (Logic, Sets,
-  Numbers). The pattern is fixed by the graph domain
-  (`Graph/Representation.lean`, 2026-07-19; STYLE.md § Representation
-  theorems): one noncomputable encode per domain, one round-trip
-  correspondence lemma, then one pair per problem through its entry's
-  renaming-invariance lemma — writing the missing invariance lemmas at
-  their entries first. SAT next (variable relabeling;
-  `CNF.satisfiable_relabel` may already carry the content), then the set
-  systems (SetSystemInstance, 3DM, X3C — the `_iff_of_equiv` lemmas exist),
-  then numbers (lists of naturals; the equiv is on positions).
 - **Macro frontend** (`for`/`when`/`emit` elaborating to point-free
   `Code`): the biggest ergonomics lever, deliberately deferred until the
   annex corpus is large enough to dictate the surface language. Revisit

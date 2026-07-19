@@ -288,6 +288,43 @@ decoder by theorem rather than by inspection.
   representation file. INDEPENDENT SET's was derived from CLIQUE's by
   complementation (`exists_indepSet_iff_of_equiv`), cheaper than mirroring
   the proof.
+- **If the bundled carrier has no `Fintype`, ask for injectivity only where
+  the instance can see it.** A `SatInstance` carries `DecidableEq` and nothing
+  else, so there is *no* injection `x.V → ℕ` to encode with; only the finitely
+  many variables that occur need labels, and the labelling is injective on
+  those alone. Generalize the domain's transport lemmas to `Set.InjOn f
+  φ.vars` (`CNF.satisfiable_relabel_of_injOn`,
+  `CNF.forall_varOccs_relabel_le`) and keep the globally-injective versions as
+  one-line corollaries — gadget certificates, whose naming maps are injective
+  outright, then need no changes at all. Note the reflection direction gets
+  harder, not just the statement: `CNF.forall_varOccs_relabel_le` needs both
+  "an unused label is counted zero times" and "an absent variable is", so that
+  neither side can hide an excess from the other.
+- **If the encoding cannot express every bundled instance, weaken the
+  invariance lemma — never add a well-formedness predicate.** X3C names an
+  available set by three element indices, so `encodeExactCover3` must drop
+  every set of another size. The fix is to strengthen the entry's invariance
+  lemma to require correspondence *only on the sets the question can use*
+  (`exactCover3_iff_of_equiv_card3`, hypothesis restricted to `S.card = 3`).
+  This is where the library's promise-free discipline pays: because `card = 3`
+  sits in the question rather than on the instance type, the gap is closed by
+  a theorem instead of by a predicate infecting the domain.
+- **Take both length proofs as explicit arguments** in the round-trip lemma
+  when the invariance lemma's hypothesis carries a transported one
+  (`hlen ▸ hi`). Proofs are irrelevant, but the *statement* has to elaborate;
+  `mem_encodeSetSystem_family x i hi _ u` then applies whatever term the
+  invariance lemma happens to carry.
+- The degenerate domains are worth writing anyway. `Numbers/` has no carrier
+  type at all, so encode is a repackaging, the round trips are `rfl`, and the
+  encodings are outright *bijections* — state all four `rfl`s as named
+  theorems. What they record is where the other domains' work went: the
+  representation theorem is a *naming* problem, and it only exists when the
+  bundled instance has something abstract to name.
+- **The best closing example is cross-domain.** The pairs of two domains
+  compose (`vertexCoverToConcrete.comp (vcToSetCoverCertified.toReduction.comp
+  concreteToSetCover) : VERTEX_COVER ⟶ᵣ SET_COVER`), which is the claim the
+  layer exists to support — end-to-end, abstract source to abstract target,
+  with nothing but a certificate in between.
 
 ## Tactic failure modes
 
@@ -299,7 +336,12 @@ dependent proof mentions, and the fix is term mode.
 
 - `rw` with `decodeGraph`/`Ty.denote`-flavored iff lemmas can fail at instance
   transparency; fall back to term-mode `Iff.trans` chains, `change`, or a
-  closing `exact Iff.rfl`.
+  closing `exact Iff.rfl`. The tell is a "not type-correct under the
+  `instances` transparency level" note naming a `Ty.denote` projection: the
+  domain's type code is a `def` (`SetSystemTy`, `GraphTy`) rather than an
+  `abbrev`, so `.1`/`.2` do not reduce for `rw`'s unifier though they do for
+  `exact`. Pull the step out as a `have … : _ ↔ _ := by rw [decoder lemma];
+  exact (membership lemma) _ _`, then `rw` with that.
 - Lemmas of the shape `(∀ i : Fin l.length, p l[i]) ↔ ∀ a ∈ l, p a` are
   higher-order and `rw` will not match them — apply them with the predicate
   given explicitly (`(forall_getElem_iff_forall_mem _ fun S ↦ …).trans`).

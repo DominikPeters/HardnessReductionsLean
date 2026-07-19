@@ -76,8 +76,10 @@ back ([`Graph/Representation.lean`](HardnessReductions/Graph/Representation.lean
 Composing through such a pair turns a certified reduction between concrete
 problems into the reduction between the abstract ones, so a degenerate
 decoder cannot hide: what the certified pipeline proves about the abstract
-problems is a theorem, not a reading of the decoder. The graph domain carries
-its representation theorems; the remaining domains are queued.
+problems is a theorem, not a reading of the decoder. **Every problem in the
+catalog carries its representation pair**, one `Representation.lean` per
+domain, and the pairs of different domains compose — VERTEX COVER → SET COVER
+is recovered abstract-to-abstract with nothing but certificates in between.
 
 **The deferred bridge.** What this library does not contain is a theorem
 connecting the cost model to a machine model of polynomial time — mathlib does
@@ -261,11 +263,10 @@ are deliberately tracked as distinct objects, and they currently coincide;
 keeping them equal is the standing milestone, so a new entry lands with its
 certificate or acquires one before the next entry starts. The certified graph
 is closed under composition, because certified reductions compose — the
-certificate of a composite is the composite program. The graph entries
-additionally carry their representation theorems
-([`Graph/Representation.lean`](HardnessReductions/Graph/Representation.lean)):
-each abstract graph problem reduces to its concrete encoding and back, so the
-certified pipeline's conclusions transfer to the abstract problems by
+certificate of a composite is the composite program. Every entry additionally
+carries its representation theorems (`<Domain>/Representation.lean`, all four
+domains): each abstract problem reduces to its concrete encoding and back, so
+the certified pipeline's conclusions transfer to the abstract problems by
 composition.
 
 ## What exactly is proven
@@ -293,9 +294,8 @@ Not proven, by design:
 - the adequacy of the cost model, which is a design judgment enforced by
   discipline rather than by a theorem. The discipline is spelled out below,
   so it can be audited. The adequacy of the *encodings* used to sit on this
-  list too; the representation layer is removing it, domain by domain — for
-  the graph problems it is now the theorem pair of
-  [`Graph/Representation.lean`](HardnessReductions/Graph/Representation.lean).
+  list too, and no longer does: for every problem in the catalog it is now the
+  theorem pair of its domain's `Representation.lean`.
 
 ## Size discipline
 
@@ -381,8 +381,5 @@ prioritized queue. The standing themes:
   3-DIMENSIONAL MATCHING's and EXACT COVER BY 3-SETS' descendants,
   HAMILTONIAN CIRCUIT (the last member of Garey–Johnson's "six basic problems"
   the catalog is missing), and degree-bounded "hard even if" variants.
-- **Representation theorems for the remaining domains** (Logic, Sets,
-  Numbers), completing for every entry what the graph domain now has: the
-  abstract problem and its concrete encoding provably interreducible.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.
