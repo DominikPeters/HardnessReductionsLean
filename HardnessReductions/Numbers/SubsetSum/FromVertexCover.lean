@@ -27,6 +27,12 @@ to `2`, but cannot rescue an uncovered digit `0`.
 The construction needs `k ≤ |V|` (a small cover must be inflated to exactly
 `k` vertices); instances with `k ≥ |V|` are trivial yes-instances of VERTEX
 COVER and are sent to the trivial yes-instance `⟨[], 0⟩` of SUBSET SUM.
+
+The certificate is in `FromVertexCover/Code.lean` and
+`FromVertexCover/Adequacy.lean`. The base-4 digit arithmetic below is stated
+over abstract digit families `Fin m → ℕ` and is reused there verbatim; the
+combinatorics is redone on concrete instances, because a concrete edge list
+may contain duplicates and so has no bijection with `edgeSet`.
 -/
 
 namespace Hardness
@@ -293,8 +299,9 @@ end Construction
 /-- The SUBSET SUM instance produced from a graph-threshold instance (valid
 case `k ≤ |V|`): the weights of all vertex and edge items, listed in the order
 of `Fintype.equivFin`, with target `k * 4 ^ m + ∑ j, 2 * 4 ^ j`. Noncomputable
-because enumerating an abstract `Fintype` requires choice; the eventual `Code`
-certificate will operate on concretely encoded instances instead. -/
+because enumerating an abstract `Fintype` requires choice; the `Code`
+certificate operates on concretely encoded instances instead, where the
+enumeration is the edge list itself. -/
 noncomputable def vertexCoverSubsetSumInstance (x : GraphThresholdInstance) :
     SubsetSumInstance where
   nums := List.ofFn fun i : Fin (Fintype.card (x.V ⊕ ↥x.G.edgeSet)) ↦

@@ -13,8 +13,9 @@ Selections are therefore formulated as finsets of *indices* into the list,
 never as sublists or subsets of values.
 
 Hardness proof (in `SubsetSum/`): from VERTEX COVER (`FromVertexCover.lean`,
-the base-4 digit construction). The concrete encoding of SUBSET SUM instances
-lives in `Numbers/Encoding.lean`.
+the base-4 digit construction; certified in `FromVertexCover/Code.lean` and
+`FromVertexCover/Adequacy.lean`). The concrete encoding of SUBSET SUM
+instances lives in `Numbers/Encoding.lean`.
 -/
 
 namespace Hardness
