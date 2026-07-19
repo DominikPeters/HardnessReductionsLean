@@ -70,6 +70,14 @@ that the target is hard.
 ## Conventions
 
 - Namespace everything under `Hardness`.
+- `ROADMAP.md` is the prioritized work queue: delete items when they land,
+  and distill any new style lessons into this file at the same time.
+- Reduction arrows are `→` in docstrings and README prose; ASCII `->` only
+  in commit messages.
+- Commit discipline for multi-front batches: engine extensions first, then
+  one commit per certificate, then wiring (root imports + README +
+  CLAUDE.md). A promotion into a shared file must move the definition and
+  all its use-sites in the same commit, so every commit builds.
 - Problems are SCREAMING_SNAKE (`CLIQUE`, `INDEPENDENT_SET`, `VERTEX_COVER`,
   `SAT`) — complexity-theory convention, deliberate deviation from mathlib
   style.
@@ -97,7 +105,14 @@ that the target is hard.
   `VcToDomSetCode`), reopening it after the top-level program definition when
   later lemmas mention it. Only program-qualified names live at
   `Hardness.Cert` level — this is what prevents clashes under parallel
-  authoring (two subagents once both defined `touchTest`).
+  authoring (two subagents once both defined `touchTest`). The same rule
+  governs `Adequacy.lean`: naming maps, closed-form spec lemmas, and
+  unbundled-data combinatorics go inside the program namespace (`open` it
+  once at the top; additions made later in the file are still visible
+  through that `open`), leaving only the final correctness theorem, the
+  `CertifiedReduction`, and the closing `example` at `Hardness.Cert` level
+  (precedents: `Split3Code`, `VcToSubsetSumCode`;
+  `Clique/FromSat/Adequacy.lean` predates the rule).
 - Generic material must not hide in annexes: derived combinators go in the
   derived-combinators section of `Cert/Language.lean` (`Code.cross`,
   `Code.cons`), encodings/decoders/accessors/`Concrete.*` problems in the

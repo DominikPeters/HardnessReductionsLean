@@ -240,7 +240,8 @@ published at <https://dominikpeters.github.io/HardnessReductionsLean/>.
 
 ## Roadmap
 
-The library is a growing prototype. On the near-term list:
+The library is a growing prototype; [`ROADMAP.md`](ROADMAP.md) keeps the
+prioritized queue. The standing themes:
 
 - **Aggregation in `Code`.** The language deliberately has no general fold —
   an unrestricted fold would break the once-and-for-all polynomial theorem,
@@ -252,7 +253,10 @@ The library is a growing prototype. On the near-term list:
   SUBSET SUM. Further aggregates will be admitted on the same terms: an
   operation is eligible exactly when its output size is bounded by the input's
   bit content, and it must carry its own case of the blanket theorem.
-- **More catalog entries and restrictions** — 3-DIMENSIONAL MATCHING,
-  HAMILTONIAN CYCLE, degree-bounded and other "hard even if" variants.
+- **More catalog entries and restrictions** — next up are certifying the
+  two remaining uncertified edges (the bounded-occurrence 3SAT hardness
+  proofs), then 3-DIMENSIONAL MATCHING and HAMILTONIAN CIRCUIT, the two
+  members of Garey–Johnson's "six basic problems" the catalog is still
+  missing, and degree-bounded "hard even if" variants.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.
