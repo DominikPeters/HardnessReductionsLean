@@ -1,8 +1,9 @@
-import HardnessReductions.Cert.Language
+import HardnessReductions.Cert.Bridge
 import HardnessReductions.Graph.Clique
 import HardnessReductions.Graph.IndepSet
 import HardnessReductions.Graph.VertexCover
 import HardnessReductions.Graph.DominatingSet
+import HardnessReductions.Graph.Colorability
 
 /-!
 # Concrete encoding of graph instances
@@ -238,7 +239,57 @@ def VERTEX_COVER : Problem GraphTy.denote :=
 def DOMINATING_SET : Problem GraphTy.denote :=
   Hardness.DOMINATING_SET.comap decodeGraph
 
+/-- GRAPH K-COLORABILITY on concrete graph instances. The threshold field of
+the decoded instance carries the number of colours, so the same `decodeGraph`
+serves — the `SetSystemInstance` situation, one encoding for several questions
+about one Garey–Johnson instance. -/
+def GRAPH_COLORABILITY : Problem GraphTy.denote :=
+  Hardness.GRAPH_COLORABILITY.comap decodeGraph
+
+/-- GRAPH 3-COLORABILITY on concrete graph instances. -/
+def GRAPH_3_COLORABILITY : Problem GraphTy.denote :=
+  Hardness.GRAPH_3_COLORABILITY.comap decodeGraph
+
+/-- Unfolding of `Concrete.GRAPH_3_COLORABILITY`: the threshold read off the
+concrete instance, and colourability of the decoded graph. -/
+theorem graph3Colorability_iff (y : GraphTy.denote) :
+    GRAPH_3_COLORABILITY y ↔ y.2.2 = 3 ∧ (decodeGraph y).G.Colorable y.2.2 :=
+  Iff.rfl
+
 end Concrete
+
+/-! ### Certified weakening of the palette restriction
+
+3-COLORABILITY is a `Problem.restrict`ion of K-COLORABILITY on the same
+instance type, so weakening it is `CertifiedReduction.ofRestrict` with a
+program deciding the palette size. It lives here rather than in any one annex
+because every reduction *from* 3-COLORABILITY composes through it — the same
+situation, and the same placement, as `sat3ToSatCertified`. -/
+
+/-- The palette test: does the instance ask for exactly three colours? -/
+def color3Test : Code GraphTy .bool :=
+  .comp (.pair gThreshold (.const .nat 3)) .natEq
+
+theorem color3Test_eval_true (y : GraphTy.denote) :
+    color3Test.eval y = true ↔ (decodeGraph y).k = 3 := by
+  have h : color3Test.eval y = decide (y.2.2 = 3) := rfl
+  rw [h, decide_eq_true_iff]
+  exact Iff.rfl
+
+/-- A fixed no-instance of K-COLORABILITY: one vertex, no edges, no colours. -/
+def noColorGraph : GraphTy.denote := ([0], ([], 0))
+
+theorem not_colorability_noColorGraph : ¬ Concrete.GRAPH_COLORABILITY noColorGraph := by
+  intro h
+  exact (SimpleGraph.colorable_zero_iff.mp h).elim ⟨0, Nat.zero_lt_one⟩
+
+/-- 3-COLORABILITY weakens to K-COLORABILITY, certifiedly: test the palette
+size, and send offenders to the fixed no-instance. -/
+def threeColorToColorabilityCertified :
+    CertifiedReduction Concrete.GRAPH_3_COLORABILITY Concrete.GRAPH_COLORABILITY :=
+  CertifiedReduction.ofRestrict
+    (R := fun y ↦ (decodeGraph y).k = 3)
+    color3Test color3Test_eval_true noColorGraph not_colorability_noColorGraph
 
 end Cert
 end Hardness
