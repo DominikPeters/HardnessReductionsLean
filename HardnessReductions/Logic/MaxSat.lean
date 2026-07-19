@@ -30,7 +30,7 @@ lemma of `Logic/Sat.lean` needs its counting twin, proved here:
 The catalog entry is the width-two restriction, `MAX_2SAT` (Garey–Johnson
 [LO5]); unrestricted `MAX_SAT` is here only as the problem it restricts, since
 the appendix gives it no entry of its own. Hardness of MAX 2SAT: from 3SAT
-(`MaxSat2/FromSat3.lean`).
+(`MaxSat/FromSat3.lean`).
 -/
 
 namespace Hardness
@@ -126,7 +126,7 @@ The width bound is what makes the problem hard rather than trivial in the
 opposite direction: deciding whether *all* clauses of a 2CNF can be satisfied is
 2SAT, which is easy, so the counting is doing all the work.
 
-Hardness proof (in `MaxSat2/`): from 3SAT (`FromSat3.lean`, ten clauses per
+Hardness proof (in `MaxSat/`): from 3SAT (`FromSat3.lean`, ten clauses per
 source clause; certified in `FromSat3/Code.lean` and `FromSat3/Adequacy.lean`). -/
 def MAX_2SAT : Problem SatThresholdInstance :=
   MAX_SAT.restrict fun x ↦ ∀ c ∈ x.φ, c.length ≤ 2

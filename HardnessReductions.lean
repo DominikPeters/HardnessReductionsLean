@@ -7,6 +7,7 @@ import HardnessReductions.Logic.Sat
 import HardnessReductions.Logic.Sat.Encoding
 import HardnessReductions.Logic.MaxSat
 import HardnessReductions.Logic.MaxSat.Encoding
+import HardnessReductions.Logic.MaxSat.FromSat3
 import HardnessReductions.Logic.Slots
 import HardnessReductions.Logic.Slots.Code
 import HardnessReductions.Logic.Sat3

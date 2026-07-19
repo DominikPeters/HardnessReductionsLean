@@ -54,6 +54,18 @@ theorem sum_map_le_mul_length {l : List α} {g : α → ℕ} {m : ℕ}
     have hl := ih fun b hb ↦ h b (List.mem_cons_of_mem _ hb)
     omega
 
+/-- The total when every block contributes the same amount — the companion of
+`eq_of_sum_map_ge`, used on the constructing side of a reduction where each
+block is built to attain `m` exactly. -/
+theorem sum_map_const {l : List α} {g : α → ℕ} {m : ℕ}
+    (h : ∀ a ∈ l, g a = m) : (l.map g).sum = l.length * m := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    rw [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul,
+      h a List.mem_cons_self, ih fun b hb ↦ h b (List.mem_cons_of_mem _ hb)]
+    omega
+
 /-- **The forcing step**: a family whose blocks each contribute at most `m`, and
 whose total reaches `m` per block, has *every* block contributing exactly `m`.
 This is what turns "the threshold is met" into a statement about each source
