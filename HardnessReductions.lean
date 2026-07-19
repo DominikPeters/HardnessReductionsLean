@@ -42,6 +42,7 @@ import HardnessReductions.Graph.VertexCover.FromIndepSet
 import HardnessReductions.Graph.VertexCover.FromIndepSet.Certified
 import HardnessReductions.Graph.VertexCover.FromSat
 import HardnessReductions.Graph.VertexCover.FromSat.Certified
+import HardnessReductions.Graph.VertexCover.BoundedDegree
 import HardnessReductions.Graph.Colorability
 import HardnessReductions.Graph.Colorability3.FromSat
 import HardnessReductions.Graph.Colorability3.FromSat.Code

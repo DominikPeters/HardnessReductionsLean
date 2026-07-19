@@ -134,6 +134,19 @@ noncomputable def vertexCoverToConcrete : VERTEX_COVER ⟶ᵣ Concrete.VERTEX_CO
 def concreteToVertexCover : Concrete.VERTEX_COVER ⟶ᵣ VERTEX_COVER :=
   ⟨decodeGraph, fun _ ↦ Iff.rfl⟩
 
+/-- Degree-bounded VERTEX COVER is faithfully represented by its concrete
+encoding: the restriction's side condition transfers by renaming invariance of
+the degree bound, the yes-instance condition by that of the cover. -/
+noncomputable def vertexCoverDeg3ToConcrete :
+    VERTEX_COVER_DEG3 ⟶ᵣ Concrete.VERTEX_COVER_DEG3 :=
+  ⟨encodeGraph, fun x ↦ and_congr
+    (forall_degree_le_iff_of_equiv (encodeEquiv x) (encodeGraph_adj x) 3)
+    (exists_vertexCover_iff_of_equiv (encodeEquiv x) (encodeGraph_adj x) x.k)⟩
+
+/-- Concrete degree-bounded VERTEX COVER interprets back: definitional. -/
+def concreteToVertexCoverDeg3 : Concrete.VERTEX_COVER_DEG3 ⟶ᵣ VERTEX_COVER_DEG3 :=
+  ⟨decodeGraph, fun _ ↦ Iff.rfl⟩
+
 /-- DOMINATING SET is faithfully represented by its concrete encoding. -/
 noncomputable def dominatingSetToConcrete : DOMINATING_SET ⟶ᵣ Concrete.DOMINATING_SET :=
   ⟨encodeGraph, fun x ↦

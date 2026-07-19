@@ -2,6 +2,7 @@ import HardnessReductions.Cert.Bridge
 import HardnessReductions.Graph.Clique
 import HardnessReductions.Graph.IndepSet
 import HardnessReductions.Graph.VertexCover
+import HardnessReductions.Graph.VertexCover.BoundedDegree
 import HardnessReductions.Graph.DominatingSet
 import HardnessReductions.Graph.Colorability
 import HardnessReductions.Graph.CliqueCover
@@ -382,6 +383,11 @@ def INDEPENDENT_SET : Problem GraphTy.denote :=
 def VERTEX_COVER : Problem GraphTy.denote :=
   Hardness.VERTEX_COVER.comap decodeGraph
 
+/-- VERTEX COVER on graphs of maximum degree at most three, on concrete graph
+instances. -/
+def VERTEX_COVER_DEG3 : Problem GraphTy.denote :=
+  Hardness.VERTEX_COVER_DEG3.comap decodeGraph
+
 /-- DOMINATING SET on concrete graph instances. -/
 def DOMINATING_SET : Problem GraphTy.denote :=
   Hardness.DOMINATING_SET.comap decodeGraph
@@ -400,6 +406,15 @@ def GRAPH_3_COLORABILITY : Problem GraphTy.denote :=
 /-- GRAPH CLIQUE COVER on concrete graph instances. -/
 def GRAPH_CLIQUE_COVER : Problem GraphTy.denote :=
   Hardness.GRAPH_CLIQUE_COVER.comap decodeGraph
+
+/-- Unfolding of `Concrete.VERTEX_COVER_DEG3`: the degree bound on the decoded
+graph, and a cover within the threshold read off the concrete instance. -/
+theorem vertexCoverDeg3_iff (y : GraphTy.denote) :
+    VERTEX_COVER_DEG3 y ↔
+      (∀ v : (decodeGraph y).V, (decodeGraph y).G.degree v ≤ 3) ∧
+        ∃ s : Finset (decodeGraph y).V,
+          (decodeGraph y).G.IsVertexCover ↑s ∧ s.card ≤ (decodeGraph y).k :=
+  Iff.rfl
 
 /-- Unfolding of `Concrete.GRAPH_3_COLORABILITY`: the threshold read off the
 concrete instance, and colourability of the decoded graph. -/
