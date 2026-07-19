@@ -96,13 +96,11 @@ for a cost model designed to be honest (see the size discipline below).
 Reductions are filed under their **target** problem — each is a proof that the
 target is hard. Solid arrows are direct constructions, ✓ marks reductions
 certified in the `Code` layer, and dotted arrows are one-line compositions.
-Seven further edges exist in the library but are omitted from the picture to
-keep it readable — SAT → INDEPENDENT SET, SAT → VERTEX COVER, SAT → HITTING
-SET, SAT → SET PACKING, SAT → CLIQUE COVER, VERTEX COVER → CLIQUE, and the
-weakening 3SAT → SAT — and all seven are certified: the first six are
-composites of certified
-reductions, and the weakening is an instance of
-`CertifiedReduction.ofRestrict` (its width test is a program).
+Eight further edges exist in the library but are omitted from the picture to
+keep it readable: seven one-line composites (six with source SAT, plus
+VERTEX COVER → CLIQUE) and the weakening 3SAT → SAT. All eight are certified —
+composites of certified reductions are certified, and the weakening is an
+instance of `CertifiedReduction.ofRestrict` (its width test is a program).
 
 ```mermaid
 flowchart LR
@@ -165,23 +163,17 @@ flowchart LR
 - **SAT** ([`Logic/Sat.lean`](HardnessReductions/Logic/Sat.lean)) — the root
   of the catalog.
 - **3SAT** ([`Logic/Sat3.lean`](HardnessReductions/Logic/Sat3.lean)) — hard
-  from SAT ✓ (clause splitting; the certificate builds the chain by
-  enumerating clause positions, since `Code` cannot recurse, and realizes the
-  tagged chain variables as odd labels).
+  from SAT ✓ (clause splitting along a chain of fresh variables).
 - **3SAT with clauses of length 2 or 3 and at most 3 occurrences per
   variable** ([`Logic/Sat3/BoundedOcc.lean`](HardnessReductions/Logic/Sat3/BoundedOcc.lean))
-  — hard from SAT ✓ and from 3SAT ✓ (the certificate's deduplication is a
-  last-occurrence filter, its implication cycles a branch-and-successor
-  enumeration, and the occurrence bound needs no counting at all — it holds
-  for every output by construction). Length-2 clauses are essential: by
+  — hard from SAT ✓ and from 3SAT ✓ (one fresh variable per occurrence,
+  linked by an implication cycle). Length-2 clauses are essential: by
   Tovey's theorem, the exactly-length-3 variant is always satisfiable.
 - **NOT-ALL-EQUAL 3SAT** ([`Logic/Nae3Sat.lean`](HardnessReductions/Logic/Nae3Sat.lean))
   — hard from 3SAT ✓ (one fresh variable per clause plus one global variable
-  standing in for the constant `false`; the certificate's padding is the
-  language's `getD`, built by appending a default to the one-element list
-  `Code.listNth` returns). Its restriction is clause width *exactly* three,
-  where 3SAT's is at most three: each entry states the sharpest restriction its
-  own construction delivers.
+  standing in for the constant `false`). Its restriction is clause width
+  *exactly* three, where 3SAT's is at most three: each entry states the
+  sharpest restriction its own construction delivers.
 - **CLIQUE** ([`Graph/Clique.lean`](HardnessReductions/Graph/Clique.lean)) —
   hard from SAT ✓, from INDEPENDENT SET ✓, from VERTEX COVER ✓.
 - **INDEPENDENT SET** ([`Graph/IndepSet.lean`](HardnessReductions/Graph/IndepSet.lean))
@@ -189,9 +181,7 @@ flowchart LR
 - **VERTEX COVER** ([`Graph/VertexCover.lean`](HardnessReductions/Graph/VertexCover.lean))
   — hard from INDEPENDENT SET ✓, from SAT ✓.
 - **DOMINATING SET** ([`Graph/DominatingSet.lean`](HardnessReductions/Graph/DominatingSet.lean))
-  — hard from VERTEX COVER ✓ (edge-vertex gadget; the certificate redoes the
-  argument directly on concrete graphs, since duplicate edges rule out
-  transporting the abstract one).
+  — hard from VERTEX COVER ✓ (edge-vertex gadget).
 - **GRAPH K-COLORABILITY** and **GRAPH 3-COLORABILITY**
   ([`Graph/Colorability.lean`](HardnessReductions/Graph/Colorability.lean),
   [`Graph/Colorability3/FromSat.lean`](HardnessReductions/Graph/Colorability3/FromSat.lean),
@@ -200,36 +190,25 @@ flowchart LR
   — 3-COLORABILITY is hard from SAT ✓, and hence from 3SAT ✓; K-COLORABILITY is
   hard from 3-COLORABILITY by weakening ✓ (a program tests the palette size, as
   the 3SAT → SAT weakening tests clause width). The two problems ask different
-  questions of one Garey–Johnson instance (a graph and a number, the number
-  being the palette size), so they share `GraphThresholdInstance` and its
-  encoding, and 3-COLORABILITY is the `k = 3` restriction, promoted to its own
-  entry as 3SAT is. The construction is the palette gadget: a `T`/`F`/`B`
-  triangle names the three colours, a polarity pair per variable *is* the
-  assignment, and a chain of OR components per clause checks it. Unusually for
-  this reduction it starts from *unrestricted* SAT: seeding each clause's chain
-  at a fresh vertex forced to `F`'s colour, instead of at the clause's first
-  literal, makes clauses of every width — including the empty clause, which
-  completes the palette to a `K₄` — uniform, with no width restriction and no
-  case split. The chain is described positionally rather than recursively,
-  which is what lets the certificate be a straight-line enumeration: the
-  occurrence list carries each occurrence's position within its clause and its
-  clause's width, so "opens the chain" and "closes it" are arithmetic rather
-  than a prefix-sum scan the language cannot express. Occurrences form a
-  *sigma* of `Fin`s rather than a rectangle — clauses differ in width — so the
-  numbering is mathlib's `finSigmaFinEquiv` rather than a mixed radix, and its
-  injectivity comes free.
+  questions of one Garey–Johnson instance — a graph and a number, the number
+  read as the palette size — so they share `GraphThresholdInstance`, and
+  3-COLORABILITY is the `k = 3` restriction, promoted to its own entry as 3SAT
+  is. The construction is the palette gadget: a `T`/`F`/`B` triangle names the
+  three colours, a polarity pair per variable *is* the assignment, and a chain
+  of OR components per clause checks it. Unusually for this reduction it starts
+  from *unrestricted* SAT: seeding each clause's chain at a fresh vertex forced
+  to `F`'s colour makes clauses of every width — including the empty clause,
+  which completes the palette to a `K₄` — uniform, with no width restriction
+  and no case split.
 - **CLIQUE COVER** ([`Graph/CliqueCover.lean`](HardnessReductions/Graph/CliqueCover.lean))
   — hard from K-COLORABILITY ✓ (complementation), and hence from
   3-COLORABILITY ✓ and SAT ✓. Garey–Johnson call it PARTITION INTO CLIQUES
   [GT15]; it is the third catalog entry asking a question of the graph-plus-
   number instance. A clique of `Gᶜ` is an independent set of `G`, so splitting
-  `Gᶜ` into `k` cliques is colouring `G` with `k` colours — both halves are
-  already in mathlib (`isIndepSet_compl`, `partitionable_iff_colorable`), so
-  the reduction has no combinatorial content and the certificate is the
-  `complementCode` program the INDEPENDENT SET ↔ CLIQUE pair already uses.
-  The predicate is *defined* as a partition into cliques rather than as
-  `Gᶜ.Colorable k`: defining it the second way would make the reduction true
-  by definition and prove nothing.
+  `Gᶜ` into `k` cliques is colouring `G` with `k` colours. The predicate is
+  *defined* as a partition into cliques rather than as `Gᶜ.Colorable k`:
+  defining it the second way would make the reduction true by definition and
+  prove nothing.
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
   — hard from VERTEX COVER ✓ (cover the edges by vertex stars).
 - **HITTING SET** ([`Sets/HittingSet.lean`](HardnessReductions/Sets/HittingSet.lean))
@@ -240,37 +219,24 @@ flowchart LR
 - **SET PACKING** ([`Sets/SetPacking.lean`](HardnessReductions/Sets/SetPacking.lean))
   — hard from INDEPENDENT SET ✓ and from CLIQUE ✓. The construction is the
   *same* vertex-star system that SET COVER uses, read the other way round: two
-  distinct vertices are non-adjacent exactly when their stars are disjoint. In
-  the certificate layer it is literally the same program serving both, as
-  `complementCode` serves both complementation reductions. Composed with
-  complementation, CLIQUE → SET PACKING is Karp's original reduction, whose
-  ground elements are the non-edges.
+  distinct vertices are non-adjacent exactly when their stars are disjoint.
+  Composed with complementation, CLIQUE → SET PACKING is Karp's original
+  reduction, whose ground elements are the non-edges.
 - **3-DIMENSIONAL MATCHING** ([`Sets/Matching3D.lean`](HardnessReductions/Sets/Matching3D.lean))
   — hard from SAT ✓ and from 3SAT ✓ (Garey–Johnson's truth-setting /
   satisfaction-testing / garbage-collection construction, the catalog's first
-  genuinely multi-part gadget). The certificate numbers the gadget's tagged
-  elements in mixed radix and shows the numbering is a *bijection* onto the
-  positions of the element lists; 3DM is invariant under renaming its three
-  coordinate sets, so that transports the whole construction.
+  genuinely multi-part gadget).
 - **EXACT COVER BY 3-SETS** ([`Sets/ExactCover3.lean`](HardnessReductions/Sets/ExactCover3.lean))
   — hard from 3-DIMENSIONAL MATCHING ✓, and hence from SAT ✓ and 3SAT ✓ (merge
   the three coordinate sets into a disjoint union; the sets are automatically
   3-element because the three coordinates land in three different summands).
-  The certificate realizes that disjoint union as the *concatenation* of the
-  three element lists, and has to sanitize: an index out of range for its own
-  coordinate names no triple of the source instance, but may still be a
-  position of the concatenation, so it would otherwise name a spurious 3-set.
 - **SUBSET SUM** ([`Numbers/SubsetSum.lean`](HardnessReductions/Numbers/SubsetSum.lean))
-  — hard from VERTEX COVER ✓ (Karp's base-4 digit construction; the
-  certificate assigns one digit position per *occurrence* in the edge list,
-  since concrete inputs may repeat an edge).
+  — hard from VERTEX COVER ✓ (Karp's base-4 digit construction).
 - **PARTITION** ([`Numbers/Partition.lean`](HardnessReductions/Numbers/Partition.lean))
   — hard from SUBSET SUM ✓.
 - **KNAPSACK** ([`Numbers/Knapsack.lean`](HardnessReductions/Numbers/Knapsack.lean))
   — hard from SUBSET SUM ✓ (sizes and values both the given numbers, so the
-  capacity bounds from above exactly what the goal bounds from below). Sizes
-  and values ride as one list of pairs, not two parallel lists, which is what
-  keeps the encoding junk-free.
+  capacity bounds from above exactly what the goal bounds from below).
 
 Nineteen problems and thirty-five reductions, all of them certified end to
 end. The
@@ -309,9 +275,9 @@ Not proven, by design:
   deferred bridge above);
 - the adequacy of the cost model, which is a design judgment enforced by
   discipline rather than by a theorem. The discipline is spelled out below,
-  so it can be audited. The adequacy of the *encodings* used to sit on this
-  list too, and no longer does: for every problem in the catalog it is now the
-  theorem pair of its domain's `Representation.lean`.
+  so it can be audited. (The adequacy of the *encodings* is deliberately not
+  on this list: for every problem in the catalog it is the theorem pair of its
+  domain's `Representation.lean`.)
 
 ## Size discipline
 
@@ -386,16 +352,14 @@ prioritized queue. The standing themes:
 - **Aggregation in `Code`.** The language deliberately has no general fold —
   an unrestricted fold would break the once-and-for-all polynomial theorem,
   since accumulators can grow exponentially. Instead, bounded aggregates are
-  added one at a time, each paying for its own case of the polynomial theorem.
-  Two have landed: `listSum` (its output's bit length is bounded by the list's
-  total bit content), which certifies SUBSET SUM → PARTITION, and
-  length-indexed exponentiation `natPowLen`, which certifies VERTEX COVER →
-  SUBSET SUM. Further aggregates will be admitted on the same terms: an
-  operation is eligible exactly when its output size is bounded by the input's
-  bit content, and it must carry its own case of the blanket theorem.
-- **More catalog entries and restrictions** — next up are the rest of
-  3-DIMENSIONAL MATCHING's and EXACT COVER BY 3-SETS' descendants,
-  HAMILTONIAN CIRCUIT (the last member of Garey–Johnson's "six basic problems"
-  the catalog is missing), and degree-bounded "hard even if" variants.
+  added one at a time, each paying for its own case of the polynomial theorem
+  (`listSum` and the length-indexed exponentiation `natPowLen` are the two
+  admitted so far). An operation is eligible exactly when its output size is
+  bounded by the input's bit content, and it must carry its own case of the
+  blanket theorem.
+- **More catalog entries and restrictions** — next up are SIMPLE MAX CUT from
+  NAE3SAT, degree-bounded "hard even if" variants, and HAMILTONIAN CIRCUIT
+  (the last member of Garey–Johnson's "six basic problems" the catalog is
+  missing), each unlocking appendix descendants of its own.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.
