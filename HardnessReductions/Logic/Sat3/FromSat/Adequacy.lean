@@ -193,19 +193,26 @@ theorem split3Code_eval_relabel (x : SatTy.denote) :
   rw [hphi]
   exact splitClauseCode_eval_relabel _ ⟨k, by omega⟩ x[k]
 
+/-- Satisfiability tracks through the program — junk inputs included. -/
+theorem split3Code_sat_iff (x : SatTy.denote) :
+    (decodeCNF (split3Code.eval x)).Satisfiable ↔ (decodeCNF x).Satisfiable := by
+  rw [split3Code_eval_relabel, CNF.satisfiable_relabel (splitVar_injective _)]
+  exact (satisfiable_split3_iff _).symm
+
+/-- The program's outputs are 3-CNFs — junk inputs included. -/
+theorem split3Code_width (x : SatTy.denote) :
+    ∀ c ∈ decodeCNF (split3Code.eval x), c.length ≤ 3 := by
+  rw [split3Code_eval_relabel]
+  exact CNF.width_relabel (split3_width _)
+
 /-- Correctness of the certificate: the program is a SAT → 3SAT reduction on
 concrete instances. -/
 theorem split3Code_correct (x : SatTy.denote) :
     Concrete.SAT x ↔ Concrete.SAT3 (split3Code.eval x) := by
-  have hkey := split3Code_eval_relabel x
-  have hsat : (decodeCNF (split3Code.eval x)).Satisfiable ↔ (decodeCNF x).Satisfiable := by
-    rw [hkey, CNF.satisfiable_relabel (splitVar_injective _)]
-    exact (satisfiable_split3_iff _).symm
-  have hwidth : ∀ c ∈ decodeCNF (split3Code.eval x), c.length ≤ 3 := by
-    rw [hkey]
-    exact CNF.width_relabel (split3_width _)
   rw [Concrete.sat_iff, Concrete.sat3_iff]
-  exact ⟨fun hx ↦ ⟨(decodeSat_width_iff _).mp hwidth, hsat.mpr hx⟩, fun hy ↦ hsat.mp hy.2⟩
+  exact ⟨fun hx ↦ ⟨(decodeSat_width_iff _).mp (split3Code_width x),
+      (split3Code_sat_iff x).mpr hx⟩,
+    fun hy ↦ (split3Code_sat_iff x).mp hy.2⟩
 
 /-- SAT → 3SAT, certified. -/
 def split3Certified : CertifiedReduction Concrete.SAT Concrete.SAT3 where

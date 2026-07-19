@@ -61,6 +61,28 @@ def comp (r : CertifiedReduction P Q) (s : CertifiedReduction Q R) :
   code := .comp r.code s.code
   correct x := (r.correct x).trans (s.correct _)
 
+/-- Weakening a restriction, certified: with a program deciding the side
+condition and a fixed no-instance to send offenders to, `P.restrict R`
+reduces to `P` — `Reduction.ofRestrict` at the certificate level. The
+decidability that `ofRestrict` demands of the promise sharpens, here, into
+*computability by a program of the builder language*. -/
+def ofRestrict {R : σ.denote → Prop} (d : Code σ .bool)
+    (hd : ∀ x, d.eval x = true ↔ R x) (x₀ : σ.denote) (hx₀ : ¬P x₀) :
+    CertifiedReduction (P.restrict R) P where
+  code := .branch d .id (.const σ x₀)
+  correct x := by
+    by_cases hR : R x
+    · have he : (Code.branch d .id (.const σ x₀)).eval x = x := by
+        change (if d.eval x = true then x else x₀) = x
+        rw [if_pos ((hd x).mpr hR)]
+      rw [he]
+      exact and_iff_right hR
+    · have he : (Code.branch d .id (.const σ x₀)).eval x = x₀ := by
+        change (if d.eval x = true then x else x₀) = x₀
+        rw [if_neg fun hc ↦ hR ((hd x).mp hc)]
+      rw [he]
+      exact iff_of_false (fun hc ↦ hR hc.1) hx₀
+
 /-- The free lunch: a certified reduction's map has polynomially bounded cost
 and output size, with no per-reduction proof obligation. -/
 theorem cost_size_le (r : CertifiedReduction P Q) :

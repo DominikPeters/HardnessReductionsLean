@@ -50,16 +50,23 @@ def decodeCNF (x : SatTy.denote) : CNF ℕ := x.map (List.map litOf)
 theorem decodeSat_φ (x : SatTy.denote) : (decodeSat x).φ = decodeCNF x := rfl
 
 /-- Clause widths are visible on the concrete instance: decoding maps clauses
-to clauses of the same length. -/
-theorem decodeSat_width_iff {n : ℕ} (x : SatTy.denote) :
-    (∀ c ∈ decodeCNF x, c.length ≤ n) ↔ ∀ c ∈ x, c.length ≤ n := by
+to clauses of the same length, so any property of the widths transfers. -/
+theorem decodeSat_lengths_iff {P : ℕ → Prop} (x : SatTy.denote) :
+    (∀ c ∈ decodeCNF x, P c.length) ↔ ∀ c ∈ x, P c.length := by
   constructor
   · intro h c hc
     simpa using h (c.map litOf) (List.mem_map_of_mem hc)
   · intro h c hc
     obtain ⟨d, hd, rfl⟩ :=
       List.mem_map.mp (show c ∈ x.map (List.map litOf) from hc)
-    exact le_of_eq_of_le (List.length_map (as := d) (f := litOf)) (h d hd)
+    rw [List.length_map]
+    exact h d hd
+
+/-- Clause widths are visible on the concrete instance: decoding maps clauses
+to clauses of the same length. -/
+theorem decodeSat_width_iff {n : ℕ} (x : SatTy.denote) :
+    (∀ c ∈ decodeCNF x, c.length ≤ n) ↔ ∀ c ∈ x, c.length ≤ n :=
+  decodeSat_lengths_iff (P := (· ≤ n)) x
 
 /-! ### The label scheme of gadget certificates
 
@@ -108,6 +115,17 @@ together with the width bound, read off the concrete clause list. -/
 theorem sat3_iff (x : SatTy.denote) :
     SAT3 x ↔ (∀ c ∈ x, c.length ≤ 3) ∧ (decodeCNF x).Satisfiable :=
   and_congr_left' (decodeSat_width_iff x)
+
+/-- Unfolding of `Concrete.SAT3_OCC3`: the width window `[2, 3]` read off the
+concrete clause list, the occurrence bound and satisfiability on the decoded
+formula. -/
+theorem sat3occ3_iff (x : SatTy.denote) :
+    SAT3_OCC3 x ↔
+      ((∀ c ∈ x, 2 ≤ c.length ∧ c.length ≤ 3)
+        ∧ ∀ v, (decodeCNF x).varOccs v ≤ 3)
+      ∧ (decodeCNF x).Satisfiable :=
+  and_congr_left' (and_congr_left'
+    (decodeSat_lengths_iff (P := fun m ↦ 2 ≤ m ∧ m ≤ 3) x))
 
 end Concrete
 

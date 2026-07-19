@@ -105,6 +105,11 @@ def Literal.relabel (f : V → W) (l : Literal V) : Literal W :=
 def CNF.relabel (f : V → W) (φ : CNF V) : CNF W :=
   φ.map (List.map (Literal.relabel f))
 
+/-- Relabeling distributes over concatenation. -/
+theorem CNF.relabel_append (f : V → W) (φ₁ φ₂ : CNF V) :
+    (φ₁ ++ φ₂).relabel f = φ₁.relabel f ++ φ₂.relabel f :=
+  List.map_append ..
+
 /-- Relabeling changes no clause widths: any property of the widths holds of
 the relabeled formula iff it holds of the original. -/
 theorem CNF.forall_length_relabel {f : V → W} {φ : CNF V} {P : ℕ → Prop} :
