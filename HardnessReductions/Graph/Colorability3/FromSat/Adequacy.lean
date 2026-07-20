@@ -208,9 +208,6 @@ theorem length_vertsCode (x : SatTy.denote) :
 
 /-! ### The occurrence pass, entry by entry -/
 
-theorem gadAt_eval (r : ℕ) (vs : List ℕ) (q : EOccPosTy.denote) :
-    (gadAt r).eval (vs, q) = gadN vs.length q.2 r := rfl
-
 theorem litPos_eval (vs : List ℕ) (q : EOccPosTy.denote) :
     litPos.eval (vs, q) = varN (varSlot vs q.1.2.2.1).1 q.1.2.2.2 := by
   have h : litPos.eval (vs, q)

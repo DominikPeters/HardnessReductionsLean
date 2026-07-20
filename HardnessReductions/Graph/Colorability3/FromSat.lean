@@ -282,10 +282,7 @@ theorem chainVal_succ {σ : V → Bool} {φ : CNF V} {i : Fin φ.length} {j : �
     (h : j < (φ[i.1]'i.isLt).length) :
     chainVal σ φ i (j + 1) =
       (chainVal σ φ i j || decide (((φ[i.1]'i.isLt)[j]'h).Holds σ)) := by
-  have ht : (φ[i.1]'i.isLt).take (j + 1) =
-      (φ[i.1]'i.isLt).take j ++ [(φ[i.1]'i.isLt)[j]'h] := by
-    rw [List.take_add_one, List.getElem?_eq_getElem h]; rfl
-  rw [chainVal, chainVal, ht, List.any_append]
+  rw [chainVal, chainVal, List.take_succ_eq_append_getElem h, List.any_append]
   simp
 
 /-- A clause's chain ends carrying exactly whether the clause is satisfied. -/
@@ -618,8 +615,8 @@ theorem exists_holds_of_chainAt (i : Fin φ.length) :
     have hlt : j < (φ[i.1]'i.isLt).length := Nat.lt_of_lt_of_le (Nat.lt_succ_self j) hj
     rw [show chainAt φ vs i (j + 1) = gadVtx φ vs ⟨i, ⟨j, hlt⟩⟩ 2 by simp [chainAt, hlt]] at h
     have ht : (φ[i.1]'i.isLt).take (j + 1) =
-        (φ[i.1]'i.isLt).take j ++ [(φ[i.1]'i.isLt)[j]'hlt] := by
-      rw [List.take_add_one, List.getElem?_eq_getElem hlt]; rfl
+        (φ[i.1]'i.isLt).take j ++ [(φ[i.1]'i.isLt)[j]'hlt] :=
+      List.take_succ_eq_append_getElem hlt
     rcases or_forcing hf ⟨i, ⟨j, hlt⟩⟩ h with hchain | hlit
     · obtain ⟨l, hl, hlh⟩ := exists_holds_of_chainAt i j (Nat.le_of_lt hlt) hchain
       exact ⟨l, by rw [ht]; exact List.mem_append_left _ hl, hlh⟩

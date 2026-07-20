@@ -261,8 +261,6 @@ theorem cross_range_flatMap {α : Type*} (a b : ℕ) (f : ℕ × ℕ → List α
   rw [cross_range_map, flatten_flatMap]
   exact List.flatMap_congr fun i _ ↦ (List.flatMap_def ..).symm
 
-theorem cutR_def : cutR x = 3 * cutQ x + 1 := rfl
-
 /-- **The rail biclique matches.** -/
 theorem railEdgesCode_eval :
     railEdgesCode.eval (parOf.eval x)

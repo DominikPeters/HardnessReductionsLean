@@ -467,7 +467,7 @@ theorem mem_iff_coverPol (hS : (vcGraph φ).IsVertexCover ↑S)
     have hpair := mem_or_mem_of_isVertexCover hS (mem_vcEdges_slot s) (by simp)
     simp only [Finset.mem_coe] at hpair
     cases b₀ <;> simp only [Bool.not_false, Bool.not_true] <;>
-      [skip; skip] <;> rcases hpair with h | h <;> simp_all
+      rcases hpair with h | h <;> simp_all
   have hpol : coverPol φ S s = !b₀ := by
     cases b₀ <;> simp only [coverPol, Bool.not_false, Bool.not_true] at hother ⊢
     · exact decide_eq_true hother

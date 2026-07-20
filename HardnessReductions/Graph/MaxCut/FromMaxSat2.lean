@@ -519,13 +519,6 @@ but *what number* it is. Both blocks of `cutVarList` answer by arithmetic: a
 source variable sits at its position in `cnfVars`, and the fresh variable of
 clause `i` at `n₀ + i`. -/
 
-theorem mem_cutVarList_inl {v : V} (hv : v ∈ cnfVars φ) :
-    (Sum.inl v : CutVar φ) ∈ cutVarList φ :=
-  List.mem_append_left _ (List.mem_map_of_mem hv)
-
-theorem mem_cutVarList_inr (i : Fin φ.length) : (Sum.inr i : CutVar φ) ∈ cutVarList φ :=
-  List.mem_append_right _ (List.mem_map_of_mem (List.mem_finRange i))
-
 theorem cutRelab_inl_val {v : V} (hv : v ∈ cnfVars φ) :
     (cutRelab φ (Sum.inl v)).1 = (varSlot (cnfVars φ) v).1 :=
   (varSlot_val_append_left (l := (List.finRange φ.length).map Sum.inr)

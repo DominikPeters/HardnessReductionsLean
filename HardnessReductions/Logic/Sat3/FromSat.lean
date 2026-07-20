@@ -51,15 +51,7 @@ def chainSplit (y : ℕ → V) : ℕ → Literal V → Clause V → CNF V
 theorem chainSplit_width (y : ℕ → V) (j : ℕ) (p : Literal V) (c : Clause V) :
     ∀ d ∈ chainSplit y j p c, d.length ≤ 3 := by
   fun_induction chainSplit y j p c with
-  | case1 j p =>
-    intro d hd
-    obtain rfl := List.mem_singleton.mp hd
-    simp
-  | case2 j p l =>
-    intro d hd
-    obtain rfl := List.mem_singleton.mp hd
-    simp
-  | case3 j p l₁ l₂ =>
+  | case1 | case2 | case3 =>
     intro d hd
     obtain rfl := List.mem_singleton.mp hd
     simp
@@ -154,19 +146,7 @@ theorem exists_extension_chainSplit_sat (y : ℕ → V) (hy : Function.Injective
         ∀ d ∈ chainSplit y j p c, Clause.Sat τ' d := by
   classical
   fun_induction chainSplit y j p c with
-  | case1 j p =>
-    intro τ _ _ hsat
-    refine ⟨τ, fun _ _ ↦ rfl, ?_⟩
-    intro d hd
-    obtain rfl := List.mem_singleton.mp hd
-    exact hsat
-  | case2 j p l =>
-    intro τ _ _ hsat
-    refine ⟨τ, fun _ _ ↦ rfl, ?_⟩
-    intro d hd
-    obtain rfl := List.mem_singleton.mp hd
-    exact hsat
-  | case3 j p l₁ l₂ =>
+  | case1 | case2 | case3 =>
     intro τ _ _ hsat
     refine ⟨τ, fun _ _ ↦ rfl, ?_⟩
     intro d hd
