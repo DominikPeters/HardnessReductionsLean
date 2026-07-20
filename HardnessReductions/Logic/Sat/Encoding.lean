@@ -183,6 +183,15 @@ theorem varsCode_eval (x : SatTy.denote) : varsCode.eval x = vsOf x := by
 position in it unique, and so `varSlot` a faithful naming. -/
 theorem nodup_vsOf (x : SatTy.denote) : (vsOf x).Nodup := List.nodup_dedup _
 
+/-- **The program's variable list is the mathematical layer's**, on the nose
+and in the same order. A construction that indexes variables *positionally* —
+relabeling into `Fin n` through `varSlot (cnfVars φ)` — needs exactly this:
+membership would not be enough, since the certificate must reproduce each
+variable's position, not merely its presence. -/
+theorem cnfVars_decodeCNF (x : SatTy.denote) : cnfVars (decodeCNF x) = vsOf x := by
+  rw [cnfVars_eq_dedup, vsOf, decodeCNF, ← List.map_flatten, List.map_map]
+  rfl
+
 /-- The variable list names every variable of the decoded formula — the one
 hypothesis the abstract correctness theorems make about it. -/
 theorem mem_vsOf (x : SatTy.denote) :

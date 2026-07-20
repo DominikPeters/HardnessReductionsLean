@@ -324,6 +324,17 @@ theorem mem_allOccs (φ : CNF V) (o : φ.Occ) : o ∈ allOccs φ := by
 theorem nodup_allOccs (φ : CNF V) : (allOccs φ).Nodup :=
   (List.nodup_finRange _).sigma fun _ ↦ List.nodup_finRange _
 
+/-- `allOccs` enumerates the literals in flattening order: reading every
+occurrence off is exactly flattening the formula. The order matters to
+certificates, whose programs see the concrete clause list and can only iterate
+it clause by clause. -/
+theorem map_occLit_allOccs (φ : CNF V) : (allOccs φ).map φ.occLit = φ.flatten := by
+  rw [allOccs, List.sigma, List.map_flatMap]
+  conv_rhs => rw [← List.map_getElem_finRange φ, List.flatMap_def.symm]
+  exact List.flatMap_congr fun i _ ↦ by
+    rw [List.map_map]
+    exact List.map_getElem_finRange _
+
 /-- The variables of `φ`, listed without duplicates. Gadget reductions that
 need one component per *variable* (rather than per occurrence) index it by
 this list; `mem_cnfVars` is the completeness property they rely on. -/
@@ -342,6 +353,16 @@ theorem mem_cnfVars [DecidableEq V] {φ : CNF V} {c : Clause V} (hc : c ∈ φ)
 /-- `cnfVars` has no duplicates. -/
 theorem nodup_cnfVars [DecidableEq V] (φ : CNF V) : (cnfVars φ).Nodup :=
   List.nodup_dedup _
+
+/-- `cnfVars` in flattening form: the occurrence enumeration it is defined by
+reads off the flattened formula, so a certificate — which sees only the
+concrete clause list — can match it against a `dedup` of a flatten-and-map.
+This is what ties `cnfVars` to `vsOf`, and with it the *positions* in the two
+lists, which is what a positional relabeling needs. -/
+theorem cnfVars_eq_dedup [DecidableEq V] (φ : CNF V) :
+    cnfVars φ = (φ.flatten.map Literal.var).dedup := by
+  rw [cnfVars, ← map_occLit_allOccs, List.map_map]
+  rfl
 
 /-- `cnfVars` lists exactly the occurring variables: it is the computable face
 of `CNF.vars`, and nothing else is on it. Keeping the two tied means a
