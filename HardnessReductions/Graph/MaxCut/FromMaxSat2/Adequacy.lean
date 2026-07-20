@@ -606,5 +606,67 @@ theorem thresholdCode_eval : thresholdCode.eval x = cutThreshold (decodeMaxSat x
       show (cutPairs (decodeCNF x.1)).length = cutQ x from rfl, cutQ_eq]
     ring
 
+/-! ## Adequacy
+
+The decoded output graph is the framework graph, read through the numbering
+`cutEquiv`. Everything above feeds this: the vertex count gives the bijection,
+the edge-list equation gives the adjacency correspondence, and the threshold
+matches. `exists_cut_iff_of_equiv` — the same counting-invariance lemma the
+representation pair uses — transports the cut, and the abstract reduction's
+own correctness closes the chain. -/
+
+/-- The output vertex bijection: the numbering, read as positions of the output
+vertex list. -/
+noncomputable def cutVEquiv (x : MaxSatTy.denote) :
+    CutNode (cutM x) (cutQ x) ≃ Fin (maxSat2ToCutCode.eval x).1.length :=
+  (cutEquiv (cutM x) (cutQ x)).trans (finCongr (length_vertsCode x).symm)
+
+@[simp] theorem cutVEquiv_val (x : MaxSatTy.denote) (v : CutNode (cutM x) (cutQ x)) :
+    ((cutVEquiv x v : Fin (maxSat2ToCutCode.eval x).1.length) : ℕ)
+      = cutNum (cutM x) (cutQ x) v := rfl
+
+/-- **The round trip**: adjacency of the framework graph is adjacency of the
+decoded output, across `cutVEquiv`. The edge-list equation supplies both
+directions, the numbering being injective. -/
+theorem cutGraph_adj_decode (x : MaxSatTy.denote) (u v : CutNode (cutM x) (cutQ x)) :
+    (cutGraph (cutM x) (cutPairs (decodeCNF x.1))).Adj u v
+      ↔ (decodeGraph (maxSat2ToCutCode.eval x)).G.Adj (cutVEquiv x u) (cutVEquiv x v) := by
+  have hedges : (maxSat2ToCutCode.eval x).2.1
+      = (cutEdges (cutM x) (cutPairs (decodeCNF x.1))).map (cutNum2 (cutM x) (cutQ x)) :=
+    edgesCode_eval x
+  have hmem : ∀ a b : CutNode (cutM x) (cutQ x),
+      (cutNum (cutM x) (cutQ x) a, cutNum (cutM x) (cutQ x) b)
+          ∈ (cutEdges (cutM x) (cutPairs (decodeCNF x.1))).map (cutNum2 (cutM x) (cutQ x))
+        ↔ (a, b) ∈ cutEdges (cutM x) (cutPairs (decodeCNF x.1)) := fun a b ↦ by
+    rw [show (cutNum (cutM x) (cutQ x) a, cutNum (cutM x) (cutQ x) b)
+        = cutNum2 (cutM x) (cutQ x) (a, b) from rfl]
+    exact List.mem_map_of_injective cutNum2_inj
+  rw [decodeGraph_adj, cutVEquiv_val, cutVEquiv_val, hedges, hmem, hmem,
+    show cutGraph (cutM x) (cutPairs (decodeCNF x.1))
+      = ofEdgeList (cutEdges (cutM x) (cutPairs (decodeCNF x.1))) from rfl, ofEdgeList_adj]
+  refine and_congr
+    ⟨fun h hc ↦ h ((cutVEquiv x).injective hc), fun h hc ↦ h (congrArg (cutVEquiv x) hc)⟩ Iff.rfl
+
+/-- **MAX 2SAT → SIMPLE MAX CUT, certified.** The decoded output graph is the
+framework graph up to the numbering; `exists_cut_iff_of_equiv` transports the
+cut and the abstract reduction closes the chain. -/
+def maxSat2ToSimpleMaxCutCertified :
+    CertifiedReduction Concrete.MAX_2SAT Concrete.SIMPLE_MAX_CUT where
+  code := maxSat2ToCutCode
+  correct x := by
+    have hk : (decodeGraph (maxSat2ToCutCode.eval x)).k = cutThreshold (decodeMaxSat x) :=
+      thresholdCode_eval x
+    change MAX_2SAT (decodeMaxSat x) ↔ SIMPLE_MAX_CUT (decodeGraph (maxSat2ToCutCode.eval x))
+    rw [← simpleMaxCut_maxSat2ToCutMap_iff (decodeMaxSat x)]
+    change (∃ χ : CutNode (cutM x) (cutQ x) → Bool,
+        cutThreshold (decodeMaxSat x)
+          ≤ cutSize (cutGraph (cutM x) (cutPairs (decodeCNF x.1))) χ)
+      ↔ (∃ χ : (decodeGraph (maxSat2ToCutCode.eval x)).V → Bool,
+        (decodeGraph (maxSat2ToCutCode.eval x)).k
+          ≤ cutSize (decodeGraph (maxSat2ToCutCode.eval x)).G χ)
+    rw [hk]
+    exact exists_cut_iff_of_equiv (cutVEquiv x) (cutGraph_adj_decode x)
+      (cutThreshold (decodeMaxSat x))
+
 end Cert
 end Hardness
