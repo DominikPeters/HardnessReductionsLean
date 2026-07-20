@@ -61,6 +61,7 @@ import HardnessReductions.Graph.Colorability3.FromSat.Adequacy
 import HardnessReductions.Graph.CliqueCover
 import HardnessReductions.Graph.CliqueCover.FromColorability
 import HardnessReductions.Graph.CliqueCover.FromColorability.Certified
+import HardnessReductions.Graph.MaxCut
 import HardnessReductions.Graph.Representation
 import HardnessReductions.Sets.Defs
 import HardnessReductions.Sets.Encoding

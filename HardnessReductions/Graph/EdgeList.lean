@@ -89,6 +89,51 @@ theorem mem_or_mem_of_isVertexCover {l : List (W × W)} {c : Set W}
     u ∈ c ∨ w ∈ c :=
   hc (adj_of_mem_ofEdgeList hne hp)
 
+/-! ## Faithful lists
+
+`fromRel`'s forgiveness — a repeated entry, a reversed duplicate and a loop all
+collapse — is exactly what a *counting* client cannot afford. A vertex cover or
+a degree bound only ever needs an inequality, and reads the collapse as slack;
+an objective that counts edges of the graph needs to know that the list names
+each of them exactly once.
+
+So a counting client owes two facts about its list, and they are spent in
+different places: loop-freeness alone identifies the edge *set*
+(`edgeFinset_ofEdgeList`), and `Nodup` on the symmetrized list is what turns
+that set's cardinality back into a length. Both are properties a construction
+proves of its own families, family by family. -/
+
+/-- The edges a list names, as unoriented pairs. -/
+def edgeSyms (l : List (W × W)) : List (Sym2 W) := l.map fun p ↦ s(p.1, p.2)
+
+theorem mem_edgeSyms {l : List (W × W)} {u w : W} :
+    s(u, w) ∈ edgeSyms l ↔ (u, w) ∈ l ∨ (w, u) ∈ l := by
+  rw [edgeSyms, List.mem_map]
+  constructor
+  · rintro ⟨⟨a, b⟩, hp, hab⟩
+    rcases Sym2.eq_iff.mp hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact Or.inl hp
+    · exact Or.inr hp
+  · rintro (h | h)
+    · exact ⟨(u, w), h, rfl⟩
+    · exact ⟨(w, u), h, Sym2.eq_swap⟩
+
+/-- **The edges of a loop-free list are the pairs it names.** No `Nodup` is
+needed: a repeated entry names the same edge twice and the edge set does not
+notice. -/
+theorem edgeFinset_ofEdgeList [Fintype W] [DecidableEq W] {l : List (W × W)}
+    (hne : ∀ p ∈ l, p.1 ≠ p.2) :
+    (ofEdgeList l).edgeFinset = (edgeSyms l).toFinset := by
+  ext e
+  induction e using Sym2.ind with
+  | _ u w =>
+    rw [SimpleGraph.mem_edgeFinset, SimpleGraph.mem_edgeSet, ofEdgeList_adj,
+      List.mem_toFinset, mem_edgeSyms]
+    refine ⟨fun h ↦ h.2, fun h ↦ ⟨?_, h⟩⟩
+    rcases h with hp | hp
+    · exact hne _ hp
+    · exact (hne _ hp).symm
+
 /-! ## Degrees -/
 
 /-- Every neighbour of `v` is the far endpoint of an entry touching `v`. -/
