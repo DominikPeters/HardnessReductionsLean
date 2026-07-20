@@ -352,7 +352,7 @@ theorem cutNum_fresh (i : Fin (decodeCNF x.1).length) (b : Bool) :
       = litN (cutM x) (cutR x) b ((vsOf x.1).length + i.1) := by
   have hv : (cutRelab (decodeCNF x.1) (Sum.inr i)).1 = (vsOf x.1).length + i.1 := by
     rw [cutRelab_inr_val, cnfVars_decodeCNF]
-  show litN (cutM x) (cutR x) b (cutRelab (decodeCNF x.1) (Sum.inr i)).1 = _
+  change litN (cutM x) (cutR x) b (cutRelab (decodeCNF x.1) (Sum.inr i)).1 = _
   rw [hv]
 
 /-- Reading position zero of a list built to be nonempty: the program's `getD`
@@ -415,7 +415,7 @@ theorem splitNode_eval (k : ℕ) (hk : k < x.1.length) (t : Fin 2)
       mem_cnfVars (List.getElem_mem hk') (l := litOf ((x.1[k]'hk)[pos]'hlt))
         (by rw [getElem_decodeCNF]; exact List.mem_map_of_mem (List.getElem_mem hlt))
     rw [cutPair, splitLit_some hsome]
-    show litN (cutM x) (cutR x) ((x.1[k]'hk)[pos]'hlt).2
+    change litN (cutM x) (cutR x) ((x.1[k]'hk)[pos]'hlt).2
           (varSlot (vsOf x.1) ((x.1[k]'hk)[pos]'hlt).1).1
         = litN (cutM x) (cutR x) ((x.1[k]'hk)[pos]'hlt).2
           (cutRelab (decodeCNF x.1) (Sum.inl ((x.1[k]'hk)[pos]'hlt).1)).1
@@ -430,9 +430,88 @@ theorem splitNode_eval (k : ℕ) (hk : k < x.1.length) (t : Fin 2)
     have htt : (t == (0 : Fin 2)) = (t.1 == 0) := by
       rcases Fin.exists_fin_two.mp ⟨t, rfl⟩ with h | h <;> subst h <;> rfl
     rw [cutPair, splitLit_none hnone]
-    show litN (cutM x) (cutR x) (t.1 == 0) ((vsOf x.1).length + k)
+    change litN (cutM x) (cutR x) (t.1 == 0) ((vsOf x.1).length + k)
         = litN (cutM x) (cutR x) (t == (0 : Fin 2)) (cutRelab (decodeCNF x.1) (Sum.inr ⟨k, hk'⟩)).1
     rw [cutRelab_inr_val, cnfVars_decodeCNF, htt]
+
+/-- A rail attachment's node number: `F_v` sits at `R + v`. -/
+theorem cutNum_railF (v : Fin (3 * cutQ x + 1)) :
+    cutNum (cutM x) (cutQ x) (railNode false v) = cutR x + v.1 := rfl
+
+/-- The rail index a clause block attaches to: source clause `k`, offset `o`. -/
+theorem railF_eval (c : ClauseTy.denote) (k o : ℕ) :
+    (Cls.railF o).eval (parOf.eval x, (c, k)) = cutR x + (4 * k + o) := by
+  have hcR : Cls.cR.eval (parOf.eval x, (c, k)) = cutR x := pR_eval x
+  have h : (Cls.railF o).eval (parOf.eval x, (c, k))
+      = Cls.cR.eval (parOf.eval x, (c, k)) + (4 * k + o) := rfl
+  rw [h, hcR]
+
+/-- **One split pair's block.** The guard `aᵢ ≠ bᵢ` is a numeric test on the
+program, and fires exactly when the framework's does — the numbering being
+injective — and the two rail attachments land where arithmetic says. -/
+theorem pairBlock_eval (k o : ℕ) (hk : k < x.1.length)
+    (p : Literal (Fin (cutM x)) × Literal (Fin (cutM x))) (j : Fin (cutQ x))
+    (A B : Code (.pair ParTy (.pair ClauseTy .nat)) .nat)
+    (hA : A.eval (parOf.eval x, (x.1[k]'hk, k)) = cutNum (cutM x) (cutQ x) (litNodeOf p.1))
+    (hB : B.eval (parOf.eval x, (x.1[k]'hk, k)) = cutNum (cutM x) (cutQ x) (litNodeOf p.2))
+    (hj1 : 4 * k + o = 2 * j.1 + 1) (hj2 : 4 * k + (o + 1) = 2 * j.1 + 2) :
+    (Cls.pairBlock A B o).eval (parOf.eval x, (x.1[k]'hk, k))
+      = (clauseBlock p j).map (cutNum2 (cutM x) (cutQ x)) := by
+  set env := (parOf.eval x, (x.1[k]'hk, k)) with henv
+  have hrA : (Cls.railF o).eval env = cutNum (cutM x) (cutQ x)
+      (railNode false ⟨2 * j.1 + 1, by have := j.isLt; omega⟩) := by
+    rw [cutNum_railF, railF_eval, hj1]
+  have hrB : (Cls.railF (o + 1)).eval env = cutNum (cutM x) (cutQ x)
+      (railNode false ⟨2 * j.1 + 2, by have := j.isLt; omega⟩) := by
+    rw [cutNum_railF, railF_eval, hj2]
+  have hpb : (Cls.pairBlock A B o).eval env
+      = (if Code.natNe.eval (A.eval env, B.eval env) = true then [(A.eval env, B.eval env)] else [])
+        ++ [(A.eval env, (Cls.railF o).eval env), (B.eval env, (Cls.railF (o + 1)).eval env)] := rfl
+  have hbool : Code.natNe.eval (cutNum (cutM x) (cutQ x) (litNodeOf p.1),
+        cutNum (cutM x) (cutQ x) (litNodeOf p.2))
+      = !decide ((litNodeOf p.1 : CutNode (cutM x) (cutQ x)) = litNodeOf p.2) := by
+    have h : Code.natNe.eval (cutNum (cutM x) (cutQ x) (litNodeOf p.1),
+          cutNum (cutM x) (cutQ x) (litNodeOf p.2))
+        = !decide (cutNum (cutM x) (cutQ x) (litNodeOf p.1)
+            = cutNum (cutM x) (cutQ x) (litNodeOf p.2)) := rfl
+    rw [h]; simp only [cutNum_inj.eq_iff]
+  rw [hpb, clauseBlock, List.map_append, hA, hB, hrA, hrB, hbool]
+  by_cases heq : (litNodeOf p.1 : CutNode (cutM x) (cutQ x)) = litNodeOf p.2
+  · rw [if_pos heq, if_neg (by simp [heq])]
+    simp [cutNum2]
+  · rw [if_neg heq, if_pos (by simp [heq])]
+    simp [cutNum2]
+
+/-- **A source clause's contribution.** Its two split pairs' blocks, in the
+program's single pass, are the framework's blocks for split pairs `2k` and
+`2k + 1`. -/
+theorem block_eval (k : ℕ) (hk : k < x.1.length) (hk' : k < (decodeCNF x.1).length) :
+    Cls.block.eval (parOf.eval x, (x.1[k]'hk, k))
+      = (cutClauseGroup (decodeCNF x.1) ⟨k, hk'⟩).map (cutNum2 (cutM x) (cutQ x)) := by
+  have hq0 : 2 * k < cutQ x := by rw [cutQ_eq]; omega
+  have hq1 : 2 * k + 1 < cutQ x := by rw [cutQ_eq]; omega
+  have hbl : Cls.block.eval (parOf.eval x, (x.1[k]'hk, k))
+      = (Cls.pairBlock (Cls.splitNode 0) (Cls.freshNode true) 1).eval (parOf.eval x, (x.1[k]'hk, k))
+        ++ (Cls.pairBlock (Cls.splitNode 1) (Cls.freshNode false) 3).eval
+            (parOf.eval x, (x.1[k]'hk, k)) := rfl
+  have hcg : (cutClauseGroup (decodeCNF x.1) ⟨k, hk'⟩).map (cutNum2 (cutM x) (cutQ x))
+      = (clauseBlock (cutPair (decodeCNF x.1) ⟨k, hk'⟩ 0)
+            (⟨2 * k, hq0⟩ : Fin (cutQ x))).map (cutNum2 (cutM x) (cutQ x))
+        ++ (clauseBlock (cutPair (decodeCNF x.1) ⟨k, hk'⟩ 1)
+            (⟨2 * k + 1, hq1⟩ : Fin (cutQ x))).map (cutNum2 (cutM x) (cutQ x)) := by
+    rw [cutClauseGroup]; exact List.map_append
+  rw [hbl, hcg]
+  refine congrArg₂ (· ++ ·) ?_ ?_
+  · exact pairBlock_eval x k 1 hk (cutPair (decodeCNF x.1) ⟨k, hk'⟩ 0) ⟨2 * k, hq0⟩
+      (Cls.splitNode 0) (Cls.freshNode true)
+      (splitNode_eval x k hk 0 hk')
+      ((freshNode_eval x (x.1[k]'hk) k true).trans (cutNum_fresh x ⟨k, hk'⟩ true).symm)
+      (by simp; omega) (by simp; omega)
+  · exact pairBlock_eval x k 3 hk (cutPair (decodeCNF x.1) ⟨k, hk'⟩ 1) ⟨2 * k + 1, hq1⟩
+      (Cls.splitNode 1) (Cls.freshNode false)
+      (splitNode_eval x k hk 1 hk')
+      ((freshNode_eval x (x.1[k]'hk) k false).trans (cutNum_fresh x ⟨k, hk'⟩ false).symm)
+      (by simp; omega) (by simp; omega)
 
 end Cert
 end Hardness

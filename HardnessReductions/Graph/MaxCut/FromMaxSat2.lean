@@ -566,7 +566,7 @@ theorem getElem?_cutPairs (φ : CNF V) (i : ℕ) :
 theorem getElem_cutPairs_zero (φ : CNF V) (i : Fin φ.length)
     (h : 2 * i.1 < (cutPairs φ).length) : (cutPairs φ)[2 * i.1] = cutPair φ i 0 := by
   have hf : (List.finRange φ.length)[i.1]? = some i := by
-    rw [List.getElem?_eq_getElem (by simpa using i.isLt)]; simp
+    rw [List.getElem?_eq_getElem (by simp [i.isLt])]; simp
   have hp := (getElem?_cutPairs φ i.1).1
   rw [List.getElem?_eq_getElem h, hf] at hp
   simpa using hp
@@ -574,7 +574,7 @@ theorem getElem_cutPairs_zero (φ : CNF V) (i : Fin φ.length)
 theorem getElem_cutPairs_one (φ : CNF V) (i : Fin φ.length)
     (h : 2 * i.1 + 1 < (cutPairs φ).length) : (cutPairs φ)[2 * i.1 + 1] = cutPair φ i 1 := by
   have hf : (List.finRange φ.length)[i.1]? = some i := by
-    rw [List.getElem?_eq_getElem (by simpa using i.isLt)]; simp
+    rw [List.getElem?_eq_getElem (by simp [i.isLt])]; simp
   have hp := (getElem?_cutPairs φ i.1).2
   rw [List.getElem?_eq_getElem h, hf] at hp
   simpa using hp
