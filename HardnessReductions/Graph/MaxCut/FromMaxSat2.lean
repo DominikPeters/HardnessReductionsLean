@@ -517,14 +517,21 @@ end Relabel
 /-! ## The reduction -/
 
 /-- The cut threshold, in the maximization idiom: the aligned target
-`frameCount + 2(p + k)` when every source clause has width at most two, and
-one past the edge list's length — unreachable, by `cutSize_le_length` —
-otherwise, making every junk instance a no-instance for a reason the proof
-can state. -/
+`frameCount + 2(p + k)` when every source clause has width at most two, and an
+unreachable target otherwise, making every junk instance a no-instance for a
+reason the proof can state.
+
+The unreachable target is `frameCount + 3q + 1`, not `(cutEdges …).length + 1`:
+every clause block contributes at most three edges (`length_clauseBlock_le`),
+so this already exceeds the whole edge list, and unlike the list's true length
+— which depends on how many blocks the `aᵢ ≠ bᵢ` guard fires on — it is a
+closed formula in the two shape parameters. The certificate's program computes
+it by arithmetic instead of by measuring a list it would then have to prove
+matched edge for edge. -/
 def cutThreshold (x : SatThresholdInstance) : ℕ :=
   if ∀ c ∈ x.φ, c.length ≤ 2 then
     frameCount (cutIndex x.φ) (cutPairs x.φ).length + 2 * (x.φ.length + x.k)
-  else (cutEdges (cutIndex x.φ) (cutPairs x.φ)).length + 1
+  else frameCount (cutIndex x.φ) (cutPairs x.φ).length + 3 * (cutPairs x.φ).length + 1
 
 /-- The instance map: the framework graph of the relabeled split pairs, with
 the guarded threshold. -/
@@ -563,6 +570,8 @@ theorem simpleMaxCut_maxSat2ToCutMap_iff (x : SatThresholdInstance) :
       have hle : cutSize (cutGraph (cutIndex x.φ) (cutPairs x.φ)) χ
           ≤ (cutEdges (cutIndex x.φ) (cutPairs x.φ)).length :=
         cutSize_le_length _ χ
+      rw [length_cutEdges] at hle
+      have hcl := length_clauseEdges_le (cutPairs x.φ)
       omega
     · rintro ⟨hw', -⟩
       exact absurd hw' hw
