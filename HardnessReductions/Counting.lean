@@ -66,6 +66,47 @@ theorem sum_map_const {l : List α} {g : α → ℕ} {m : ℕ}
       h a List.mem_cons_self, ih fun b hb ↦ h b (List.mem_cons_of_mem _ hb)]
     omega
 
+/-- **The count as a sum of indicators.** A construction indexed by *positions*
+counts its source with a sum over `List.finRange`, while `numSat` and its kin are
+`countP`s over the list itself; this is the one rewrite between the two views. -/
+theorem countP_eq_sum_map (l : List α) (p : α → Bool) :
+    l.countP p = (l.map fun a ↦ if p a then 1 else 0).sum := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.countP_cons, List.map_cons, List.sum_cons, ih]
+    cases p a <;> simp [Nat.add_comm]
+
+/-- Blockwise bounds add up. -/
+theorem sum_map_le_sum_map {l : List α} {f g : α → ℕ} (h : ∀ a ∈ l, f a ≤ g a) :
+    (l.map f).sum ≤ (l.map g).sum := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons]
+    exact Nat.add_le_add (h a List.mem_cons_self)
+      (ih fun b hb ↦ h b (List.mem_cons_of_mem _ hb))
+
+/-- Reading a list-indexed family back as a family over the list. Stated for an
+arbitrary `f` so that both the counting view and the summing view of a
+position-indexed construction can use it. -/
+theorem map_finRange_getElem (l : List α) {β : Type*} (f : α → β) :
+    ((List.finRange l.length).map fun i ↦ f (l[i.1]'i.isLt)) = l.map f := by
+  refine List.ext_getElem (by simp) fun k h1 h2 ↦ ?_
+  rw [List.getElem_map, List.getElem_map]
+  simp
+
+/-- A sum of pointwise sums splits — the form a per-block bound of the shape
+`base + contribution` is added up in. -/
+theorem sum_map_add (l : List α) (f g : α → ℕ) :
+    (l.map fun a ↦ f a + g a).sum = (l.map f).sum + (l.map g).sum := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.map_cons, List.sum_cons, ih, List.map_cons, List.sum_cons, List.map_cons,
+      List.sum_cons]
+    omega
+
 /-- **The forcing step**: a family whose blocks each contribute at most `m`, and
 whose total reaches `m` per block, has *every* block contributing exactly `m`.
 This is what turns "the threshold is met" into a statement about each source
