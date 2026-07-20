@@ -34,7 +34,70 @@ problem once the domain's encoding exists.
    the first certificate that needs it, never speculatively — the same
    discipline that keeps the blanket theorem's induction tractable.
 
-## P1 — SIMPLE MAX CUT: counting, in graph form
+## P1 — SIMPLE MAX CUT: counting, in graph form (in progress)
+
+**State as of 2026-07-20.** Three commits in; the entry and the split step
+are landed and building, the graph construction is not started. What exists:
+
+- `Graph/MaxCut.lean` — the catalog entry. `cutSize` counts `edgeFinset`
+  entries whose endpoints get different colours, the witness being a
+  `Bool`-colouring rather than GJS's `N = S₁ ∪ S₂`. **Standing alone**, not
+  restricting a weighted [ND16], since `GraphThresholdInstance` carries no
+  weights; when a weights convention arrives this becomes the restriction.
+- `Graph/EdgeList.lean` — `edgeSyms` and `edgeFinset_ofEdgeList`, plus
+  `cutSize_ofEdgeList` in `MaxCut.lean`: the bridge from the graph objective
+  to `countP`. **Faithfulness** (loop-freeness + `Nodup` on the symmetrized
+  list) is a hypothesis, and both halves are spent in different places —
+  loop-freeness identifies the edge set, `Nodup` turns its cardinality back
+  into a length. A `decide` example pins why: one edge written twice cuts 1
+  where the `countP` says 2.
+- `Graph/MaxCut/FromMaxSat2.lean` — the split, complete:
+  `maxSatAtLeast_splitCNF` says the split formula reaches `p + k` exactly when
+  the source reaches `k`.
+- `Logic/Slots.lean` is now parameterized by width; this reduction is its
+  width-two client.
+
+**The empty clause, settled.** GJS's split assumes clauses of exactly two
+literals. Width one is positional (slots). Width *zero* is not, and it is the
+one place this reduction cannot borrow the guarding trick used elsewhere: the
+source problem *counts*, so a formula with an empty clause is a legitimate
+yes-instance and the clause must be represented, not rejected. `splitLit`
+represents it by reading `cᵢ` itself, so the block is `[cᵢ, cᵢ]`, `[¬cᵢ, ¬cᵢ]`
+— satisfied exactly once however `cᵢ` falls. Consequence: GJS's `aᵢ ≠ bᵢ`
+guard on `A₂` is **load-bearing, not vacuous** — it is what keeps that block's
+clause edge, a loop, out of the graph. The threshold shift is uniformly `p`,
+with no correction term (brute-forced over all widths and polarities).
+
+**What remains, in order.**
+
+1. *The graph.* With `ψ = splitCNF φ`, `q = ψ.length = 2p`, `R = 3q + 1`:
+   note `WidthsOk ψ 2` holds **unconditionally** (every split clause has
+   exactly two literals), so no width guard is needed on the graph side —
+   only the source's `≤ 2` restriction is ever assumed. Vertex type as three
+   rectangles: rails `Bool × Fin R`, ladders `Bool × Fin m × Fin R`, literals
+   `Bool × Fin m`. The variable index `m` needs a `Fintype`, and `CutVar φ`
+   is not one (`V` is not), so index variables by position in
+   `slotKeys ψ 2` via `varSlot` (`Logic/Sat.lean`), whose `Fin (n+1)` shape
+   contributes one junk variable — harmless, its ladder is free and no clause
+   edge touches it, provided `|A₁|` counts it.
+2. *Faithfulness of the seven families* — the concrete obligation the bridge
+   creates, and the fiddly part. Cross-family disjointness is by node-type
+   pair, except: families 3/4 (both literal–ladder) separate on the ladder
+   node's `Bool`, and families 6/7 (both literal–rail) separate on the parity
+   of the rail index (`2j+1` vs `2j+2`).
+3. *The amplification argument.* Breaking a rail or a ladder costs `3q + 1`
+   bad edges, which the at most `3q` clause edges cannot repay; `Counting.lean`
+   is the toolkit.
+4. *Certificate annex, representation pair, then wiring* (README counts,
+   STYLE lessons, deleting this item).
+
+**Note on the invariant.** `SIMPLE_MAX_CUT` is currently a catalog entry with
+no hardness proof, so the catalog is briefly ahead of the reduction list. This
+is a known transient of this batch, not a gap between the correctness and
+certified catalogs — there is no reduction yet to certify. Close it before
+starting anything else.
+
+### Original plan
 
 MAX 2SAT landed (2026-07-19), bringing the catalog its first counting
 predicate — `CNF.numSat`, a `List.countP` — and the block-by-block toolkit
