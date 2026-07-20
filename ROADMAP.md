@@ -68,26 +68,47 @@ guard on `A₂` is **load-bearing, not vacuous** — it is what keeps that block
 clause edge, a loop, out of the graph. The threshold shift is uniformly `p`,
 with no correction term (brute-forced over all widths and polarities).
 
-**What remains, in order.**
+**What remains, in order.** Design revised 2026-07-20 after review: relabel
+*first*, then a standalone framework over literal pairs. The earlier plan
+threaded `varSlot` through the graph, which would have made injectivity of the
+variable indexing load-bearing *inside* the graph correctness (colliding
+indices merge ladders); the library already owns the lemma that spends
+injectivity exactly once (`CNF.maxSatAtLeast_relabel_of_injOn`), so the chain
+is φ → split → relabel to `Fin (n+1)` → framework.
 
-1. *The graph.* With `ψ = splitCNF φ`, `q = ψ.length = 2p`, `R = 3q + 1`:
-   note `WidthsOk ψ 2` holds **unconditionally** (every split clause has
-   exactly two literals), so no width guard is needed on the graph side —
-   only the source's `≤ 2` restriction is ever assumed. Vertex type as three
-   rectangles: rails `Bool × Fin R`, ladders `Bool × Fin m × Fin R`, literals
-   `Bool × Fin m`. The variable index `m` needs a `Fintype`, and `CutVar φ`
-   is not one (`V` is not), so index variables by position in
-   `slotKeys ψ 2` via `varSlot` (`Logic/Sat.lean`), whose `Fin (n+1)` shape
-   contributes one junk variable — harmless, its ladder is free and no clause
-   edge touches it, provided `|A₁|` counts it.
-2. *Faithfulness of the seven families* — the concrete obligation the bridge
-   creates, and the fiddly part. Cross-family disjointness is by node-type
-   pair, except: families 3/4 (both literal–ladder) separate on the ladder
-   node's `Bool`, and families 6/7 (both literal–rail) separate on the parity
-   of the rail index (`2j+1` vs `2j+2`).
-3. *The amplification argument.* Breaking a rail or a ladder costs `3q + 1`
-   bad edges, which the at most `3q` clause edges cannot repay; `Counting.lean`
-   is the toolkit.
+1. *Pairs as the split's primary view* (`FromMaxSat2.lean`): `splitPairs φ`
+   with `splitCNF φ = cnfOfPairs (splitPairs φ)` by definitional glue, plus
+   the distinctness fact `((splitPairs φ).map fun p ↦ s(p.1, p.2)).Nodup` —
+   every block carries `cᵢ`, at opposite polarities within a block. GJS's
+   Theorem 1.2 hypotheses become: "exactly two literals" is the *type*,
+   "no two clauses identical" is that one `Nodup`, which is literally the
+   faithfulness input the edge-list bridge asks for.
+2. *The framework* (`Graph/MaxCut/Framework.lean`): stated over
+   `cs : List (Literal (Fin m) × Literal (Fin m))`, `q = cs.length`,
+   `R = 3q + 1`. Nodes: three rectangles — rails `Bool × Fin R`, ladders
+   `Bool × Fin m × Fin R`, literals `Bool × Fin m` — over *all* of `Fin m`,
+   no occurrence filtering; a non-occurring variable's ladder is free and no
+   clause edge touches it, so `varSlot`'s junk index is harmless and
+   `|A₁| = R² + 3mR` is a closed form. Edge grouping follows the proofs, not
+   the paper's four flat families: rail edges in columns (`T_k` joined to
+   every `F_j` — the column is the amplification unit for a split rail),
+   ladder edges in 3-paths per `(w, j)` (`x_w — f_wj — t_wj — x̄_w`, the unit
+   for a co-sided literal pair), clause edges in blocks per `i` (the pair
+   edge, guarded on node distinctness, plus rail attachments `F_{2i+1}`,
+   `F_{2i+2}`, parity-separated). Faithfulness: per-family `Nodup` on
+   rectangles plus constructor-shape disjointness; the only non-rectangle
+   input is step 1's pair `Nodup`. Single export:
+   `(∃ χ, |A₁| + 2t ≤ cutSize) ↔ (∃ τ, t ≤ numSatPairs τ cs)`. The central
+   lemma — under F-alignment and literal anti-alignment, a clause block's
+   good count is *exactly* `2·(satisfied)`, empty-clause blocks included —
+   serves both directions; the amplification (`bad ≤ 3q < R` forces
+   alignment) only ever reasons about inconsistent partitions.
+3. *The composition* (`FromMaxSat2.lean`): relabel `splitPairs` along
+   `varSlot (cnfVars ψ)`, transport the count by the existing relabel lemmas,
+   instantiate the framework at `m = n + 1`, and guard the threshold in the
+   maximization idiom — `|A₁| + 2(p + k)` when every source clause has width
+   at most two, one past the edge-list length (unreachable by `cutSize_le`)
+   otherwise.
 4. *Certificate annex, representation pair, then wiring* (README counts,
    STYLE lessons, deleting this item).
 
