@@ -557,5 +557,54 @@ theorem edgesCode_eval :
     exact List.map_append.trans (congrArg _ List.map_append)
   rw [hR]
 
+/-! ## The threshold -/
+
+/-- The frame count in closed form: `R² + 3mR`. -/
+theorem frameCode_eval : frameCode.eval (parOf.eval x) = frameCount (cutM x) (cutQ x) := by
+  have h : frameCode.eval (parOf.eval x)
+      = pR.eval (parOf.eval x) * pR.eval (parOf.eval x)
+        + pM.eval (parOf.eval x) * (pR.eval (parOf.eval x) * 3) := rfl
+  rw [h, pR_eval, pM_eval, frameCount]
+  rfl
+
+/-- The width guard decides "every clause has at most two literals". -/
+theorem widths2Test_eval (cls : SatTy.denote) :
+    widths2Test.eval cls = true ↔ ∀ c ∈ cls, c.length ≤ 2 := by
+  have h : widths2Test.eval cls
+      = decide ((cls.filter (fun c ↦ Code.natLt.eval (2, c.length))).length ≤ 0) := rfl
+  rw [h, decide_eq_true_iff, Nat.le_zero, List.length_eq_zero_iff, List.filter_eq_nil_iff]
+  constructor
+  · intro hf c hc
+    have hcf := hf c hc
+    rw [natLt_eval] at hcf
+    simpa using hcf
+  · intro hf c hc
+    rw [natLt_eval]
+    simpa using hf c hc
+
+/-- **The threshold matches.** The aligned target on a genuine MAX 2SAT
+instance, and `frameCount + 3q + 1` on a wide-clause one — `frameCode` computes
+the frame arithmetically, and the guard is the same predicate as the
+restriction's, read on the concrete clause list. -/
+theorem thresholdCode_eval : thresholdCode.eval x = cutThreshold (decodeMaxSat x) := by
+  have hprog : thresholdCode.eval x
+      = if widths2Test.eval x.1 = true
+        then frameCode.eval (parOf.eval x) + 2 * (x.1.length + x.2)
+        else frameCode.eval (parOf.eval x) + 6 * x.1.length + 1 := rfl
+  rw [hprog, frameCode_eval, cutThreshold]
+  change (if widths2Test.eval x.1 = true
+          then frameCount (cutM x) (cutQ x) + 2 * (x.1.length + x.2)
+          else frameCount (cutM x) (cutQ x) + 6 * x.1.length + 1)
+      = (if ∀ c ∈ decodeCNF x.1, c.length ≤ 2
+          then frameCount (cutM x) (cutQ x) + 2 * ((decodeCNF x.1).length + x.2)
+          else frameCount (cutM x) (cutQ x) + 3 * (cutPairs (decodeCNF x.1)).length + 1)
+  by_cases hw : ∀ c ∈ x.1, c.length ≤ 2
+  · rw [if_pos ((widths2Test_eval x.1).mpr hw), if_pos ((decodeSat_width_iff x.1).mpr hw),
+      length_decodeCNF]
+  · rw [if_neg (fun hc ↦ hw ((widths2Test_eval x.1).mp hc)),
+      if_neg (fun hc ↦ hw ((decodeSat_width_iff x.1).mp hc)),
+      show (cutPairs (decodeCNF x.1)).length = cutQ x from rfl, cutQ_eq]
+    ring
+
 end Cert
 end Hardness
