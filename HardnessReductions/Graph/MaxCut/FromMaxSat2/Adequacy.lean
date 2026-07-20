@@ -1,0 +1,307 @@
+import HardnessReductions.Graph.MaxCut.FromMaxSat2.Code
+import HardnessReductions.Graph.MaxCut.FromMaxSat2
+
+/-!
+# Adequacy of the MAX 2SAT → SIMPLE MAX CUT certificate
+
+`maxSat2ToCutCode` computes `maxSat2ToCutMap` up to the vertex numbering: the
+decoded output graph is the framework graph of `MaxCut/Framework.lean`, read
+through the bijection `cutEquiv` that the six contiguous blocks of
+`Code.lean` induce.
+
+## What has to be proved, and what does not
+
+The decoded graph is `SimpleGraph.fromRel` on an index pair list, so only
+*membership* in the edge list matters — the order and the multiplicity of
+`edgesCode`'s output are irrelevant, and no entry-for-entry list equality is
+required anywhere. That is why `cutThreshold`'s guard branch was put in closed
+form: measuring the constructed list would have forced exactly the list
+equality the rest of the proof avoids.
+
+What is left is the numbering. `cutNum` is injective by block-range
+disjointness plus one mixed-radix argument (`mul_add_inj`), and the source and
+target have the same cardinality, so `Equiv.ofBijective` closes it. The rest is
+three edge-family correspondences, a vertex count, and a threshold.
+-/
+
+namespace Hardness
+namespace Cert
+
+open MaxCutCode
+
+/-! ## Arithmetic of the numbering -/
+
+/-- Mixed-radix uniqueness: within a block, a `(quotient, remainder)` pair is
+determined by the number it names. -/
+theorem mul_add_inj {R w j w' j' : ℕ} (hj : j < R) (hj' : j' < R)
+    (h : w * R + j = w' * R + j') : w = w' ∧ j = j' := by
+  rcases lt_trichotomy w w' with hlt | heq | hgt
+  · have hle : (w + 1) * R ≤ w' * R := Nat.mul_le_mul_right R hlt
+    rw [Nat.succ_mul] at hle
+    omega
+  · subst heq; omega
+  · have hle : (w' + 1) * R ≤ w * R := Nat.mul_le_mul_right R hgt
+    rw [Nat.succ_mul] at hle
+    omega
+
+/-- `w < m` gives `wR + R ≤ mR`: the one product fact the block arithmetic
+needs and `omega` cannot find for itself. -/
+theorem mul_succ_le_mul {w m : ℕ} (hw : w < m) (R : ℕ) : w * R + R ≤ m * R := by
+  rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right R hw
+
+theorem railN_lt {R : ℕ} (b : Bool) {j : ℕ} (hj : j < R) (m : ℕ) :
+    railN R b j < nodeCount m R := by
+  cases b <;> simp [railN, nodeCount] <;> omega
+
+theorem ladN_lt {m R : ℕ} (b : Bool) {w j : ℕ} (hw : w < m) (hj : j < R) :
+    ladN m R b w j < nodeCount m R := by
+  have := mul_succ_le_mul hw R
+  cases b <;> simp [ladN, nodeCount] <;> omega
+
+theorem litN_lt {m R : ℕ} (b : Bool) {w : ℕ} (hw : w < m) :
+    litN m R b w < nodeCount m R := by
+  cases b <;> simp [litN, nodeCount] <;> omega
+
+/-! ## The numbering -/
+
+variable {m q : ℕ}
+
+/-- The vertex numbering: six contiguous blocks, in the order `Code.lean` lays
+them out. -/
+def cutNum (m q : ℕ) : CutNode m q → ℕ
+  | .inl (b, j) => railN (3 * q + 1) b j.1
+  | .inr (.inl (b, w, j)) => ladN m (3 * q + 1) b w.1 j.1
+  | .inr (.inr (b, w)) => litN m (3 * q + 1) b w.1
+
+/-- The numbering on an edge. -/
+def cutNum2 (m q : ℕ) (e : CutNode m q × CutNode m q) : ℕ × ℕ :=
+  (cutNum m q e.1, cutNum m q e.2)
+
+@[simp] theorem cutNum_railNode (b : Bool) (j : Fin (3 * q + 1)) :
+    cutNum m q (railNode b j) = railN (3 * q + 1) b j.1 := rfl
+
+@[simp] theorem cutNum_ladNode (b : Bool) (w : Fin m) (j : Fin (3 * q + 1)) :
+    cutNum m q (ladNode b w j) = ladN m (3 * q + 1) b w.1 j.1 := rfl
+
+@[simp] theorem cutNum_litNode (b : Bool) (w : Fin m) :
+    cutNum m q (litNode b w) = litN m (3 * q + 1) b w.1 := rfl
+
+theorem cutNum_lt (v : CutNode m q) : cutNum m q v < nodeCount m (3 * q + 1) := by
+  obtain (⟨b, j⟩ | ⟨b, w, j⟩ | ⟨b, w⟩) := v
+  · exact railN_lt b j.isLt m
+  · exact ladN_lt b w.isLt j.isLt
+  · exact litN_lt b w.isLt
+
+/-- **The numbering is injective.** Distinct blocks occupy disjoint ranges —
+which is why every bound above was stated against `nodeCount` — and within the
+two rectangular blocks the mixed-radix argument separates the rows. -/
+theorem cutNum_inj : Function.Injective (cutNum m q) := by
+  intro u v huv
+  obtain (⟨b, j⟩ | ⟨b, w, j⟩ | ⟨b, w⟩) := u <;>
+    obtain (⟨b', j'⟩ | ⟨b', w', j'⟩ | ⟨b', w'⟩) := v <;>
+    simp only [cutNum, railN, ladN, litN] at huv
+  · simp only [Sum.inl.injEq, Prod.mk.injEq, Fin.ext_iff]
+    have := j.isLt; have := j'.isLt
+    cases b <;> cases b' <;> simp_all <;> omega
+  · have := j.isLt
+    cases b <;> cases b' <;> simp_all <;> omega
+  · have := j.isLt
+    cases b <;> cases b' <;> simp_all <;> omega
+  · have := j'.isLt
+    cases b <;> cases b' <;> simp_all <;> omega
+  · have h1 := mul_succ_le_mul w.isLt (3 * q + 1)
+    have h2 := mul_succ_le_mul w'.isLt (3 * q + 1)
+    have hj := j.isLt; have hj' := j'.isLt
+    simp only [Sum.inr.injEq, Sum.inl.injEq, Prod.mk.injEq, Fin.ext_iff]
+    cases b <;> cases b' <;> simp only [Bool.false_eq_true, reduceIte, true_and] at huv ⊢
+    · exact mul_add_inj hj hj' (by omega)
+    · omega
+    · omega
+    · exact mul_add_inj hj hj' (by omega)
+  · have h1 := mul_succ_le_mul w.isLt (3 * q + 1)
+    have := j.isLt; have := w'.isLt
+    cases b <;> cases b' <;> simp_all <;> omega
+  · have := j'.isLt
+    cases b <;> cases b' <;> simp_all <;> omega
+  · have h2 := mul_succ_le_mul w'.isLt (3 * q + 1)
+    have := j'.isLt; have := w.isLt
+    cases b <;> cases b' <;> simp_all <;> omega
+  · simp only [Sum.inr.injEq, Prod.mk.injEq, Fin.ext_iff]
+    have := w.isLt; have := w'.isLt
+    cases b <;> cases b' <;> simp_all <;> omega
+
+theorem cutNum2_inj : Function.Injective (cutNum2 m q) := by
+  rintro ⟨a, b⟩ ⟨a', b'⟩ h
+  exact Prod.ext (cutNum_inj (congrArg Prod.fst h)) (cutNum_inj (congrArg Prod.snd h))
+
+theorem card_cutNode (m q : ℕ) :
+    Fintype.card (CutNode m q) = nodeCount m (3 * q + 1) := by
+  simp [nodeCount]
+  ring
+
+/-- **The numbering is a bijection** onto the vertex positions of the concrete
+output — the equivalence `cutSize_eq_of_equiv` transports the cut along. -/
+noncomputable def cutEquiv (m q : ℕ) : CutNode m q ≃ Fin (nodeCount m (3 * q + 1)) :=
+  Equiv.ofBijective (fun v ↦ ⟨cutNum m q v, cutNum_lt v⟩)
+    ((Fintype.bijective_iff_injective_and_card _).mpr
+      ⟨fun _ _ h ↦ cutNum_inj (congrArg Fin.val h), by rw [card_cutNode, Fintype.card_fin]⟩)
+
+@[simp] theorem cutEquiv_apply (v : CutNode m q) : (cutEquiv m q v).1 = cutNum m q v := rfl
+
+/-! ## The shape parameters of a concrete instance -/
+
+variable (x : MaxSatTy.denote)
+
+/-- `q`, the number of literal pairs the framework runs on — *definitionally*
+the index the abstract construction carries, so that `CutNode (cutM x) (cutQ x)`
+and the vertex type of `maxSat2ToCutMap` are the same type and no dependent
+rewriting is ever needed. The arithmetic face is `cutQ_eq`. -/
+def cutQ : ℕ := (cutPairs (decodeCNF x.1)).length
+
+/-- `m`, the framework's variable index, again definitionally the abstract one. -/
+def cutM : ℕ := cutIndex (decodeCNF x.1)
+
+/-- `R = 3q + 1`, the amplification factor. -/
+def cutR : ℕ := 3 * cutQ x + 1
+
+theorem cutQ_eq : cutQ x = 2 * x.1.length := by
+  rw [cutQ, length_cutPairs, length_decodeCNF]
+
+theorem cutM_eq : cutM x = (vsOf x.1).length + x.1.length + 1 := by
+  rw [cutM, cutIndex_eq, cnfVars_decodeCNF, length_decodeCNF]
+
+theorem cutR_eq : cutR x = 6 * x.1.length + 1 := by rw [cutR, cutQ_eq]; ring
+
+/-! ## What the program's lists are -/
+
+theorem parOf_eval : parOf.eval x = (vsOf x.1, x.1) := by
+  have h : parOf.eval x = (varsCode.eval x.1, x.1) := rfl
+  rw [h, varsCode_eval]
+
+theorem length_rList : (rList.eval (parOf.eval x)).length = cutR x := by
+  rw [parOf_eval]
+  have h : rList.eval (vsOf x.1, x.1)
+      = ((Code.cross (σ := ClauseTy) (τ := .nat)).eval (x.1, [0, 0, 0, 0, 0, 0])).map
+          (fun _ ↦ (0 : ℕ)) ++ [0] := rfl
+  rw [h, List.length_append, List.length_map, length_cross_eval, cutR_eq]
+  simp
+  ring
+
+theorem length_mList : (mList.eval (parOf.eval x)).length = cutM x := by
+  rw [parOf_eval]
+  have h : mList.eval (vsOf x.1, x.1)
+      = vsOf x.1 ++ (x.1.map (fun _ ↦ (0 : ℕ)) ++ [0]) := rfl
+  rw [h, List.length_append, List.length_append, List.length_map, cutM_eq]
+  simp
+  omega
+
+theorem pR_eval : pR.eval (parOf.eval x) = cutR x := length_rList x
+
+theorem pM_eval : pM.eval (parOf.eval x) = cutM x := length_mList x
+
+theorem rangeR_eval : rangeR.eval (parOf.eval x) = List.range (cutR x) := by
+  have h : rangeR.eval (parOf.eval x)
+      = (Code.indices (τ := .nat)).eval (rList.eval (parOf.eval x)) := rfl
+  rw [h, indices_eval, length_rList]
+
+theorem rangeM_eval : rangeM.eval (parOf.eval x) = List.range (cutM x) := by
+  have h : rangeM.eval (parOf.eval x)
+      = (Code.indices (τ := .nat)).eval (mList.eval (parOf.eval x)) := rfl
+  rw [h, indices_eval, length_mList]
+
+theorem length_vertsCode :
+    (vertsCode.eval (parOf.eval x)).length = nodeCount (cutM x) (cutR x) := by
+  have h : (vertsCode.eval (parOf.eval x)).length
+      = (rList.eval (parOf.eval x)).length + (rList.eval (parOf.eval x)).length +
+        (((Code.cross.eval (mList.eval (parOf.eval x), rList.eval (parOf.eval x))).length +
+          (Code.cross.eval
+            (mList.eval (parOf.eval x), rList.eval (parOf.eval x))).length) +
+          ((mList.eval (parOf.eval x)).length + (mList.eval (parOf.eval x)).length)) := by
+    simp [vertsCode, crossMR, Code.append, Code.eval]
+    omega
+  rw [h, length_cross_eval, length_rList, length_mList, nodeCount]
+  ring
+
+/-! ## The edge families
+
+Each family is matched as a *list*, which is more than the decoded graph needs
+(membership would do) but is the cheapest thing to prove: the program's list
+and the mathematical layer's are both a flatten over the same index ranges, so
+they agree entry by entry once `Code.cross` is put in `flatMap` form. -/
+
+theorem flatten_flatMap {α β : Type*} (l : List α) (g : α → List (List β)) :
+    (l.flatMap g).flatten = l.flatMap fun i ↦ (g i).flatten := by
+  induction l with
+  | nil => rfl
+  | cons a t ih => rw [List.flatMap_cons, List.flatten_append, ih, List.flatMap_cons]
+
+/-- The cross product of two index ranges, mapped, in `flatMap` form. The one
+bridge between what a program builds (`Code.cross` over `Code.indices`) and
+what a gadget is defined by (a `flatMap` over `List.finRange`). Stated on the
+pair rather than on two arguments, so that a client's `fun z ↦ …` matches
+without higher-order unification. -/
+theorem cross_range_map {α : Type*} (a b : ℕ) (f : ℕ × ℕ → α) :
+    ((Code.cross (σ := .nat) (τ := .nat)).eval (List.range a, List.range b)).map f
+      = (List.finRange a).flatMap fun i ↦ (List.finRange b).map fun j ↦ f (i.1, j.1) := by
+  have hra : List.range a = (List.finRange a).map Fin.val :=
+    List.map_coe_finRange_eq_range.symm
+  have hrb : List.range b = (List.finRange b).map Fin.val :=
+    List.map_coe_finRange_eq_range.symm
+  have h : (Code.cross (σ := .nat) (τ := .nat)).eval (List.range a, List.range b)
+      = ((List.range a).map fun u ↦ (List.range b).map fun v ↦ (u, v)).flatten := rfl
+  rw [h, hra, hrb, List.map_flatten, List.map_map, List.map_map, List.flatMap_def]
+  refine congrArg List.flatten (List.map_congr_left fun i _ ↦ ?_)
+  simp only [Function.comp_apply, List.map_map]
+  rfl
+
+/-- The same, for a family emitting a whole block per index pair. -/
+theorem cross_range_flatMap {α : Type*} (a b : ℕ) (f : ℕ × ℕ → List α) :
+    (((Code.cross (σ := .nat) (τ := .nat)).eval (List.range a, List.range b)).map f).flatten
+      = (List.finRange a).flatMap fun i ↦ (List.finRange b).flatMap fun j ↦ f (i.1, j.1) := by
+  rw [cross_range_map, flatten_flatMap]
+  exact List.flatMap_congr fun i _ ↦ (List.flatMap_def ..).symm
+
+theorem cutR_def : cutR x = 3 * cutQ x + 1 := rfl
+
+/-- **The rail biclique matches.** -/
+theorem railEdgesCode_eval :
+    railEdgesCode.eval (parOf.eval x)
+      = (railEdges (cutM x) (cutQ x)).map (cutNum2 (cutM x) (cutQ x)) := by
+  have hL : railEdgesCode.eval (parOf.eval x)
+      = ((Code.cross (σ := .nat) (τ := .nat)).eval
+          (rangeR.eval (parOf.eval x), rangeR.eval (parOf.eval x))).map
+          (fun z ↦ (z.1, pR.eval (parOf.eval x) + z.2)) := rfl
+  have hR : (railEdges (cutM x) (cutQ x)).map (cutNum2 (cutM x) (cutQ x))
+      = (List.finRange (3 * cutQ x + 1)).flatMap fun k ↦
+          (List.finRange (3 * cutQ x + 1)).map fun j ↦
+            (k.1, 3 * cutQ x + 1 + j.1) := by
+    rw [railEdges, List.map_flatMap]
+    refine List.flatMap_congr fun k _ ↦ ?_
+    rw [railColumn, List.map_map]
+    rfl
+  rw [hL, rangeR_eval, pR_eval, cross_range_map]
+  exact hR.symm
+
+/-- **The ladders match.** -/
+theorem ladderEdgesCode_eval :
+    ladderEdgesCode.eval (parOf.eval x)
+      = (ladderEdges (cutM x) (cutQ x)).map (cutNum2 (cutM x) (cutQ x)) := by
+  have hL : ladderEdgesCode.eval (parOf.eval x)
+      = (((Code.cross (σ := .nat) (τ := .nat)).eval
+          (rangeM.eval (parOf.eval x), rangeR.eval (parOf.eval x))).map
+          (fun z ↦ Lad.block.eval
+            ((pM.eval (parOf.eval x), pR.eval (parOf.eval x)), z))).flatten := rfl
+  have hR : (ladderEdges (cutM x) (cutQ x)).map (cutNum2 (cutM x) (cutQ x))
+      = (List.finRange (cutM x)).flatMap fun w ↦
+          (List.finRange (3 * cutQ x + 1)).flatMap fun j ↦
+            Lad.block.eval ((cutM x, 3 * cutQ x + 1), (w.1, j.1)) := by
+    rw [ladderEdges, List.map_flatMap]
+    refine List.flatMap_congr fun w _ ↦ ?_
+    rw [ladderBlock, List.map_flatMap]
+    refine List.flatMap_congr fun j _ ↦ ?_
+    rfl
+  rw [hL, rangeM_eval, rangeR_eval, pM_eval, pR_eval, cross_range_flatMap]
+  exact hR.symm
+
+end Cert
+end Hardness

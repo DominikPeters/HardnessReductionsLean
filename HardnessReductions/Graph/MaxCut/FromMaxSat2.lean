@@ -345,6 +345,11 @@ theorem splitCNF_eq_cnfOfPairs (φ : CNF V) : splitCNF φ = cnfOfPairs (splitPai
   rw [splitCNF, splitPairs, cnfOfPairs, List.map_flatMap]
   rfl
 
+/-- Two pairs per source clause. -/
+theorem length_splitPairs (φ : CNF V) : (splitPairs φ).length = 2 * φ.length := by
+  have h := length_splitCNF φ
+  rwa [splitCNF_eq_cnfOfPairs, cnfOfPairs, List.length_map] at h
+
 /-- `splitLit` never carries another block's fresh variable: its variable is a
 source variable or its own block's index. -/
 theorem splitLit_var_ne_inr {i i' : Fin φ.length} {t : Fin 2} (hne : i ≠ i') :
@@ -445,9 +450,17 @@ theorem mem_cutVarList_of_mem_vars {u : CutVar φ} (hu : u ∈ (splitCNF φ).var
     · exact Or.inr h
   · exact Or.inr (hfresh false)
 
+theorem length_cutVarList (φ : CNF V) :
+    (cutVarList φ).length = (cnfVars φ).length + φ.length := by
+  rw [cutVarList, List.length_append, List.length_map, List.length_map, List.length_finRange]
+
 /-- The framework's variable index: positions in the structured variable list,
 plus `varSlot`'s dummy slot — `n₀ + p + 1` in all. -/
 def cutIndex (φ : CNF V) : ℕ := (cutVarList φ).length + 1
+
+/-- The variable index in closed form — the shape a certificate computes. -/
+theorem cutIndex_eq (φ : CNF V) : cutIndex φ = (cnfVars φ).length + φ.length + 1 := by
+  rw [cutIndex, length_cutVarList]
 
 /-- The positional relabeling. -/
 def cutRelab (φ : CNF V) : CutVar φ → Fin (cutIndex φ) :=
@@ -457,6 +470,9 @@ def cutRelab (φ : CNF V) : CutVar φ → Fin (cutIndex φ) :=
 def cutPairs (φ : CNF V) :
     List (Literal (Fin (cutIndex φ)) × Literal (Fin (cutIndex φ))) :=
   (splitPairs φ).map fun p ↦ (p.1.relabel (cutRelab φ), p.2.relabel (cutRelab φ))
+
+theorem length_cutPairs (φ : CNF V) : (cutPairs φ).length = 2 * φ.length := by
+  rw [cutPairs, List.length_map, length_splitPairs]
 
 /-- Reading the relabeled pairs as a CNF is relabeling the split formula. -/
 theorem cnfOfPairs_cutPairs (φ : CNF V) :
