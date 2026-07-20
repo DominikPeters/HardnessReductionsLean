@@ -126,6 +126,65 @@ example : cutSize (ofEdgeList [((0 : Fin 2), 1), (0, 1)]) (fun v ↦ v == 0) = 1
 example : ([((0 : Fin 2), 1), (0, 1)].countP fun p ↦ (p.1 == 0) != (p.2 == 0)) = 2 := by
   decide
 
+/-! ## Renaming invariance
+
+The counting twin of the entries' clique/cover invariance lemmas: a *count* is
+invariant only under maps that carry edges one for one, so the transfer runs
+through the edge bijection `Sym2.map e` rather than through any witness set.
+Consumed by the representation pair and by the certificate's adequacy. -/
+
+/-- The cut objective transfers across a bijection matching the two adjacency
+relations: cutting `H` with `χ` is cutting `G` with `χ` read through the
+bijection. -/
+theorem cutSize_eq_of_equiv {W : Type*} [Fintype W]
+    {G : SimpleGraph V} {H : SimpleGraph W} [DecidableRel G.Adj] [DecidableRel H.Adj]
+    (e : V ≃ W) (hadj : ∀ a b : V, G.Adj a b ↔ H.Adj (e a) (e b)) (χ : W → Bool) :
+    cutSize H χ = cutSize G fun v ↦ χ (e v) := by
+  rw [cutSize, cutSize]
+  refine Finset.card_nbij' (Sym2.map e.symm) (Sym2.map e) ?_ ?_ ?_ ?_
+  · intro s hs
+    induction s using Sym2.ind with
+    | _ u w =>
+      rw [Finset.mem_coe, Finset.mem_filter, SimpleGraph.mem_edgeFinset,
+        SimpleGraph.mem_edgeSet] at hs
+      rw [Sym2.map_mk, Finset.mem_coe, Finset.mem_filter, SimpleGraph.mem_edgeFinset,
+        SimpleGraph.mem_edgeSet]
+      refine ⟨?_, ?_⟩
+      · refine (hadj _ _).mpr ?_
+        rw [e.apply_symm_apply, e.apply_symm_apply]
+        exact hs.1
+      · rw [crosses_mk] at hs ⊢
+        simpa [e.apply_symm_apply] using hs.2
+  · intro s hs
+    induction s using Sym2.ind with
+    | _ u w =>
+      rw [Finset.mem_coe, Finset.mem_filter, SimpleGraph.mem_edgeFinset,
+        SimpleGraph.mem_edgeSet] at hs
+      rw [Sym2.map_mk, Finset.mem_coe, Finset.mem_filter, SimpleGraph.mem_edgeFinset,
+        SimpleGraph.mem_edgeSet]
+      exact ⟨(hadj u w).mp hs.1, hs.2⟩
+  · intro s _
+    simp [Sym2.map_map]
+  · intro s _
+    simp [Sym2.map_map]
+
+/-- Existence of a `k`-cut transfers across a bijection matching the two
+adjacency relations — the shape the representation pair consumes. -/
+theorem exists_cut_iff_of_equiv {W : Type*} [Fintype W]
+    {G : SimpleGraph V} {H : SimpleGraph W} [DecidableRel G.Adj] [DecidableRel H.Adj]
+    (e : V ≃ W) (hadj : ∀ a b : V, G.Adj a b ↔ H.Adj (e a) (e b)) (k : ℕ) :
+    (∃ χ : V → Bool, k ≤ cutSize G χ) ↔ ∃ χ : W → Bool, k ≤ cutSize H χ := by
+  constructor
+  · rintro ⟨χ, hχ⟩
+    refine ⟨fun w ↦ χ (e.symm w), ?_⟩
+    rw [cutSize_eq_of_equiv e hadj]
+    have hfun : (fun v ↦ χ (e.symm (e v))) = χ := by
+      funext v
+      rw [e.symm_apply_apply]
+    rwa [hfun]
+  · rintro ⟨χ, hχ⟩
+    exact ⟨fun v ↦ χ (e v), by rwa [← cutSize_eq_of_equiv e hadj]⟩
+
 /-! ## The problem -/
 
 /-- **SIMPLE MAX CUT** [ND16, unit weights]: is there a bipartition of the

@@ -185,6 +185,16 @@ noncomputable def cliqueCoverToConcrete :
 def concreteToCliqueCover : Concrete.GRAPH_CLIQUE_COVER ⟶ᵣ GRAPH_CLIQUE_COVER :=
   ⟨decodeGraph, fun _ ↦ Iff.rfl⟩
 
+/-- SIMPLE MAX CUT is faithfully represented by its concrete encoding — through
+the *counting* invariance lemma `exists_cut_iff_of_equiv`, where every earlier
+entry transported a witness set. -/
+noncomputable def simpleMaxCutToConcrete : SIMPLE_MAX_CUT ⟶ᵣ Concrete.SIMPLE_MAX_CUT :=
+  ⟨encodeGraph, fun x ↦ exists_cut_iff_of_equiv (encodeEquiv x) (encodeGraph_adj x) x.k⟩
+
+/-- Concrete SIMPLE MAX CUT interprets back: definitional. -/
+def concreteToSimpleMaxCut : Concrete.SIMPLE_MAX_CUT ⟶ᵣ SIMPLE_MAX_CUT :=
+  ⟨decodeGraph, fun _ ↦ Iff.rfl⟩
+
 /-! ## The loop, closed -/
 
 /-- The payoff of the representation pairs: a certified reduction between

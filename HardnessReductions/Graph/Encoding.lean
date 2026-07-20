@@ -6,6 +6,7 @@ import HardnessReductions.Graph.VertexCover.BoundedDegree
 import HardnessReductions.Graph.DominatingSet
 import HardnessReductions.Graph.Colorability
 import HardnessReductions.Graph.CliqueCover
+import HardnessReductions.Graph.MaxCut
 
 /-!
 # Concrete encoding of graph instances
@@ -406,6 +407,10 @@ def GRAPH_3_COLORABILITY : Problem GraphTy.denote :=
 /-- GRAPH CLIQUE COVER on concrete graph instances. -/
 def GRAPH_CLIQUE_COVER : Problem GraphTy.denote :=
   Hardness.GRAPH_CLIQUE_COVER.comap decodeGraph
+
+/-- SIMPLE MAX CUT on concrete graph instances. -/
+def SIMPLE_MAX_CUT : Problem GraphTy.denote :=
+  Hardness.SIMPLE_MAX_CUT.comap decodeGraph
 
 /-- Unfolding of `Concrete.VERTEX_COVER_DEG3`: the degree bound on the decoded
 graph, and a cover within the threshold read off the concrete instance. -/
