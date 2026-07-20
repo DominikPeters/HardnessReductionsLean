@@ -232,6 +232,43 @@ Beyond that:
   `sum_map_const`. Stating these four over an arbitrary `g : α → ℕ` rather than
   inline for `countP` is what made them reusable; expect any counting reduction
   to want all four.
+- **Relabel first when a construction needs a `Fintype` variable index.** A
+  graph gadget indexed per variable cannot be built over an arbitrary `V`; the
+  temptation is to thread `varSlot` through the construction, but then
+  injectivity of the indexing becomes load-bearing *inside* the graph
+  correctness — colliding indices would merge components — and every lemma
+  reasons about variable identity. Interpose an explicit `CNF.relabel` along
+  `varSlot` instead and spend injectivity exactly once, in
+  `maxSatAtLeast_relabel_of_injOn` (or its satisfiability twin); the gadget
+  then lives over honest `Fin m` and its component families become full
+  rectangles, junk index included (a non-occurring variable's component is
+  free and nothing touches it). Choose the relabeling's *list* for the
+  certificate: `(cnfVars φ).map inl ++ fresh` gives the fresh block positions
+  by arithmetic, where the formula's own occurrence order would make the
+  program replay a dedup label by label (precedent: `cutVarList`).
+- **Group edge families by the proof that consumes them, not as the paper
+  lists them.** GJS give MAX CUT's `A₁` as four flat families; the framework
+  stores rail edges in *columns*, ladder edges in *3-paths*, clause edges in
+  *blocks* — because those are the units of the amplification and of the
+  exact count, and `countP_flatMap` then hands each argument its blocks with
+  no regrouping. State the aligned count as an *equality* (`good = 2·sat`,
+  guarded blocks included) rather than two bounds: one lemma serves both
+  directions of the export.
+- **Faithfulness of a multi-family edge list is a shape argument.** Give each
+  vertex family its own constructor and orient every edge ascending in a rank
+  on shapes (`sym2_eq_iff_of_rank`); then every within-family `Nodup` and
+  every cross-family disjointness reduces to constructor discrimination under
+  `Sym2.eq_iff`, and `simp` with the injectivity/`ne` simp set closes them.
+  The one family this cannot serve is one joining two vertices of the *same*
+  shape (MAX CUT's pair edges, literal–literal) — which is exactly where the
+  construction's own distinctness input (the split's `Sym2`-`Nodup`) is
+  spent, and nowhere else.
+- **A counting objective transfers through the edge bijection, not a witness
+  set.** Every set-witnessed entry's renaming-invariance lemma maps the
+  witness (`Finset.map e`); a count is invariant only under maps carrying
+  edges one for one, so `cutSize_eq_of_equiv` runs through `Sym2.map e` and
+  `Finset.card_nbij'`. Same statement shape as the set versions, so the
+  representation pair stays one line.
 - **Carry the position data the certificate will need.** The language has no
   prefix-sum scan, so a program cannot recover where a clause's block of
   occurrences starts. Anything a chained gadget needs to know about an

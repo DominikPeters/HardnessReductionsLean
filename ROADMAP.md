@@ -4,17 +4,19 @@ The prioritized work queue. When an item lands, delete it here; distilled
 style rules go to `STYLE.md`, outward-facing summaries to `README.md`.
 Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
-are GJ appendix numbers. Last revised 2026-07-19.
+are GJ appendix numbers. Last revised 2026-07-20.
 
-Current state: twenty-one problems and thirty-seven reductions, **all of them
-certified end to end**, and every problem carries its representation pair
+Current state: twenty-two problems and thirty-eight reductions,
+**thirty-seven of them certified end to end** — the gap is exactly the
+MAX 2SAT → SIMPLE MAX CUT certificate, which is P1 below and must close
+before anything else starts. Every problem carries its representation pair
 (one `Representation.lean` per domain): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
 the abstract problems by composition, across domains as well as within one.
 The standing milestone is that the correctness catalog and the certified
-catalog coincide; keep it that way. A new entry lands with its certificate
-and its representation pair in the same batch — the pair is one line per
-problem once the domain's encoding exists.
+catalog coincide; restore it, then keep it. A new entry lands with its
+certificate and its representation pair in the same batch — the pair is one
+line per problem once the domain's encoding exists.
 
 ## How items are ordered
 
@@ -34,118 +36,53 @@ problem once the domain's encoding exists.
    the first certificate that needs it, never speculatively — the same
    discipline that keeps the blanket theorem's induction tractable.
 
-## P1 — SIMPLE MAX CUT: counting, in graph form (in progress)
+## P1 — the MAX 2SAT → SIMPLE MAX CUT certificate
 
-**State as of 2026-07-20.** Three commits in; the entry and the split step
-are landed and building, the graph construction is not started. What exists:
+The correctness reduction landed 2026-07-20 (entry, faithful-list bridge,
+split, framework, composition, representation pair — see `Graph/MaxCut/`);
+this certificate is the one open gap between the correctness and certified
+catalogs. The annex is `FromMaxSat2/Code.lean` + `FromMaxSat2/Adequacy.lean`.
 
-- `Graph/MaxCut.lean` — the catalog entry. `cutSize` counts `edgeFinset`
-  entries whose endpoints get different colours, the witness being a
-  `Bool`-colouring rather than GJS's `N = S₁ ∪ S₂`. **Standing alone**, not
-  restricting a weighted [ND16], since `GraphThresholdInstance` carries no
-  weights; when a weights convention arrives this becomes the restriction.
-- `Graph/EdgeList.lean` — `edgeSyms` and `edgeFinset_ofEdgeList`, plus
-  `cutSize_ofEdgeList` in `MaxCut.lean`: the bridge from the graph objective
-  to `countP`. **Faithfulness** (loop-freeness + `Nodup` on the symmetrized
-  list) is a hypothesis, and both halves are spent in different places —
-  loop-freeness identifies the edge set, `Nodup` turns its cardinality back
-  into a length. A `decide` example pins why: one edge written twice cuts 1
-  where the `countP` says 2.
-- `Graph/MaxCut/FromMaxSat2.lean` — the split, complete:
-  `maxSatAtLeast_splitCNF` says the split formula reaches `p + k` exactly when
-  the source reaches `k`.
-- `Logic/Slots.lean` is now parameterized by width; this reduction is its
-  width-two client.
+**What the program computes**, from a concrete `(clauses, k)`: with
+`p = clauses.length`, `q = 2p`, `R = 3q + 1`, `n₀` the length of the deduped
+variable-label list (flatten, map var, `dedupBy natEq` — same order as
+`cnfVars` of the decoded formula), and `m = n₀ + p + 1`:
 
-**The empty clause, settled.** GJS's split assumes clauses of exactly two
-literals. Width one is positional (slots). Width *zero* is not, and it is the
-one place this reduction cannot borrow the guarding trick used elsewhere: the
-source problem *counts*, so a formula with an empty clause is a legitimate
-yes-instance and the clause must be represented, not rejected. `splitLit`
-represents it by reading `cᵢ` itself, so the block is `[cᵢ, cᵢ]`, `[¬cᵢ, ¬cᵢ]`
-— satisfied exactly once however `cᵢ` falls. Consequence: GJS's `aᵢ ≠ bᵢ`
-guard on `A₂` is **load-bearing, not vacuous** — it is what keeps that block's
-clause edge, a loop, out of the graph. The threshold shift is uniformly `p`,
-with no correction term (brute-forced over all widths and polarities).
+- *Numbering* (fix it in the adequacy as `ν : CutNode m q → ℕ`): `T_k = k`,
+  `F_j = R + j`, `t_wj = 2R + wR + j`, `f_wj = 2R + mR + wR + j`,
+  `x_w = 2R + 2mR + w`, `x̄_w = 2R + 2mR + m + w`. The relabeling is
+  arithmetic because `cutRelab` now indexes `(cnfVars φ).map inl ++ fresh`:
+  a source variable's index is `idxOf` into the deduped list (enum + filter +
+  `listSum` of the singleton), the fresh variable of clause `i` is `n₀ + i`.
+- *Vertex list*: `2R + 2mR + 2m` ignored labels, built from input-shaped
+  lists (per-clause blocks, `cross` with the variable list) — the language
+  has no `range`; `listEnum` of a constructed list of the right length gives
+  the index ranges the edge families map over.
+- *Edges*, in the exact order and grouping of `cutEdges`: rail columns from
+  `cross rangeR rangeR`; ladder paths from `cross rangeM rangeR`, three pairs
+  each in `ladderPath`'s order; clause blocks as a pass over the slot table
+  (`slotData 2` — its rows are `allSlots` order, so row `(i, t)` is ψ-clause
+  `i' = 2i + t = eNum 2`), each row emitting the guarded pair edge
+  (`natEq` on the two node numbers) plus attachments at `F_{2i'+1}`,
+  `F_{2i'+2}`.
+- *Threshold*: branch on "all clause lengths ≤ 2" (note: *not*
+  `widthsOkTest`, which also demands nonemptiness — the empty clause is a
+  legitimate MAX 2SAT instance): `R·R + m·(R·3) + 2(p + k)`, else one past
+  the edge list's length.
 
-**What remains, in order.** Design revised 2026-07-20 after review: relabel
-*first*, then a standalone framework over literal pairs. The earlier plan
-threaded `varSlot` through the graph, which would have made injectivity of the
-variable indexing load-bearing *inside* the graph correctness (colliding
-indices merge ladders); the library already owns the lemma that spends
-injectivity exactly once (`CNF.maxSatAtLeast_relabel_of_injOn`), so the chain
-is φ → split → relabel to `Fin (n+1)` → framework.
+**Adequacy obligations**, in order: the deduped label list is
+`cnfVars (decodeCNF x.1)`; `edgesCode.eval x = (cutEdges m cs).map ν`-on-pairs
+(family by family; the slot-table rows are already tied to abstract slots by
+`slotData_eval`); the vertex count is `2R + 2mR + 2m` and `ν` induces
+`e : CutNode m q ≃ Fin N`; the threshold equals `cutThreshold (decodeMaxSat
+x)`; adjacency correspondence along `e` from the edge-list equation; then
+`exists_cut_iff_of_equiv` (already in `MaxCut.lean`, written for exactly this
+and the representation pair) transports the cut, and the chain closes through
+the abstract reduction's own correctness lemma
+(`simpleMaxCut_maxSat2ToCutMap_iff`).
 
-1. *Pairs as the split's primary view* (`FromMaxSat2.lean`): `splitPairs φ`
-   with `splitCNF φ = cnfOfPairs (splitPairs φ)` by definitional glue, plus
-   the distinctness fact `((splitPairs φ).map fun p ↦ s(p.1, p.2)).Nodup` —
-   every block carries `cᵢ`, at opposite polarities within a block. GJS's
-   Theorem 1.2 hypotheses become: "exactly two literals" is the *type*,
-   "no two clauses identical" is that one `Nodup`, which is literally the
-   faithfulness input the edge-list bridge asks for.
-2. *The framework* (`Graph/MaxCut/Framework.lean`): stated over
-   `cs : List (Literal (Fin m) × Literal (Fin m))`, `q = cs.length`,
-   `R = 3q + 1`. Nodes: three rectangles — rails `Bool × Fin R`, ladders
-   `Bool × Fin m × Fin R`, literals `Bool × Fin m` — over *all* of `Fin m`,
-   no occurrence filtering; a non-occurring variable's ladder is free and no
-   clause edge touches it, so `varSlot`'s junk index is harmless and
-   `|A₁| = R² + 3mR` is a closed form. Edge grouping follows the proofs, not
-   the paper's four flat families: rail edges in columns (`T_k` joined to
-   every `F_j` — the column is the amplification unit for a split rail),
-   ladder edges in 3-paths per `(w, j)` (`x_w — f_wj — t_wj — x̄_w`, the unit
-   for a co-sided literal pair), clause edges in blocks per `i` (the pair
-   edge, guarded on node distinctness, plus rail attachments `F_{2i+1}`,
-   `F_{2i+2}`, parity-separated). Faithfulness: per-family `Nodup` on
-   rectangles plus constructor-shape disjointness; the only non-rectangle
-   input is step 1's pair `Nodup`. Single export:
-   `(∃ χ, |A₁| + 2t ≤ cutSize) ↔ (∃ τ, t ≤ numSatPairs τ cs)`. The central
-   lemma — under F-alignment and literal anti-alignment, a clause block's
-   good count is *exactly* `2·(satisfied)`, empty-clause blocks included —
-   serves both directions; the amplification (`bad ≤ 3q < R` forces
-   alignment) only ever reasons about inconsistent partitions.
-3. *The composition* (`FromMaxSat2.lean`): relabel `splitPairs` along
-   `varSlot (cnfVars ψ)`, transport the count by the existing relabel lemmas,
-   instantiate the framework at `m = n + 1`, and guard the threshold in the
-   maximization idiom — `|A₁| + 2(p + k)` when every source clause has width
-   at most two, one past the edge-list length (unreachable by `cutSize_le`)
-   otherwise.
-4. *Certificate annex, representation pair, then wiring* (README counts,
-   STYLE lessons, deleting this item).
-
-**Note on the invariant.** `SIMPLE_MAX_CUT` is currently a catalog entry with
-no hardness proof, so the catalog is briefly ahead of the reduction list. This
-is a known transient of this batch, not a gap between the correctness and
-certified catalogs — there is no reduction yet to certify. Close it before
-starting anything else.
-
-### Original plan
-
-MAX 2SAT landed (2026-07-19), bringing the catalog its first counting
-predicate — `CNF.numSat`, a `List.countP` — and the block-by-block toolkit
-that reasons about one (`Counting.lean`: an upper bound per block rejects
-junk, and a forcing step extracts the witness). The second step of
-Garey–Johnson–Stockmeyer's original proof remains. That route — the
-transformation [ND16] itself files — was chosen over the modern NAE3SAT one:
-Papadimitriou's construction needs parallel edges, which `SimpleGraph`
-decoding collapses, and repairing it for simple graphs re-derives GJS's
-ladder machinery anyway. (NAE3SAT stays; its natural descendant here is SET
-SPLITTING [SP4].) The obstacle is not the gadget but the counting entangling
-with graph structure. Full text of the paper: `materials/gjs-1976/markdown.md`.
-
-1. **SIMPLE MAX CUT** [ND16 restriction] ← MAX 2SAT (GJS Theorem 1.2,
-   line 98): `T`/`F` rails of `3p + 1` nodes joined completely
-   bipartitely, a ladder of `3p + 1` disjoint 3-edge paths per variable,
-   two or three clause edges; threshold `|A₁| + 2k`. The amplification
-   argument — a partition breaking a rail or a ladder loses more than the
-   at most `3p` clause edges can repay — is arbitrary-witness reasoning
-   plus counting, in its simplest graph form. Unit weights only, the
-   weighted version waiting for a weights convention. Node families are
-   ranges and edge families rectangles, so the certificate is `Code.cross`
-   shapes despite the quadratic size. Note that the slot apparatus now sits
-   at domain level (`Logic/Slots.lean`, `Logic/Slots/Code.lean`) with two
-   clients, both at width three; this is the reduction that would want it at
-   width two, and so the one that decides whether the width becomes a
-   parameter or the file grows a second instantiation.
+Then wiring: root imports, README counts back to "all certified", delete
+this item.
 
 ## P2 — the big constructions
 
