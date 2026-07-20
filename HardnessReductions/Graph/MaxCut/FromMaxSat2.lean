@@ -497,6 +497,57 @@ theorem injOn_cutRelab (φ : CNF V) : Set.InjOn (cutRelab φ) (splitCNF φ).vars
   fun _ hu _ hv h ↦
     varSlot_inj (mem_cutVarList_of_mem_vars hu) (mem_cutVarList_of_mem_vars hv) h
 
+/-! ### The relabeling, positionally
+
+The certificate must reproduce not just *which* variable index a literal gets
+but *what number* it is. Both blocks of `cutVarList` answer by arithmetic: a
+source variable sits at its position in `cnfVars`, and the fresh variable of
+clause `i` at `n₀ + i`. -/
+
+theorem mem_cutVarList_inl {v : V} (hv : v ∈ cnfVars φ) :
+    (Sum.inl v : CutVar φ) ∈ cutVarList φ :=
+  List.mem_append_left _ (List.mem_map_of_mem hv)
+
+theorem mem_cutVarList_inr (i : Fin φ.length) : (Sum.inr i : CutVar φ) ∈ cutVarList φ :=
+  List.mem_append_right _ (List.mem_map_of_mem (List.mem_finRange i))
+
+theorem cutRelab_inl_val {v : V} (hv : v ∈ cnfVars φ) :
+    (cutRelab φ (Sum.inl v)).1 = (varSlot (cnfVars φ) v).1 :=
+  (varSlot_val_append_left (l := (List.finRange φ.length).map Sum.inr)
+    (List.mem_map_of_mem hv)).trans (varSlot_val_map Sum.inl_injective hv)
+
+theorem cutRelab_inr_val (i : Fin φ.length) :
+    (cutRelab φ (Sum.inr i)).1 = (cnfVars φ).length + i.1 := by
+  refine (varSlot_val_append_right (vs := (cnfVars φ).map Sum.inl)
+    (l := (List.finRange φ.length).map Sum.inr) (v := (Sum.inr i : CutVar φ))
+    (by simp) (List.mem_map_of_mem (List.mem_finRange i))).trans ?_
+  rw [List.length_map, varSlot_val_map Sum.inr_injective (List.mem_finRange i),
+    varSlot_val_of_mem (List.mem_finRange i), List.idxOf_finRange]
+
+/-! ### The pairs, source clause by source clause -/
+
+/-- The pair source clause `i` contributes on side `t`, after relabeling: the
+slot's literal against the clause's fresh literal, positive on side `0`. -/
+def cutPair (φ : CNF V) (i : Fin φ.length) (t : Fin 2) :
+    Literal (Fin (cutIndex φ)) × Literal (Fin (cutIndex φ)) :=
+  ((splitLit φ i t).relabel (cutRelab φ), (freshLit φ i (t == 0)).relabel (cutRelab φ))
+
+/-- The framework's input, regrouped by source clause — the shape a program
+iterating the concrete clause list once can emit. -/
+theorem cutPairs_eq_flatMap (φ : CNF V) :
+    cutPairs φ = (List.finRange φ.length).flatMap fun i ↦ [cutPair φ i 0, cutPair φ i 1] := by
+  rw [cutPairs, splitPairs, List.map_flatMap]
+  rfl
+
+/-- Pair `2i` and pair `2i + 1` are the two the source clause `i` contributes:
+the index correspondence the certificate's rail attachments depend on. -/
+theorem getElem?_cutPairs (φ : CNF V) (i : ℕ) :
+    (cutPairs φ)[2 * i]? = (List.finRange φ.length)[i]?.map (fun k ↦ cutPair φ k 0) ∧
+      (cutPairs φ)[2 * i + 1]? =
+        (List.finRange φ.length)[i]?.map (fun k ↦ cutPair φ k 1) := by
+  rw [cutPairs_eq_flatMap]
+  exact getElem?_flatMap_two _ _ _ i
+
 /-- Distinctness survives the relabeling: the fresh variables all occur, so
 injectivity carries the `Sym2`-`Nodup` across. -/
 theorem nodup_cutPairSyms (φ : CNF V) :

@@ -411,6 +411,43 @@ theorem varSlot_inj [DecidableEq V] {vs : List V} {u v : V} (hu : u ∈ vs) (hv 
   rw [← h1, ← h2]
   simp only [hidx]
 
+/-! #### Slots of a structured variable list
+
+A construction that builds its variable list out of pieces — a `map` of one
+family appended to a `map` of another, as `cutVarList` does — needs each
+piece's contribution to the slot number in closed form. Stated over an opaque
+element type on purpose: written directly at a sum type, `idxOf`'s `BEq` would
+be synthesized as `Sum.instBEq` rather than the one `varSlot` itself uses. -/
+
+/-- Positions survive an injective relabeling of a list. -/
+theorem idxOf_map_of_injective {W : Type*} [DecidableEq V] [DecidableEq W]
+    {f : V → W} (hf : Function.Injective f) (l : List V) (a : V) :
+    (l.map f).idxOf (f a) = l.idxOf a := by
+  induction l with
+  | nil => rfl
+  | cons b t ih =>
+    by_cases h : b = a
+    · subst h; simp
+    · rw [List.map_cons, List.idxOf_cons_ne _ (fun hc ↦ h (hf hc)),
+        List.idxOf_cons_ne _ h, ih]
+
+theorem varSlot_val_append_left [DecidableEq V] {vs l : List V} {v : V} (hv : v ∈ vs) :
+    (varSlot (vs ++ l) v).1 = (varSlot vs v).1 := by
+  rw [varSlot_val_of_mem (List.mem_append_left _ hv), varSlot_val_of_mem hv,
+    List.idxOf_append_of_mem hv]
+
+theorem varSlot_val_append_right [DecidableEq V] {vs l : List V} {v : V}
+    (hv : v ∉ vs) (hv' : v ∈ l) :
+    (varSlot (vs ++ l) v).1 = vs.length + (varSlot l v).1 := by
+  rw [varSlot_val_of_mem (List.mem_append_right _ hv'), varSlot_val_of_mem hv',
+    List.idxOf_append_of_notMem hv]
+
+theorem varSlot_val_map {W : Type*} [DecidableEq V] [DecidableEq W] {f : V → W}
+    (hf : Function.Injective f) {vs : List V} {v : V} (hv : v ∈ vs) :
+    (varSlot (vs.map f) (f v)).1 = (varSlot vs v).1 := by
+  rw [varSlot_val_of_mem (List.mem_map_of_mem hv), varSlot_val_of_mem hv,
+    idxOf_map_of_injective hf]
+
 /-- The truth value an assignment gives to a variable *slot*: the value of the
 variable sitting there, and an arbitrary value at the dummy slot. The companion
 of `varSlot` — a gadget indexed by slots reads its assignment through this.

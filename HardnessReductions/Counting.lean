@@ -162,4 +162,43 @@ theorem eq_of_sum_map_ge {l : List α} {g : α → ℕ} {m : ℕ}
     · exact ha
     · exact ih (fun c hc ↦ hle c (List.mem_cons_of_mem _ hc)) (by omega) b hb
 
+/-! ## Reading a two-per-source family by position
+
+A construction that replaces each source object by exactly *two* new ones —
+the MAX 2SAT split, whose blocks are the pairs `2i` and `2i + 1` — is a
+`flatMap` of two-element blocks. A certificate iterating the source list once
+and emitting both must line its own index `i` up with the construction's `2i`
+and `2i + 1`, in both directions: reading the pair at a known position, and
+splitting an existential over positions into one over sources. -/
+
+theorem getElem?_flatMap_two {α β : Type*} (f g : β → α) :
+    ∀ (l : List β) (i : ℕ),
+      (l.flatMap fun b ↦ [f b, g b])[2 * i]? = (l[i]?).map f ∧
+      (l.flatMap fun b ↦ [f b, g b])[2 * i + 1]? = (l[i]?).map g := by
+  intro l
+  induction l with
+  | nil => intro i; simp
+  | cons a t ih =>
+    intro i
+    cases i with
+    | zero => simp
+    | succ k =>
+      have h2 : 2 * (k + 1) = 2 * k + 1 + 1 := by omega
+      rw [List.flatMap_cons, h2]
+      simpa using ih k
+
+/-- A position in a doubled range is a source index together with a side. -/
+theorem exists_fin_two_mul {n : ℕ} (P : ℕ → Prop) :
+    (∃ i' : Fin (2 * n), P i'.1) ↔ ∃ i : Fin n, P (2 * i.1) ∨ P (2 * i.1 + 1) := by
+  constructor
+  · rintro ⟨⟨k, hk⟩, hP⟩
+    refine ⟨⟨k / 2, by omega⟩, ?_⟩
+    have h : k % 2 = 0 ∨ k % 2 = 1 := by omega
+    rcases h with h | h
+    · exact Or.inl (by rwa [show 2 * (k / 2) = k by omega])
+    · exact Or.inr (by rwa [show 2 * (k / 2) + 1 = k by omega])
+  · rintro ⟨⟨i, hi⟩, hP | hP⟩
+    · exact ⟨⟨2 * i, by omega⟩, hP⟩
+    · exact ⟨⟨2 * i + 1, by omega⟩, hP⟩
+
 end Hardness
