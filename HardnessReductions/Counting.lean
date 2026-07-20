@@ -107,6 +107,33 @@ theorem sum_map_add (l : List α) (f g : α → ℕ) :
       List.sum_cons]
     omega
 
+/-- **One member bounds the sum below** — the lower-bound mirror of the upper
+bounds above, and the shape of an amplification argument: exhibiting a single
+block whose contribution is large forces the whole family's total past it,
+whatever the other blocks do. -/
+theorem le_sum_map_of_mem {l : List α} {g : α → ℕ} {a : α} (h : a ∈ l) :
+    g a ≤ (l.map g).sum := by
+  induction l with
+  | nil => exact absurd h List.not_mem_nil
+  | cons b l ih =>
+    rw [List.map_cons, List.sum_cons]
+    rcases List.mem_cons.mp h with rfl | h
+    · omega
+    · have := ih h
+      omega
+
+/-- Complementary counts partition the length. Stated with `!p` rather than the
+standard library's propositional negation, so that a *lower* bound on the
+failures converts to an upper bound on the successes without a `decide`
+shim. -/
+theorem countP_add_countP_not (l : List α) (p : α → Bool) :
+    l.countP p + l.countP (fun a ↦ !p a) = l.length := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.countP_cons, List.countP_cons, List.length_cons, ← ih]
+    cases p a <;> simp <;> omega
+
 /-- **The forcing step**: a family whose blocks each contribute at most `m`, and
 whose total reaches `m` per block, has *every* block contributing exactly `m`.
 This is what turns "the threshold is met" into a statement about each source

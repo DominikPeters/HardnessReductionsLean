@@ -96,7 +96,23 @@ theorem cutSize_ofEdgeList [DecidableEq V] {l : List (V × V)}
     edgeSyms, List.filter_map, List.length_map]
   rfl
 
-/-- A triangle, split one vertex against two: two of its three edges cross. -/
+/-- **The list length bounds the cut, with no faithfulness at all** — the
+unconditional upper bound the maximization guard raises its threshold above.
+Loop entries are not even excluded: a sloppier list only pads the bound. -/
+theorem cutSize_le_length [DecidableEq V] (l : List (V × V)) (χ : V → Bool) :
+    cutSize (ofEdgeList l) χ ≤ l.length := by
+  refine le_trans (cutSize_le _ _) ?_
+  calc (ofEdgeList l).edgeFinset.card
+      ≤ (edgeSyms l).toFinset.card := by
+        refine Finset.card_le_card fun e he ↦ ?_
+        rw [SimpleGraph.mem_edgeFinset] at he
+        induction e using Sym2.ind with
+        | _ u w =>
+          rw [SimpleGraph.mem_edgeSet, ofEdgeList_adj] at he
+          rw [List.mem_toFinset, mem_edgeSyms]
+          exact he.2
+    _ ≤ (edgeSyms l).length := List.toFinset_card_le _
+    _ = l.length := by rw [edgeSyms, List.length_map]
 example : cutSize (ofEdgeList [((0 : Fin 3), 1), (1, 2), (0, 2)]) (fun v ↦ v == 0) = 2 := by
   decide
 

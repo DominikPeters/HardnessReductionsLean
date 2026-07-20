@@ -134,6 +134,24 @@ theorem edgeFinset_ofEdgeList [Fintype W] [DecidableEq W] {l : List (W × W)}
     · exact hne _ hp
     · exact (hne _ hp).symm
 
+/-- **Orientation discipline makes `Sym2` equality componentwise.** Under a rank
+function for which every emitted entry is strictly ascending, the swapped case
+of `Sym2.eq_iff` is arithmetic nonsense, and equality of edges is equality of
+pairs. A construction that fixes one orientation per vertex shape (rails before
+ladders, say) gets every `Nodup` and disjointness obligation of its families
+down to constructor injectivity — the one family this cannot serve is a family
+joining two vertices of the *same* shape, which must bring its own
+distinctness. -/
+theorem sym2_eq_iff_of_rank {r : W → ℕ} {u v u' v' : W} (h : r u < r v)
+    (h' : r u' < r v') : s(u, v) = s(u', v') ↔ u = u' ∧ v = v' := by
+  constructor
+  · intro heq
+    rcases Sym2.eq_iff.mp heq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact ⟨rfl, rfl⟩
+    · omega
+  · rintro ⟨rfl, rfl⟩
+    rfl
+
 /-! ## Degrees -/
 
 /-- Every neighbour of `v` is the far endpoint of an entry touching `v`. -/
