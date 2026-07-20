@@ -247,7 +247,7 @@ def freshNode (b : Bool) : Code CEnvTy .nat :=
 /-- The head of a nat list, or `0` on the empty list. Used only on lists that
 are nonempty by construction, where `listNth` at zero is a singleton and the
 sum reads it off. -/
-def firstNat (l : Code CEnvTy (.list .nat)) : Code CEnvTy .nat :=
+def firstNat {σ : Ty} (l : Code σ (.list .nat)) : Code σ .nat :=
   .comp (.comp (.pair l (.const .nat 0)) Code.listNth) .listSum
 
 /-- The node of `splitLit φ i t`, relabeled: the slot's literal when it reads

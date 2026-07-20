@@ -1,5 +1,6 @@
 import Mathlib.Algebra.BigOperators.Group.List.Basic
 import Mathlib.Data.List.Basic
+import Mathlib.Data.List.FinRange
 
 /-!
 # Counting a family block by block
@@ -186,6 +187,54 @@ theorem getElem?_flatMap_two {α β : Type*} (f g : β → α) :
       have h2 : 2 * (k + 1) = 2 * k + 1 + 1 := by omega
       rw [List.flatMap_cons, h2]
       simpa using ih k
+
+/-- `range (2n)` regrouped into consecutive pairs. -/
+theorem range_two_flatMap (n : ℕ) :
+    List.range (2 * n) = (List.range n).flatMap (fun i ↦ [2 * i, 2 * i + 1]) := by
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+    rw [List.range_succ, List.flatMap_append, ← ih,
+      show 2 * (k + 1) = 2 * k + 1 + 1 by omega, List.range_succ, List.range_succ]
+    simp
+
+/-- `finRange (2n)` regrouped into consecutive pairs — the `Fin` face, which a
+`flatMap` over a doubled index range needs. -/
+theorem finRange_two_mul (n : ℕ) :
+    (List.finRange n).flatMap
+      (fun i ↦ [(⟨2 * i.1, by omega⟩ : Fin (2 * n)), ⟨2 * i.1 + 1, by omega⟩])
+      = List.finRange (2 * n) := by
+  apply List.map_injective_iff.mpr Fin.val_injective
+  rw [List.map_coe_finRange_eq_range, List.map_flatMap]
+  have h : (List.finRange n).flatMap
+      (fun i ↦ (List.map Fin.val
+        [(⟨2 * i.1, by omega⟩ : Fin (2 * n)), ⟨2 * i.1 + 1, by omega⟩]))
+      = (List.finRange n).flatMap (fun i ↦ [2 * i.1, 2 * i.1 + 1]) :=
+    List.flatMap_congr fun i _ ↦ rfl
+  rw [h, range_two_flatMap n, ← List.map_coe_finRange_eq_range, List.flatMap_map]
+
+/-- **A `flatMap` over a doubled index range, regrouped by source.** A
+certificate that emits both of a source object's two descendants in one pass
+proves its output matches the construction's — which indexes the descendants
+`2i` and `2i + 1` separately — through this. -/
+theorem flatMap_finRange_two_mul {α : Type*} {n : ℕ} (H : Fin (2 * n) → List α) :
+    (List.finRange (2 * n)).flatMap H
+      = (List.finRange n).flatMap
+          (fun i ↦ H ⟨2 * i.1, by omega⟩ ++ H ⟨2 * i.1 + 1, by omega⟩) := by
+  rw [← finRange_two_mul n, List.flatMap_assoc]
+  refine List.flatMap_congr fun i _ ↦ ?_
+  simp
+
+/-- The same, when the doubled length arrives as a propositional equality rather
+than syntactically — which is how a certificate meets it, the constructed list's
+length being a theorem, not a definitional `2 * _`. -/
+theorem flatMap_finRange_two_of_len {α : Type*} {N n : ℕ} (hN : N = 2 * n)
+    (H : Fin N → List α) :
+    (List.finRange N).flatMap H
+      = (List.finRange n).flatMap
+          (fun i ↦ H ⟨2 * i.1, by omega⟩ ++ H ⟨2 * i.1 + 1, by omega⟩) := by
+  subst hN
+  exact flatMap_finRange_two_mul H
 
 /-- A position in a doubled range is a source index together with a side. -/
 theorem exists_fin_two_mul {n : ℕ} (P : ℕ → Prop) :

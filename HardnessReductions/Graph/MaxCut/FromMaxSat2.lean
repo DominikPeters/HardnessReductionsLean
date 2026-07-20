@@ -103,6 +103,21 @@ theorem length_splitCNF (φ : CNF V) : (splitCNF φ).length = 2 * φ.length := b
     List.length_finRange]
   omega
 
+/-- `splitLit` at a slot that reads a literal: the source literal, tagged into
+the left summand. The clean face for a certificate, which decides the branch by
+reading the concrete clause. -/
+theorem splitLit_some {i : Fin φ.length} {t : Fin 2} {l : Literal V}
+    (h : slotLit? φ ((i, t) : Slot φ 2) = some l) :
+    splitLit φ i t = ⟨Sum.inl l.var, l.polarity⟩ := by
+  unfold splitLit; rw [h]
+
+/-- `splitLit` at a slot that reads nothing — the empty clause: the fresh
+literal, positive on side `0`. -/
+theorem splitLit_none {i : Fin φ.length} {t : Fin 2}
+    (h : slotLit? φ ((i, t) : Slot φ 2) = none) :
+    splitLit φ i t = ⟨Sum.inr i, t == 0⟩ := by
+  unfold splitLit; rw [h]
+
 /-! ## Reading the split back -/
 
 /-- A split literal that holds, at a slot whose fresh polarity the assignment
@@ -547,6 +562,44 @@ theorem getElem?_cutPairs (φ : CNF V) (i : ℕ) :
         (List.finRange φ.length)[i]?.map (fun k ↦ cutPair φ k 1) := by
   rw [cutPairs_eq_flatMap]
   exact getElem?_flatMap_two _ _ _ i
+
+theorem getElem_cutPairs_zero (φ : CNF V) (i : Fin φ.length)
+    (h : 2 * i.1 < (cutPairs φ).length) : (cutPairs φ)[2 * i.1] = cutPair φ i 0 := by
+  have hf : (List.finRange φ.length)[i.1]? = some i := by
+    rw [List.getElem?_eq_getElem (by simpa using i.isLt)]; simp
+  have hp := (getElem?_cutPairs φ i.1).1
+  rw [List.getElem?_eq_getElem h, hf] at hp
+  simpa using hp
+
+theorem getElem_cutPairs_one (φ : CNF V) (i : Fin φ.length)
+    (h : 2 * i.1 + 1 < (cutPairs φ).length) : (cutPairs φ)[2 * i.1 + 1] = cutPair φ i 1 := by
+  have hf : (List.finRange φ.length)[i.1]? = some i := by
+    rw [List.getElem?_eq_getElem (by simpa using i.isLt)]; simp
+  have hp := (getElem?_cutPairs φ i.1).2
+  rw [List.getElem?_eq_getElem h, hf] at hp
+  simpa using hp
+
+/-! ### The clause edges, regrouped by source clause
+
+The framework indexes its clause blocks by *split pair* (`Fin 2p`); the
+certificate emits them by *source clause* (`Fin p`), two per pass. This is the
+bridge: one group per source clause, holding the two split pairs' blocks, with
+the framework's rail indices `2·(2i)+1 …` reached by arithmetic. -/
+
+/-- The two clause blocks source clause `i` contributes, in the framework's own
+vertex type. -/
+def cutClauseGroup (φ : CNF V) (i : Fin φ.length) :
+    List (CutNode (cutIndex φ) (cutPairs φ).length ×
+      CutNode (cutIndex φ) (cutPairs φ).length) :=
+  clauseBlock (cutPair φ i 0) ⟨2 * i.1, by rw [length_cutPairs]; omega⟩ ++
+    clauseBlock (cutPair φ i 1) ⟨2 * i.1 + 1, by rw [length_cutPairs]; omega⟩
+
+/-- **The framework's clause edges, regrouped by source clause.** -/
+theorem clauseEdges_cutPairs (φ : CNF V) :
+    clauseEdges (cutPairs φ) = (List.finRange φ.length).flatMap (cutClauseGroup φ) := by
+  rw [clauseEdges, flatMap_finRange_two_of_len (length_cutPairs φ)]
+  refine List.flatMap_congr fun i _ ↦ ?_
+  rw [cutClauseGroup, getElem_cutPairs_zero φ i, getElem_cutPairs_one φ i]
 
 /-- Distinctness survives the relabeling: the fresh variables all occur, so
 injectivity carries the `Sym2`-`Nodup` across. -/

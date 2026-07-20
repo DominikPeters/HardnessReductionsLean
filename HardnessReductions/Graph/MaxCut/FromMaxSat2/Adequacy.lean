@@ -303,5 +303,136 @@ theorem ladderEdgesCode_eval :
   rw [hL, rangeM_eval, rangeR_eval, pM_eval, pR_eval, cross_range_flatMap]
   exact hR.symm
 
+/-! ## The clause blocks
+
+The program iterates *source* clauses, emitting the blocks of both split pairs
+in one pass; the framework indexes by *split pair*. The regrouping was settled
+abstractly (`clauseEdges_cutPairs`); what is left is the per-source-clause
+computation — a literal's node number is `litN` of its polarity and its slot,
+both branches of `splitLit` at once. -/
+
+/-- A literal node's number, from the variable list and the shape parameters. -/
+theorem lNode_eval (vs : List ℕ) (mR RR : ℕ) (label : ℕ) (pol : Bool) :
+    Cls.lNode.eval ((vs, (mR, RR)), (label, pol))
+      = litN mR RR pol (varSlot vs label).1 := by
+  have hw : Cls.lW.eval ((vs, (mR, RR)), (label, pol)) = (varSlot vs label).1 :=
+    slotOfCode_eval vs label
+  have h : Cls.lNode.eval ((vs, (mR, RR)), (label, pol))
+      = 2 * RR + 2 * (mR * RR) + (if pol then 0 else mR)
+        + Cls.lW.eval ((vs, (mR, RR)), (label, pol)) := by
+    cases pol <;> rfl
+  rw [h, hw, litN]
+
+/-- The fresh literal's node number. -/
+theorem freshNode_eval (c : ClauseTy.denote) (k : ℕ) (b : Bool) :
+    (Cls.freshNode b).eval (parOf.eval x, (c, k))
+      = litN (cutM x) (cutR x) b ((vsOf x.1).length + k) := by
+  have hR : Cls.cR.eval (parOf.eval x, (c, k)) = cutR x := pR_eval x
+  have hM : Cls.cM.eval (parOf.eval x, (c, k)) = cutM x := pM_eval x
+  have hN0 : Cls.cN0.eval (parOf.eval x, (c, k)) = (vsOf x.1).length := by
+    have h : Cls.cN0.eval (parOf.eval x, (c, k)) = (parOf.eval x).1.length := rfl
+    rw [h, parOf_eval]
+  have hFresh : Cls.cFresh.eval (parOf.eval x, (c, k)) = (vsOf x.1).length + k := by
+    have h : Cls.cFresh.eval (parOf.eval x, (c, k))
+        = Cls.cN0.eval (parOf.eval x, (c, k)) + k := rfl
+    rw [h, hN0]
+  have h : (Cls.freshNode b).eval (parOf.eval x, (c, k))
+      = 2 * Cls.cR.eval (parOf.eval x, (c, k))
+        + 2 * (Cls.cM.eval (parOf.eval x, (c, k)) * Cls.cR.eval (parOf.eval x, (c, k)))
+        + (if b then 0 else Cls.cM.eval (parOf.eval x, (c, k)))
+        + Cls.cFresh.eval (parOf.eval x, (c, k)) := by
+    cases b <;> rfl
+  rw [h, hR, hM, hFresh, litN]
+
+/-- The fresh literal's node, on the framework side — the target `freshNode`
+must hit. -/
+theorem cutNum_fresh (i : Fin (decodeCNF x.1).length) (b : Bool) :
+    cutNum (cutM x) (cutQ x)
+        (litNodeOf ((freshLit (decodeCNF x.1) i b).relabel (cutRelab (decodeCNF x.1))))
+      = litN (cutM x) (cutR x) b ((vsOf x.1).length + i.1) := by
+  have hv : (cutRelab (decodeCNF x.1) (Sum.inr i)).1 = (vsOf x.1).length + i.1 := by
+    rw [cutRelab_inr_val, cnfVars_decodeCNF]
+  show litN (cutM x) (cutR x) b (cutRelab (decodeCNF x.1) (Sum.inr i)).1 = _
+  rw [hv]
+
+/-- Reading position zero of a list built to be nonempty: the program's `getD`
+idiom, `Code.listNth` at zero then `Code.listSum`. Total — on the empty list it
+returns zero — so no nonemptiness proof rides along. -/
+theorem firstNat_eval {σ : Ty} (l : Code σ (.list .nat)) (env : σ.denote) :
+    (Cls.firstNat l).eval env = (l.eval env).headI := by
+  have h : (Cls.firstNat l).eval env = (Code.listNth.eval (l.eval env, 0)).sum := rfl
+  rw [h]
+  cases hL : l.eval env with
+  | nil => rfl
+  | cons a t =>
+    rw [listNth_eval (by simp)]
+    simp
+
+/-- The framework node of split pair `t` of source clause `k`. -/
+def splitLitNode (k : ℕ) (hk' : k < (decodeCNF x.1).length) (t : Fin 2) :
+    CutNode (cutM x) (cutQ x) :=
+  litNodeOf (cutPair (decodeCNF x.1) ⟨k, hk'⟩ t).1
+
+/-- The split literal's node, both branches of `splitLit` at once: when the
+clause is long enough it is the source literal's node, resolved against the
+variable list; when it is not — the empty clause — it is the fresh literal's,
+matching the program's `Code.listNth`-then-fallback. -/
+theorem splitNode_eval (k : ℕ) (hk : k < x.1.length) (t : Fin 2)
+    (hk' : k < (decodeCNF x.1).length) :
+    (Cls.splitNode t.1).eval (parOf.eval x, (x.1[k]'hk, k))
+      = cutNum (cutM x) (cutQ x) (splitLitNode x k hk' t) := by
+  have hposS : (readPos t.1).eval (x.1[k]'hk, k)
+      = slotPos (decodeCNF x.1) ((⟨k, hk'⟩, ⟨t.1, t.isLt⟩) : Slot (decodeCNF x.1) 2) :=
+    readPos_eval x.1 hk' t.isLt hk
+  set pos := (readPos t.1).eval (x.1[k]'hk, k) with hpos
+  have hV : (parOf.eval x).1 = vsOf x.1 := by rw [parOf_eval]
+  have hE : (Cls.srcNodes t.1).eval (parOf.eval x, (x.1[k]'hk, k))
+      = (Code.listNth.eval (x.1[k]'hk, pos)).map
+          (fun a ↦ Cls.lNode.eval ((vsOf x.1, (cutM x, cutR x)), a)) := by
+    have h : (Cls.srcNodes t.1).eval (parOf.eval x, (x.1[k]'hk, k))
+        = (Code.listNth.eval (x.1[k]'hk, pos)).map
+            (fun a ↦ Cls.lNode.eval
+              (((parOf.eval x).1, (pM.eval (parOf.eval x), pR.eval (parOf.eval x))), a)) := rfl
+    rw [h, hV, pM_eval, pR_eval]
+  have hsplit : (Cls.splitNode t.1).eval (parOf.eval x, (x.1[k]'hk, k))
+      = ((Cls.srcNodes t.1).eval (parOf.eval x, (x.1[k]'hk, k))
+          ++ [(Cls.freshNode (t.1 == 0)).eval (parOf.eval x, (x.1[k]'hk, k))]).headI := by
+    rw [Cls.splitNode, firstNat_eval]; rfl
+  have hslotget : slotLit? (decodeCNF x.1) ((⟨k, hk'⟩, ⟨t.1, t.isLt⟩) : Slot (decodeCNF x.1) 2)
+      = ((x.1[k]'hk)[pos]?).map litOf := by
+    rw [slotLit?_eq_getElem? x.1 hk' t.isLt hk, ← hposS]
+  rw [splitLitNode]
+  by_cases hlt : pos < (x.1[k]'hk).length
+  · -- the clause is long enough: the source literal's node
+    have hL : Code.listNth.eval (x.1[k]'hk, pos) = [(x.1[k]'hk)[pos]'hlt] := listNth_eval hlt
+    rw [hsplit, hE, hL]
+    simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.headI]
+    rw [lNode_eval]
+    have hsome : slotLit? (decodeCNF x.1) ((⟨k, hk'⟩, ⟨t.1, t.isLt⟩) : Slot (decodeCNF x.1) 2)
+        = some (litOf ((x.1[k]'hk)[pos]'hlt)) := by
+      rw [hslotget, List.getElem?_eq_getElem hlt]; rfl
+    have hmemVar : ((x.1[k]'hk)[pos]'hlt).1 ∈ cnfVars (decodeCNF x.1) :=
+      mem_cnfVars (List.getElem_mem hk') (l := litOf ((x.1[k]'hk)[pos]'hlt))
+        (by rw [getElem_decodeCNF]; exact List.mem_map_of_mem (List.getElem_mem hlt))
+    rw [cutPair, splitLit_some hsome]
+    show litN (cutM x) (cutR x) ((x.1[k]'hk)[pos]'hlt).2
+          (varSlot (vsOf x.1) ((x.1[k]'hk)[pos]'hlt).1).1
+        = litN (cutM x) (cutR x) ((x.1[k]'hk)[pos]'hlt).2
+          (cutRelab (decodeCNF x.1) (Sum.inl ((x.1[k]'hk)[pos]'hlt).1)).1
+    rw [cutRelab_inl_val hmemVar, cnfVars_decodeCNF]
+  · -- the empty clause: the fresh literal's node
+    have hL : Code.listNth.eval (x.1[k]'hk, pos) = [] := listNth_eval_of_le (Nat.le_of_not_lt hlt)
+    rw [hsplit, hE, hL, freshNode_eval]
+    simp only [List.map_nil, List.nil_append, List.headI]
+    have hnone : slotLit? (decodeCNF x.1) ((⟨k, hk'⟩, ⟨t.1, t.isLt⟩) : Slot (decodeCNF x.1) 2)
+        = none := by
+      rw [hslotget, List.getElem?_eq_none (Nat.le_of_not_lt hlt), Option.map_none]
+    have htt : (t == (0 : Fin 2)) = (t.1 == 0) := by
+      rcases Fin.exists_fin_two.mp ⟨t, rfl⟩ with h | h <;> subst h <;> rfl
+    rw [cutPair, splitLit_none hnone]
+    show litN (cutM x) (cutR x) (t.1 == 0) ((vsOf x.1).length + k)
+        = litN (cutM x) (cutR x) (t == (0 : Fin 2)) (cutRelab (decodeCNF x.1) (Sum.inr ⟨k, hk'⟩)).1
+    rw [cutRelab_inr_val, cnfVars_decodeCNF, htt]
+
 end Cert
 end Hardness
