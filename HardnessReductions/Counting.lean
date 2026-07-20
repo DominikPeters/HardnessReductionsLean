@@ -107,6 +107,13 @@ theorem sum_map_add (l : List α) (f g : α → ℕ) :
       List.sum_cons]
     omega
 
+/-- A doubled family sums to twice the sum — how "each satisfied pair is worth
+two edges" leaves the sum. -/
+theorem sum_map_two_mul (l : List α) (f : α → ℕ) :
+    (l.map fun a ↦ 2 * f a).sum = 2 * (l.map f).sum := by
+  rw [List.map_congr_left fun a _ ↦ Nat.two_mul (f a), sum_map_add]
+  omega
+
 /-- **One member bounds the sum below** — the lower-bound mirror of the upper
 bounds above, and the shape of an amplification argument: exhibiting a single
 block whose contribution is large forces the whole family's total past it,
