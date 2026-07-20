@@ -1,6 +1,7 @@
 import HardnessReductions.Core
 import HardnessReductions.Counting
 import HardnessReductions.Cycle
+import HardnessReductions.Hamiltonicity
 import HardnessReductions.Cert.Language
 import HardnessReductions.Cert.Bridge
 import HardnessReductions.Logic.Sat

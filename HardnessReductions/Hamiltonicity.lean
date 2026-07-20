@@ -1,0 +1,102 @@
+import Mathlib.Combinatorics.SimpleGraph.Hamiltonian
+import Mathlib.Combinatorics.SimpleGraph.Matching
+
+/-!
+# Hamiltonian cycles: local degree-2 forcing and the 2-factor packaging
+
+Two graph-theoretic lemmas needed for the VERTEX COVER → HAMILTONIAN CIRCUIT
+reduction (Garey–Johnson Thm 3.4), both about how a Hamiltonian cycle interacts
+with the *local* structure of a graph. Neither mentions reductions; both are
+stated at mathlib's own hypotheses and would be at home upstream.
+
+Mathlib carries undirected Hamiltonicity in full
+(`Walk.IsHamiltonianCycle`) and the 2-factor theory under the name
+`SimpleGraph.IsCycles` (developed for Tutte's theorem, in `Matching.lean`).
+What is missing is the *bridge* in each direction between that global theory
+and the two things a gadget argument needs:
+
+* **`adj_toSubgraph_iff_of_ncard_neighborSet_eq_two`** — *local degree-2
+  forcing*. If a vertex `v` has exactly two neighbours, every Hamiltonian cycle
+  uses both edges at `v`. Mathlib's `Walk.IsCycle.adj_toSubgraph_iff_of_isCycles`
+  proves this but hypothesizes `G.IsCycles` *globally*; the gadget analysis
+  needs it from degree 2 *at the single vertex `v`*. The proof is the mathlib
+  one with the global hypothesis replaced by the local cardinality.
+
+* **`exists_isHamiltonianCycle_of_isCycles`** — *the 2-factor packaging*. A
+  finite connected graph with no isolated vertex in which every non-isolated
+  vertex has exactly two neighbours (`IsCycles`) has a Hamiltonian cycle. This
+  turns mathlib's
+  `IsCycles.exists_cycle_toSubgraph_verts_eq_connectedComponentSupp` (connected
+  + `IsCycles` → a single cycle spanning the component) into the packaged
+  `IsHamiltonianCycle` the reduction's forward direction produces.
+-/
+
+namespace Hardness
+
+open SimpleGraph SimpleGraph.Walk
+
+variable {V : Type*} {G : SimpleGraph V} {v : V}
+
+/-- **Local degree-2 forcing.** If `v` has exactly two neighbours in `G`, then a
+Hamiltonian (indeed any) cycle through `v` is adjacent to `w` in its own
+subgraph exactly when `G` is — i.e. it uses *both* edges at `v`. This is
+`Walk.IsCycle.adj_toSubgraph_iff_of_isCycles` with the global `G.IsCycles`
+hypothesis weakened to `(G.neighborSet v).ncard = 2` at the single vertex. -/
+theorem adj_toSubgraph_iff_of_ncard_neighborSet_eq_two [LocallyFinite G]
+    {u : V} {p : G.Walk u u}
+    (hp : p.IsCycle) (hv : v ∈ p.toSubgraph.verts)
+    (hv2 : (G.neighborSet v).ncard = 2) :
+    ∀ w, p.toSubgraph.Adj v w ↔ G.Adj v w := by
+  refine fun w ↦ Subgraph.adj_iff_of_neighborSet_equiv (?_ : Nonempty _).some (Set.toFinite _)
+  have h2 := hp.ncard_neighborSet_toSubgraph_eq_two (p.mem_verts_toSubgraph.mp hv)
+  rw [← Cardinal.eq, ← Set.cast_ncard (Set.toFinite _),
+    ← Set.cast_ncard (SimpleGraph.Walk.finite_neighborSet_toSubgraph p), hv2, h2]
+
+/-- **Local degree-2 forcing, in degree form.** A Hamiltonian cycle uses both
+edges at any degree-2 vertex: at such a `v` the cycle's own adjacencies coincide
+with `G`'s. The Hamiltonian cycle spans every vertex, so the membership
+hypothesis of `adj_toSubgraph_iff_of_ncard_neighborSet_eq_two` is automatic. -/
+theorem adj_toSubgraph_iff_of_degree_eq_two [DecidableEq V] [Fintype V] [DecidableRel G.Adj]
+    {u : V} {p : G.Walk u u} (hp : p.IsHamiltonianCycle) (hv2 : G.degree v = 2) (w : V) :
+    p.toSubgraph.Adj v w ↔ G.Adj v w := by
+  have hncard : (G.neighborSet v).ncard = 2 := by
+    rw [← Nat.card_coe_set_eq, Nat.card_eq_fintype_card, card_neighborSet_eq_degree, hv2]
+  exact adj_toSubgraph_iff_of_ncard_neighborSet_eq_two hp.isCycle
+    (p.mem_verts_toSubgraph.mpr (hp.mem_support v)) hncard w
+
+/-- **The 2-factor packaging.** A finite connected graph with more than one
+vertex in which every non-isolated vertex has exactly two neighbours
+(`G.IsCycles`) has a Hamiltonian cycle. This packages mathlib's
+`IsCycles.exists_cycle_toSubgraph_verts_eq_connectedComponentSupp` — connectivity
+collapses the spanning cycle's component to all of `V`, and a spanning cycle is
+Hamiltonian. The reduction's forward direction builds a graph of this shape and
+reads off the cycle. -/
+theorem exists_isHamiltonianCycle_of_isCycles [DecidableEq V] [Finite V] [Nontrivial V]
+    (hcyc : G.IsCycles) (hconn : G.Connected) :
+    ∃ (v : V) (p : G.Walk v v), p.IsHamiltonianCycle := by
+  obtain ⟨v⟩ : Nonempty V := inferInstance
+  have hne : (G.neighborSet v).Nonempty := by
+    have hv : v ∈ G.support := by rw [hconn.preconnected.support_eq_univ]; trivial
+    obtain ⟨w, hw⟩ := G.mem_support.mp hv
+    exact ⟨w, hw⟩
+  obtain ⟨p, hpc, hverts⟩ :=
+    hcyc.exists_cycle_toSubgraph_verts_eq_connectedComponentSupp
+      (c := G.connectedComponentMk v) rfl hne
+  have hsupp : (G.connectedComponentMk v).supp = Set.univ := by
+    ext w
+    simp only [ConnectedComponent.mem_supp_iff, Set.mem_univ, iff_true]
+    exact ConnectedComponent.sound (hconn.preconnected w v)
+  have hmem : ∀ w, w ∈ p.support := by
+    intro w
+    rw [← p.mem_verts_toSubgraph, hverts, hsupp]; trivial
+  have htail : p.tail.IsHamiltonian := by
+    refine hpc.isPath_tail.isHamiltonian_of_mem (fun w => ?_)
+    rcases eq_or_ne w v with hw | hw
+    · subst hw; exact p.tail.end_mem_support
+    · rw [support_tail_of_not_nil p hpc.not_nil]
+      have hw' := hmem w
+      rw [← cons_tail_support p, List.mem_cons] at hw'
+      exact hw'.resolve_left hw
+  exact ⟨v, p, hpc, htail⟩
+
+end Hardness
