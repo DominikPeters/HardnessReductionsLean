@@ -1,13 +1,19 @@
 import HardnessReductions.Graph.MaxCut
+import HardnessReductions.Graph.MaxCut.Framework
 import HardnessReductions.Logic.MaxSat
 import HardnessReductions.Logic.Slots
 
 /-!
 # MAX 2SAT → SIMPLE MAX CUT
 
-Garey–Johnson–Stockmeyer's Theorem 1.2. This file is the first half: the
-*split*, which puts the source formula into the normal form the graph
-construction reads.
+Garey–Johnson–Stockmeyer's Theorem 1.2, in three moves: the *split*, which
+puts the source formula into the normal form the graph construction reads —
+distinct clauses of exactly two literals; a *positional relabeling* of the
+split formula's variables along `varSlot`, which is where injectivity is spent
+(once, through `CNF.maxSatAtLeast_relabel_of_injOn`) so the graph never
+reasons about variable identity; and the *framework*
+(`Graph/MaxCut/Framework.lean`), instantiated at the relabeled pairs. This
+file holds the split and the composition; the graph lives with the framework.
 
 ## Why a split at all
 
@@ -55,7 +61,7 @@ vacuous for every nonempty clause and fires only here.
 
 `numSat_splitCNF_le` — the upper bound — needs no hypothesis at all: a block
 contributes at most one more than its source clause, whatever the widths, so a
-junk-width input cannot cheat. `exists_numSat_splitCNF` is where the width bound
+junk-width input cannot cheat. `le_numSat_splitCNF` is where the width bound
 is spent, through `exists_slotHolds_of_sat` at width two.
 -/
 
@@ -308,5 +314,218 @@ theorem maxSatAtLeast_splitCNF (hw : ∀ c ∈ φ, c.length ≤ 2) (k : ℕ) :
     omega
   · rintro ⟨σ, hσ⟩
     exact ⟨splitAssign φ σ, le_trans (by omega) (le_numSat_splitCNF hw σ)⟩
+
+/-! ## The pair view of the split
+
+The framework consumes a list of literal *pairs*, so "exactly two literals"
+is carried by a type. The split's clauses are literally two-literal lists, so
+the pair view is the primary object and `splitCNF` its CNF reading — the two
+agree definitionally, and every `numSat` lemma above applies unchanged. -/
+
+/-- Read a list of literal pairs as a CNF of two-literal clauses. -/
+def cnfOfPairs {W : Type*} (ps : List (Literal W × Literal W)) : CNF W :=
+  ps.map fun p ↦ [p.1, p.2]
+
+/-- Counting satisfied pairs is counting satisfied clauses of the pair CNF. -/
+theorem numSatPairs_eq_numSat {W : Type*} (σ : W → Bool)
+    (ps : List (Literal W × Literal W)) :
+    numSatPairs σ ps = (cnfOfPairs ps).numSat σ := by
+  rw [numSatPairs, cnfOfPairs, CNF.numSat, List.countP_map]
+  refine List.countP_congr fun p _ ↦ ?_
+  simp only [Function.comp_apply, decide_eq_true_eq, PairSat]
+  exact (Clause.sat_pair_iff).symm
+
+/-- The split, pair by pair. -/
+def splitPairs (φ : CNF V) : List (Literal (CutVar φ) × Literal (CutVar φ)) :=
+  (List.finRange φ.length).flatMap fun i ↦
+    [(splitLit φ i 0, freshLit φ i true), (splitLit φ i 1, freshLit φ i false)]
+
+/-- The split formula *is* the pair CNF of the split pairs. -/
+theorem splitCNF_eq_cnfOfPairs (φ : CNF V) : splitCNF φ = cnfOfPairs (splitPairs φ) := by
+  rw [splitCNF, splitPairs, cnfOfPairs, List.map_flatMap]
+  rfl
+
+/-- `splitLit` never carries another block's fresh variable: its variable is a
+source variable or its own block's index. -/
+theorem splitLit_var_ne_inr {i i' : Fin φ.length} {t : Fin 2} (hne : i ≠ i') :
+    (splitLit φ i t).var ≠ Sum.inr i' := by
+  unfold splitLit
+  match hl : slotLit? φ ((i, t) : Slot φ 2) with
+  | some l => simp
+  | none => simpa using hne
+
+/-- Nor is it its own fresh literal at the opposite polarity — a slot that
+reads nothing carries the fresh polarity `t == 0`, never its negation. -/
+theorem splitLit_ne_fresh_neg (i : Fin φ.length) (t : Fin 2) :
+    splitLit φ i t ≠ ⟨Sum.inr i, !(t == 0)⟩ := by
+  unfold splitLit
+  match hl : slotLit? φ ((i, t) : Slot φ 2) with
+  | some l => simp
+  | none => simp
+
+/-- **The split pairs are distinct as clauses** — GJS's "we may assume that no
+two clauses are identical", discharged by the construction: every pair carries
+its block's fresh variable, at opposite polarities within a block. This is
+exactly the faithfulness input the framework consumes. -/
+theorem nodup_splitPairSyms (φ : CNF V) :
+    ((splitPairs φ).map fun p ↦ s(p.1, p.2)).Nodup := by
+  rw [splitPairs, List.map_flatMap]
+  refine List.nodup_flatMap.mpr ⟨fun i _ ↦ ?_, ?_⟩
+  · -- within a block: the fresh polarities differ
+    simp only [List.map_cons, List.map_nil, List.nodup_cons, List.mem_singleton,
+      List.not_mem_nil, not_false_iff, List.nodup_nil, and_true]
+    intro hc
+    rcases Sym2.eq_iff.mp hc with ⟨-, h2⟩ | ⟨h1, -⟩
+    · simp [freshLit] at h2
+    · exact absurd h1 (by simpa [freshLit] using splitLit_ne_fresh_neg (φ := φ) i 0)
+  · -- across blocks: the fresh variable
+    refine (List.nodup_finRange _).imp_of_mem fun _ _ hne ↦ ?_
+    simp only [Function.onFun, List.map_cons, List.map_nil, List.disjoint_left,
+      List.mem_cons, List.not_mem_nil, or_false]
+    rename_i i i' _ _
+    rintro s (rfl | rfl) (hc | hc) <;>
+      rcases Sym2.eq_iff.mp hc with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;>
+      first
+        | exact hne (by simpa [freshLit] using congrArg Literal.var h2)
+        | exact absurd (by simpa [freshLit] using congrArg Literal.var h1)
+            (splitLit_var_ne_inr hne)
+
+/-! ## Relabeling into the framework's variable index
+
+The framework wants variables in `Fin m`. `varSlot` supplies the positional
+labels — total thanks to its dummy slot, whose ladder in the framework is free
+and untouched — and the existing relabel lemmas transport the count. This is
+the only place variable identity is ever reasoned about. -/
+
+section Relabel
+
+variable [DecidableEq V]
+
+/-- The framework's variable index: positions in the split formula's variable
+list, plus `varSlot`'s dummy slot. -/
+def cutIndex (φ : CNF V) : ℕ := (cnfVars (splitCNF φ)).length + 1
+
+/-- The positional relabeling. -/
+def cutRelab (φ : CNF V) : CutVar φ → Fin (cutIndex φ) :=
+  varSlot (cnfVars (splitCNF φ))
+
+/-- The split pairs, relabeled positionally: the framework's input. -/
+def cutPairs (φ : CNF V) :
+    List (Literal (Fin (cutIndex φ)) × Literal (Fin (cutIndex φ))) :=
+  (splitPairs φ).map fun p ↦ (p.1.relabel (cutRelab φ), p.2.relabel (cutRelab φ))
+
+/-- Reading the relabeled pairs as a CNF is relabeling the split formula. -/
+theorem cnfOfPairs_cutPairs (φ : CNF V) :
+    cnfOfPairs (cutPairs φ) = (splitCNF φ).relabel (cutRelab φ) := by
+  rw [splitCNF_eq_cnfOfPairs, cnfOfPairs, cnfOfPairs, cutPairs, CNF.relabel,
+    List.map_map, List.map_map]
+  rfl
+
+omit [DecidableEq V] in
+/-- Both literals of a split pair occur in the split formula — the membership
+that lets `varSlot`'s injectivity apply to them. -/
+theorem mem_vars_of_splitPairs {p : Literal (CutVar φ) × Literal (CutVar φ)}
+    (hp : p ∈ splitPairs φ) :
+    p.1.var ∈ (splitCNF φ).vars ∧ p.2.var ∈ (splitCNF φ).vars := by
+  have hc : [p.1, p.2] ∈ splitCNF φ := by
+    rw [splitCNF_eq_cnfOfPairs, cnfOfPairs]
+    exact List.mem_map_of_mem hp
+  exact ⟨CNF.mem_vars hc (by simp), CNF.mem_vars hc (by simp)⟩
+
+/-- The relabeling is injective on the occurring variables. -/
+theorem injOn_cutRelab (φ : CNF V) : Set.InjOn (cutRelab φ) (splitCNF φ).vars :=
+  fun _ hu _ hv h ↦
+    varSlot_inj (mem_cnfVars_iff.mpr hu) (mem_cnfVars_iff.mpr hv) h
+
+/-- Distinctness survives the relabeling: the fresh variables all occur, so
+injectivity carries the `Sym2`-`Nodup` across. -/
+theorem nodup_cutPairSyms (φ : CNF V) :
+    ((cutPairs φ).map fun p ↦ s(p.1, p.2)).Nodup := by
+  have hinj : ∀ {a b : Literal (CutVar φ)}, a.var ∈ (splitCNF φ).vars →
+      b.var ∈ (splitCNF φ).vars →
+      a.relabel (cutRelab φ) = b.relabel (cutRelab φ) → a = b := by
+    intro a b ha hb h
+    obtain ⟨av, ap⟩ := a
+    obtain ⟨bv, bp⟩ := b
+    simp only [Literal.relabel, Literal.mk.injEq] at h ⊢
+    exact ⟨injOn_cutRelab φ ha hb h.1, h.2⟩
+  have hli : ((splitPairs φ).map fun p ↦
+        (p.1.relabel (cutRelab φ), p.2.relabel (cutRelab φ))).map (fun p ↦ s(p.1, p.2))
+      = ((splitPairs φ).map fun p ↦ s(p.1, p.2)).map
+          (Sym2.map (Literal.relabel (cutRelab φ))) := by
+    rw [List.map_map, List.map_map]
+    exact List.map_congr_left fun p _ ↦ rfl
+  rw [cutPairs, hli]
+  refine (nodup_splitPairSyms φ).map_on ?_
+  intro x hx y hy hxy
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hx
+  obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hy
+  obtain ⟨hp1, hp2⟩ := mem_vars_of_splitPairs hp
+  obtain ⟨hr1, hr2⟩ := mem_vars_of_splitPairs hr
+  rw [Sym2.map_mk, Sym2.map_mk] at hxy
+  rcases Sym2.eq_iff.mp hxy with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · rw [hinj hp1 hr1 h1, hinj hp2 hr2 h2]
+  · rw [hinj hp1 hr2 h1, hinj hp2 hr1 h2]
+    exact Sym2.eq_swap
+
+end Relabel
+
+/-! ## The reduction -/
+
+/-- The cut threshold, in the maximization idiom: the aligned target
+`frameCount + 2(p + k)` when every source clause has width at most two, and
+one past the edge list's length — unreachable, by `cutSize_le_length` —
+otherwise, making every junk instance a no-instance for a reason the proof
+can state. -/
+def cutThreshold (x : SatThresholdInstance) : ℕ :=
+  if ∀ c ∈ x.φ, c.length ≤ 2 then
+    frameCount (cutIndex x.φ) (cutPairs x.φ).length + 2 * (x.φ.length + x.k)
+  else (cutEdges (cutIndex x.φ) (cutPairs x.φ)).length + 1
+
+/-- The instance map: the framework graph of the relabeled split pairs, with
+the guarded threshold. -/
+def maxSat2ToCutMap (x : SatThresholdInstance) : GraphThresholdInstance where
+  V := CutNode (cutIndex x.φ) (cutPairs x.φ).length
+  G := cutGraph (cutIndex x.φ) (cutPairs x.φ)
+  k := cutThreshold x
+
+/-- The three moves chained, at the aligned threshold: framework export,
+relabel transport, split step. -/
+theorem exists_cut_iff_maxSat (φ : CNF V) [DecidableEq V]
+    (hw : ∀ c ∈ φ, c.length ≤ 2) (k : ℕ) :
+    (∃ χ : CutNode (cutIndex φ) (cutPairs φ).length → Bool,
+        frameCount (cutIndex φ) (cutPairs φ).length + 2 * (φ.length + k)
+          ≤ cutSize (cutGraph (cutIndex φ) (cutPairs φ)) χ)
+      ↔ φ.MaxSatAtLeast k := by
+  rw [cutAtLeast_iff (nodup_cutPairSyms φ) (φ.length + k)]
+  have h2 : (∃ τ, φ.length + k ≤ numSatPairs τ (cutPairs φ))
+      ↔ ((splitCNF φ).relabel (cutRelab φ)).MaxSatAtLeast (φ.length + k) :=
+    exists_congr fun τ ↦ by rw [numSatPairs_eq_numSat, cnfOfPairs_cutPairs]
+  rw [h2, CNF.maxSatAtLeast_relabel_of_injOn (injOn_cutRelab φ),
+    maxSatAtLeast_splitCNF hw]
+
+/-- **Correctness of the instance map.** On a wide-clause instance the raised
+threshold is unreachable, matching the restriction's no-instance verdict. -/
+theorem simpleMaxCut_maxSat2ToCutMap_iff (x : SatThresholdInstance) :
+    SIMPLE_MAX_CUT (maxSat2ToCutMap x) ↔ MAX_2SAT x := by
+  change (∃ χ : CutNode (cutIndex x.φ) (cutPairs x.φ).length → Bool,
+      cutThreshold x ≤ cutSize (cutGraph (cutIndex x.φ) (cutPairs x.φ)) χ) ↔ _
+  by_cases hw : ∀ c ∈ x.φ, c.length ≤ 2
+  · rw [cutThreshold, if_pos hw, exists_cut_iff_maxSat x.φ hw x.k]
+    exact ⟨fun h ↦ ⟨hw, h⟩, fun h ↦ h.2⟩
+  · rw [cutThreshold, if_neg hw]
+    constructor
+    · rintro ⟨χ, hχ⟩
+      have hle : cutSize (cutGraph (cutIndex x.φ) (cutPairs x.φ)) χ
+          ≤ (cutEdges (cutIndex x.φ) (cutPairs x.φ)).length :=
+        cutSize_le_length _ χ
+      omega
+    · rintro ⟨hw', -⟩
+      exact absurd hw' hw
+
+/-- **MAX 2SAT reduces to SIMPLE MAX CUT** — Garey–Johnson–Stockmeyer's
+Theorem 1.2. -/
+def maxSat2ToSimpleMaxCut : MAX_2SAT ⟶ᵣ SIMPLE_MAX_CUT :=
+  ⟨maxSat2ToCutMap, fun x ↦ (simpleMaxCut_maxSat2ToCutMap_iff x).symm⟩
 
 end Hardness

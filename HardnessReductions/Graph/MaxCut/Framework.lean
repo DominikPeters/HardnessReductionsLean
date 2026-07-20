@@ -15,11 +15,11 @@ input the edge-list bridge (`cutSize_ofEdgeList`) asks for.
 
 With `q = cs.length` and `R = 3q + 1`, three rectangles of vertices:
 
-* **rails** `T_j`/`F_j` (`railVtx b j`, `R` nodes each), joined completely
+* **rails** `T_j`/`F_j` (`railNode b j`, `R` nodes each), joined completely
   bipartitely;
-* **ladders** `t_wj`/`f_wj` (`ladVtx b w j`), forming `R` vertex-disjoint
+* **ladders** `t_wj`/`f_wj` (`ladNode b w j`), forming `R` vertex-disjoint
   3-edge paths `x_w — f_wj — t_wj — x̄_w` per variable;
-* **literal nodes** `x_w`/`x̄_w` (`litVtx b w`).
+* **literal nodes** `x_w`/`x̄_w` (`litNode b w`).
 
 The ladders and literal nodes range over *all* of `Fin m`, with no occurrence
 filtering: a variable that occurs in no pair gets a free ladder that no clause
@@ -83,59 +83,59 @@ def numSatPairs (σ : V → Bool) (cs : List (Literal V × Literal V)) : ℕ :=
 pairs: a rail node `T_j`/`F_j`, a ladder node `t_wj`/`f_wj`, or a literal node
 `x_w`/`x̄_w`. An `abbrev`, so `DecidableEq` and `Fintype` are found
 structurally. -/
-abbrev CutVtx (m q : ℕ) : Type :=
+abbrev CutNode (m q : ℕ) : Type :=
   (Bool × Fin (3 * q + 1)) ⊕ ((Bool × Fin m × Fin (3 * q + 1)) ⊕ (Bool × Fin m))
 
 variable {m q : ℕ}
 
 /-- The rail node: GJS's `T_j` (`b = true`) and `F_j` (`b = false`). -/
-def railVtx (b : Bool) (j : Fin (3 * q + 1)) : CutVtx m q := Sum.inl (b, j)
+def railNode (b : Bool) (j : Fin (3 * q + 1)) : CutNode m q := Sum.inl (b, j)
 
 /-- The ladder node: GJS's `t_wj` (`b = true`) and `f_wj` (`b = false`). -/
-def ladVtx (b : Bool) (w : Fin m) (j : Fin (3 * q + 1)) : CutVtx m q :=
+def ladNode (b : Bool) (w : Fin m) (j : Fin (3 * q + 1)) : CutNode m q :=
   Sum.inr (Sum.inl (b, w, j))
 
 /-- The literal node: GJS's `x_w` (`b = true`) and `x̄_w` (`b = false`). -/
-def litVtx (b : Bool) (w : Fin m) : CutVtx m q := Sum.inr (Sum.inr (b, w))
+def litNode (b : Bool) (w : Fin m) : CutNode m q := Sum.inr (Sum.inr (b, w))
 
 /-- The node of a literal: its polarity's node at its variable. -/
-def litVtxOf (l : Literal (Fin m)) : CutVtx m q := litVtx l.polarity l.var
+def litNodeOf (l : Literal (Fin m)) : CutNode m q := litNode l.polarity l.var
 
-@[simp] theorem railVtx_inj {b b' : Bool} {j j' : Fin (3 * q + 1)} :
-    (railVtx b j : CutVtx m q) = railVtx b' j' ↔ b = b' ∧ j = j' := by
-  simp [railVtx, Prod.ext_iff]
+@[simp] theorem railNode_inj {b b' : Bool} {j j' : Fin (3 * q + 1)} :
+    (railNode b j : CutNode m q) = railNode b' j' ↔ b = b' ∧ j = j' := by
+  simp [railNode, Prod.ext_iff]
 
-@[simp] theorem ladVtx_inj {b b' : Bool} {w w' : Fin m} {j j' : Fin (3 * q + 1)} :
-    (ladVtx b w j : CutVtx m q) = ladVtx b' w' j' ↔ b = b' ∧ w = w' ∧ j = j' := by
-  simp [ladVtx, Prod.ext_iff]
+@[simp] theorem ladNode_inj {b b' : Bool} {w w' : Fin m} {j j' : Fin (3 * q + 1)} :
+    (ladNode b w j : CutNode m q) = ladNode b' w' j' ↔ b = b' ∧ w = w' ∧ j = j' := by
+  simp [ladNode, Prod.ext_iff]
 
-@[simp] theorem litVtx_inj {b b' : Bool} {w w' : Fin m} :
-    (litVtx b w : CutVtx m q) = litVtx b' w' ↔ b = b' ∧ w = w' := by
-  simp [litVtx, Prod.ext_iff]
+@[simp] theorem litNode_inj {b b' : Bool} {w w' : Fin m} :
+    (litNode b w : CutNode m q) = litNode b' w' ↔ b = b' ∧ w = w' := by
+  simp [litNode, Prod.ext_iff]
 
-@[simp] theorem railVtx_ne_ladVtx {b b' : Bool} {w : Fin m} {j j' : Fin (3 * q + 1)} :
-    (railVtx b j : CutVtx m q) ≠ ladVtx b' w j' := by simp [railVtx, ladVtx]
+@[simp] theorem railNode_ne_ladNode {b b' : Bool} {w : Fin m} {j j' : Fin (3 * q + 1)} :
+    (railNode b j : CutNode m q) ≠ ladNode b' w j' := by simp [railNode, ladNode]
 
-@[simp] theorem railVtx_ne_litVtx {b b' : Bool} {w : Fin m} {j : Fin (3 * q + 1)} :
-    (railVtx b j : CutVtx m q) ≠ litVtx b' w := by simp [railVtx, litVtx]
+@[simp] theorem railNode_ne_litNode {b b' : Bool} {w : Fin m} {j : Fin (3 * q + 1)} :
+    (railNode b j : CutNode m q) ≠ litNode b' w := by simp [railNode, litNode]
 
-@[simp] theorem ladVtx_ne_railVtx {b b' : Bool} {w : Fin m} {j j' : Fin (3 * q + 1)} :
-    (ladVtx b w j : CutVtx m q) ≠ railVtx b' j' := by simp [railVtx, ladVtx]
+@[simp] theorem ladNode_ne_railNode {b b' : Bool} {w : Fin m} {j j' : Fin (3 * q + 1)} :
+    (ladNode b w j : CutNode m q) ≠ railNode b' j' := by simp [railNode, ladNode]
 
-@[simp] theorem ladVtx_ne_litVtx {b b' : Bool} {w w' : Fin m} {j : Fin (3 * q + 1)} :
-    (ladVtx b w j : CutVtx m q) ≠ litVtx b' w' := by simp [ladVtx, litVtx]
+@[simp] theorem ladNode_ne_litNode {b b' : Bool} {w w' : Fin m} {j : Fin (3 * q + 1)} :
+    (ladNode b w j : CutNode m q) ≠ litNode b' w' := by simp [ladNode, litNode]
 
-@[simp] theorem litVtx_ne_railVtx {b b' : Bool} {w : Fin m} {j : Fin (3 * q + 1)} :
-    (litVtx b w : CutVtx m q) ≠ railVtx b' j := by simp [railVtx, litVtx]
+@[simp] theorem litNode_ne_railNode {b b' : Bool} {w : Fin m} {j : Fin (3 * q + 1)} :
+    (litNode b w : CutNode m q) ≠ railNode b' j := by simp [railNode, litNode]
 
-@[simp] theorem litVtx_ne_ladVtx {b b' : Bool} {w w' : Fin m} {j : Fin (3 * q + 1)} :
-    (litVtx b w : CutVtx m q) ≠ ladVtx b' w' j := by simp [ladVtx, litVtx]
+@[simp] theorem litNode_ne_ladNode {b b' : Bool} {w w' : Fin m} {j : Fin (3 * q + 1)} :
+    (litNode b w : CutNode m q) ≠ ladNode b' w' j := by simp [ladNode, litNode]
 
-@[simp] theorem litVtxOf_inj {l l' : Literal (Fin m)} :
-    (litVtxOf l : CutVtx m q) = litVtxOf l' ↔ l = l' := by
+@[simp] theorem litNodeOf_inj {l l' : Literal (Fin m)} :
+    (litNodeOf l : CutNode m q) = litNodeOf l' ↔ l = l' := by
   obtain ⟨w, b⟩ := l
   obtain ⟨w', b'⟩ := l'
-  rw [litVtxOf, litVtxOf]
+  rw [litNodeOf, litNodeOf]
   simp [Literal.mk.injEq, and_comm]
 
 /-! ## The edges -/
@@ -143,29 +143,29 @@ def litVtxOf (l : Literal (Fin m)) : CutVtx m q := litVtx l.polarity l.var
 /-- Column `k` of the rail biclique: `T_k` joined to every `F_j`. The column is
 the amplification unit — if two `F`-nodes sit on opposite sides, every column
 contains a bad edge. -/
-def railColumn (m q : ℕ) (k : Fin (3 * q + 1)) : List (CutVtx m q × CutVtx m q) :=
-  (List.finRange (3 * q + 1)).map fun j ↦ (railVtx true k, railVtx false j)
+def railColumn (m q : ℕ) (k : Fin (3 * q + 1)) : List (CutNode m q × CutNode m q) :=
+  (List.finRange (3 * q + 1)).map fun j ↦ (railNode true k, railNode false j)
 
 /-- The rail biclique, column by column: GJS's `{{T_i, F_j}}`. -/
-def railEdges (m q : ℕ) : List (CutVtx m q × CutVtx m q) :=
+def railEdges (m q : ℕ) : List (CutNode m q × CutNode m q) :=
   (List.finRange (3 * q + 1)).flatMap (railColumn m q)
 
 /-- The 3-edge path `x_w — f_wj — t_wj — x̄_w` — the other amplification unit:
 if `x_w` and `x̄_w` sit on the same side, every path between them contains a
 bad edge. -/
 def ladderPath (m q : ℕ) (w : Fin m) (j : Fin (3 * q + 1)) :
-    List (CutVtx m q × CutVtx m q) :=
-  [(litVtx true w, ladVtx false w j),
-   (ladVtx false w j, ladVtx true w j),
-   (litVtx false w, ladVtx true w j)]
+    List (CutNode m q × CutNode m q) :=
+  [(litNode true w, ladNode false w j),
+   (ladNode false w j, ladNode true w j),
+   (litNode false w, ladNode true w j)]
 
 /-- The ladder of variable `w`: its `R` vertex-disjoint 3-edge paths. -/
-def ladderBlock (m q : ℕ) (w : Fin m) : List (CutVtx m q × CutVtx m q) :=
+def ladderBlock (m q : ℕ) (w : Fin m) : List (CutNode m q × CutNode m q) :=
   (List.finRange (3 * q + 1)).flatMap (ladderPath m q w)
 
 /-- All the ladders: GJS's `{{t_wj, f_wj}} ∪ {{x_w, f_wj}} ∪ {{x̄_w, t_wj}}`,
 regrouped by path. -/
-def ladderEdges (m q : ℕ) : List (CutVtx m q × CutVtx m q) :=
+def ladderEdges (m q : ℕ) : List (CutNode m q × CutNode m q) :=
   (List.finRange m).flatMap (ladderBlock m q)
 
 /-- The clause block of pair `p` at index `i`: the pair edge — guarded on the
@@ -173,33 +173,33 @@ two literal nodes being distinct, GJS's `aᵢ ≠ bᵢ`, which fires exactly on 
 split image of an empty clause — and the two rail attachments, at rail indices
 `2i + 1` and `2i + 2`, odd and even, so no two blocks share one. -/
 def clauseBlock (p : Literal (Fin m) × Literal (Fin m)) (i : Fin q) :
-    List (CutVtx m q × CutVtx m q) :=
-  (if (litVtxOf p.1 : CutVtx m q) = litVtxOf p.2 then []
-   else [(litVtxOf p.1, litVtxOf p.2)]) ++
-  [(litVtxOf p.1, railVtx false ⟨2 * i.1 + 1, by have := i.isLt; omega⟩),
-   (litVtxOf p.2, railVtx false ⟨2 * i.1 + 2, by have := i.isLt; omega⟩)]
+    List (CutNode m q × CutNode m q) :=
+  (if (litNodeOf p.1 : CutNode m q) = litNodeOf p.2 then []
+   else [(litNodeOf p.1, litNodeOf p.2)]) ++
+  [(litNodeOf p.1, railNode false ⟨2 * i.1 + 1, by have := i.isLt; omega⟩),
+   (litNodeOf p.2, railNode false ⟨2 * i.1 + 2, by have := i.isLt; omega⟩)]
 
 /-- The clause edges: one block per pair. -/
 def clauseEdges (cs : List (Literal (Fin m) × Literal (Fin m))) :
-    List (CutVtx m cs.length × CutVtx m cs.length) :=
+    List (CutNode m cs.length × CutNode m cs.length) :=
   (List.finRange cs.length).flatMap fun i ↦ clauseBlock (cs[i.1]'i.isLt) i
 
 /-- The whole edge list. -/
 def cutEdges (m : ℕ) (cs : List (Literal (Fin m) × Literal (Fin m))) :
-    List (CutVtx m cs.length × CutVtx m cs.length) :=
+    List (CutNode m cs.length × CutNode m cs.length) :=
   railEdges m cs.length ++ ladderEdges m cs.length ++ clauseEdges cs
 
 /-- The framework graph. -/
 def cutGraph (m : ℕ) (cs : List (Literal (Fin m) × Literal (Fin m))) :
-    SimpleGraph (CutVtx m cs.length) :=
+    SimpleGraph (CutNode m cs.length) :=
   ofEdgeList (cutEdges m cs)
 
 /-- Named, per the instance-budget rule: search must not rediscover the
 equality of a three-way sum of products at every use. -/
-instance instDecEqCutVtx (m q : ℕ) : DecidableEq (CutVtx m q) :=
+instance instDecEqCutNode (m q : ℕ) : DecidableEq (CutNode m q) :=
   inferInstance
 
-instance instFintypeCutVtx (m q : ℕ) : Fintype (CutVtx m q) :=
+instance instFintypeCutNode (m q : ℕ) : Fintype (CutNode m q) :=
   inferInstance
 
 instance (m : ℕ) (cs : List (Literal (Fin m) × Literal (Fin m))) :
@@ -276,7 +276,7 @@ theorem loopless_cutEdges (cs : List (Literal (Fin m) × Literal (Fin m))) :
         subst hi
         exact hne
     · rw [List.mem_cons, List.mem_singleton] at hi
-      rcases hi with rfl | rfl <;> simp [litVtxOf]
+      rcases hi with rfl | rfl <;> simp [litNodeOf]
 
 /-! ## Faithfulness
 
@@ -296,7 +296,7 @@ theorem nodup_railSyms (m q : ℕ) :
     simp only [Function.onFun, railColumn, List.map_map, List.disjoint_left,
       List.mem_map, List.mem_finRange, true_and, Function.comp_apply]
     rintro _ ⟨j, rfl⟩ ⟨j', hc⟩
-    simp only [Sym2.eq_iff, railVtx_inj] at hc
+    simp only [Sym2.eq_iff, railNode_inj] at hc
     rcases hc with ⟨⟨-, hk⟩, -⟩ | ⟨⟨h, -⟩, -⟩
     · exact hne hk.symm
     · exact absurd h (by simp)
@@ -310,8 +310,8 @@ theorem nodup_ladderBlockSyms (w : Fin m) :
     simp only [Function.onFun, ladderPath, List.map_cons, List.map_nil,
       List.disjoint_left, List.mem_cons, List.not_mem_nil, or_false]
     rintro s (rfl | rfl | rfl) (hc | hc | hc) <;>
-      simp only [Sym2.eq_iff, ladVtx_inj, litVtx_inj, litVtx_ne_ladVtx,
-        ladVtx_ne_litVtx, Bool.true_eq_false, Bool.false_eq_true, false_and,
+      simp only [Sym2.eq_iff, ladNode_inj, litNode_inj, litNode_ne_ladNode,
+        ladNode_ne_litNode, Bool.true_eq_false, Bool.false_eq_true, false_and,
         and_false, or_false] at hc <;>
       first
         | exact hne hc.1.2.2
@@ -326,8 +326,8 @@ theorem nodup_ladderSyms (m q : ℕ) :
     List.map_cons, List.map_nil, List.disjoint_left, List.mem_flatMap,
     List.mem_cons, List.not_mem_nil, or_false, List.mem_finRange, true_and]
   rintro s ⟨j, rfl | rfl | rfl⟩ ⟨j', hc | hc | hc⟩ <;>
-    simp only [Sym2.eq_iff, ladVtx_inj, litVtx_inj, litVtx_ne_ladVtx,
-      ladVtx_ne_litVtx, Bool.true_eq_false, Bool.false_eq_true, false_and,
+    simp only [Sym2.eq_iff, ladNode_inj, litNode_inj, litNode_ne_ladNode,
+      ladNode_ne_litNode, Bool.true_eq_false, Bool.false_eq_true, false_and,
       and_false, or_false] at hc <;>
     first
       | exact hne hc.1.2
@@ -337,39 +337,39 @@ theorem nodup_ladderSyms (m q : ℕ) :
 index — the attachment's shape (literal node, `F`-rail node) never matches
 swapped. -/
 theorem attachSym_inj {a b : Literal (Fin m)} {j j' : Fin (3 * q + 1)}
-    (h : s((litVtxOf a : CutVtx m q), railVtx false j) = s(litVtxOf b, railVtx false j')) :
+    (h : s((litNodeOf a : CutNode m q), railNode false j) = s(litNodeOf b, railNode false j')) :
     a = b ∧ j = j' := by
   rcases Sym2.eq_iff.mp h with ⟨h1, h2⟩ | ⟨h1, h2⟩
-  · exact ⟨litVtxOf_inj.mp h1, by simpa using h2⟩
-  · exact absurd h1 (by simp [litVtxOf])
+  · exact ⟨litNodeOf_inj.mp h1, by simpa using h2⟩
+  · exact absurd h1 (by simp [litNodeOf])
 
 /-- A pair edge's `Sym2` never equals an attachment's: one is
 literal–literal, the other literal–rail. -/
 theorem pairSym_ne_attachSym {a b c : Literal (Fin m)} {j : Fin (3 * q + 1)} :
-    s((litVtxOf a : CutVtx m q), litVtxOf b) ≠ s(litVtxOf c, railVtx false j) := by
+    s((litNodeOf a : CutNode m q), litNodeOf b) ≠ s(litNodeOf c, railNode false j) := by
   intro h
   rcases Sym2.eq_iff.mp h with ⟨-, h2⟩ | ⟨h1, -⟩
-  · exact absurd h2 (by simp [litVtxOf])
-  · exact absurd h1 (by simp [litVtxOf])
+  · exact absurd h2 (by simp [litNodeOf])
+  · exact absurd h1 (by simp [litNodeOf])
 
 /-- The `Sym2` of a pair edge is the input pair's `Sym2`, read through the
-injective `litVtxOf` — how faithfulness hands the pair edges back to the
+injective `litNodeOf` — how faithfulness hands the pair edges back to the
 input's `Nodup`. -/
 theorem pairSym_inj {a b a' b' : Literal (Fin m)}
-    (h : s((litVtxOf a : CutVtx m q), litVtxOf b) = s(litVtxOf a', litVtxOf b')) :
+    (h : s((litNodeOf a : CutNode m q), litNodeOf b) = s(litNodeOf a', litNodeOf b')) :
     s(a, b) = s(a', b') := by
   rcases Sym2.eq_iff.mp h with ⟨h1, h2⟩ | ⟨h1, h2⟩
-  · rw [litVtxOf_inj.mp h1, litVtxOf_inj.mp h2]
-  · rw [litVtxOf_inj.mp h1, litVtxOf_inj.mp h2]
+  · rw [litNodeOf_inj.mp h1, litNodeOf_inj.mp h2]
+  · rw [litNodeOf_inj.mp h1, litNodeOf_inj.mp h2]
     exact Sym2.eq_swap
 
 /-- Everything a clause block's entry can be — the one-directional
 characterization the disjointness arguments consume. -/
 theorem mem_clauseBlock {p : Literal (Fin m) × Literal (Fin m)} {i : Fin q}
-    {e : CutVtx m q × CutVtx m q} (he : e ∈ clauseBlock p i) :
-    e = (litVtxOf p.1, litVtxOf p.2) ∨
-      e = (litVtxOf p.1, railVtx false ⟨2 * i.1 + 1, by have := i.isLt; omega⟩) ∨
-      e = (litVtxOf p.2, railVtx false ⟨2 * i.1 + 2, by have := i.isLt; omega⟩) := by
+    {e : CutNode m q × CutNode m q} (he : e ∈ clauseBlock p i) :
+    e = (litNodeOf p.1, litNodeOf p.2) ∨
+      e = (litNodeOf p.1, railNode false ⟨2 * i.1 + 1, by have := i.isLt; omega⟩) ∨
+      e = (litNodeOf p.2, railNode false ⟨2 * i.1 + 2, by have := i.isLt; omega⟩) := by
   rw [clauseBlock, List.mem_append] at he
   rcases he with he | he
   · split at he
@@ -382,7 +382,7 @@ theorem mem_clauseBlock {p : Literal (Fin m) × Literal (Fin m)} {i : Fin q}
 theorem nodup_clauseBlockSyms (p : Literal (Fin m) × Literal (Fin m)) (i : Fin q) :
     ((clauseBlock p i).map fun e ↦ s(e.1, e.2)).Nodup := by
   have hne : ∀ j j' : Fin (3 * q + 1), j ≠ j' →
-      s((litVtxOf p.1 : CutVtx m q), railVtx false j) ≠ s(litVtxOf p.2, railVtx false j') :=
+      s((litNodeOf p.1 : CutNode m q), railNode false j) ≠ s(litNodeOf p.2, railNode false j') :=
     fun j j' hjj h ↦ hjj (attachSym_inj h).2
   rw [clauseBlock]
   split
@@ -462,7 +462,7 @@ theorem nodup_cutEdgeSyms {cs : List (Literal (Fin m) × Literal (Fin m))}
     obtain ⟨i, e, he, hc⟩ := hs'
     rcases mem_clauseBlock he with rfl | rfl | rfl <;>
       rcases Sym2.eq_iff.mp hc with ⟨h1, -⟩ | ⟨-, h1⟩ <;>
-      exact absurd h1 (by simp [litVtxOf])
+      exact absurd h1 (by simp [litNodeOf])
   have hlad_clause : ∀ s ∈ (ladderEdges m cs.length).map fun e ↦ s(e.1, e.2),
       s ∉ (clauseEdges cs).map fun e ↦ s(e.1, e.2) := by
     intro s hs hs'
@@ -475,7 +475,7 @@ theorem nodup_cutEdgeSyms {cs : List (Literal (Fin m) × Literal (Fin m))}
     obtain ⟨w, j, rfl | rfl | rfl⟩ := hs <;>
       rcases mem_clauseBlock he with rfl | rfl | rfl <;>
       · rcases Sym2.eq_iff.mp hc with ⟨-, h2⟩ | ⟨h2, -⟩ <;>
-          exact absurd h2 (by simp [litVtxOf])
+          exact absurd h2 (by simp [litNodeOf])
   rw [edgeSyms, cutEdges, List.map_append, List.map_append, List.nodup_append,
     List.nodup_append]
   refine ⟨⟨nodup_railSyms m cs.length, nodup_ladderSyms m cs.length,
@@ -491,7 +491,7 @@ theorem nodup_cutEdgeSyms {cs : List (Literal (Fin m) × Literal (Fin m))}
 over the edge list. Stated as its own lemma because `rw` cannot unfold
 `cutGraph` under `cutSize`'s instance argument, while term-mode defeq can. -/
 theorem cutSize_cutGraph {cs : List (Literal (Fin m) × Literal (Fin m))}
-    (hcs : (cs.map fun p ↦ s(p.1, p.2)).Nodup) (χ : CutVtx m cs.length → Bool) :
+    (hcs : (cs.map fun p ↦ s(p.1, p.2)).Nodup) (χ : CutNode m cs.length → Bool) :
     cutSize (cutGraph m cs) χ = (cutEdges m cs).countP fun e ↦ χ e.1 != χ e.2 :=
   cutSize_ofEdgeList (loopless_cutEdges cs) (nodup_cutEdgeSyms hcs) χ
 
@@ -502,82 +502,82 @@ each block contributes twice its "some side bit is off `c`" indicator —
 whether or not the pair edge is present. The guarded case is where the empty
 clause's image lands: both attachments read the same literal node, so they are
 both good or both bad, and the count is still `2 · indicator`. -/
-theorem countP_clauseBlock {χ : CutVtx m q → Bool} {c : Bool}
-    (hF : ∀ j, χ (railVtx false j) = c)
+theorem countP_clauseBlock {χ : CutNode m q → Bool} {c : Bool}
+    (hF : ∀ j, χ (railNode false j) = c)
     (p : Literal (Fin m) × Literal (Fin m)) (i : Fin q) :
     (clauseBlock p i).countP (fun e ↦ χ e.1 != χ e.2)
-      = 2 * (if (χ (litVtxOf p.1) != c) || (χ (litVtxOf p.2) != c) then 1 else 0) := by
+      = 2 * (if (χ (litNodeOf p.1) != c) || (χ (litNodeOf p.2) != c) then 1 else 0) := by
   rw [clauseBlock]
-  by_cases hpq : (litVtxOf p.1 : CutVtx m q) = litVtxOf p.2
+  by_cases hpq : (litNodeOf p.1 : CutNode m q) = litNodeOf p.2
   · rw [if_pos hpq, List.nil_append]
     simp only [List.countP_cons, List.countP_nil, hF, hpq]
-    cases χ (litVtxOf p.2) <;> cases c <;> simp
+    cases χ (litNodeOf p.2) <;> cases c <;> simp
   · rw [if_neg hpq, List.singleton_append]
     simp only [List.countP_cons, List.countP_nil, hF]
-    cases hA : χ (litVtxOf p.1) <;> cases hB : χ (litVtxOf p.2) <;> cases c <;> simp
+    cases hA : χ (litNodeOf p.1) <;> cases hB : χ (litNodeOf p.2) <;> cases c <;> simp
 
 /-- Reading the partition at a literal's node computes the literal under the
 read-off assignment — the bridge between a block's side bits and `PairSat`.
 This is where the ladder anti-alignment is spent: a negative literal's node
 must be the positive node's complement. -/
-theorem litSide_eq {χ : CutVtx m q → Bool} {c : Bool}
-    (hlit : ∀ w, χ (litVtx false w) = !χ (litVtx true w)) (l : Literal (Fin m)) :
-    (χ (litVtxOf l) != c) = decide (l.Holds fun w ↦ χ (litVtx (q := q) true w) != c) := by
+theorem litSide_eq {χ : CutNode m q → Bool} {c : Bool}
+    (hlit : ∀ w, χ (litNode false w) = !χ (litNode true w)) (l : Literal (Fin m)) :
+    (χ (litNodeOf l) != c) = decide (l.Holds fun w ↦ χ (litNode (q := q) true w) != c) := by
   obtain ⟨w, b⟩ := l
   cases b
-  · change (χ (litVtx false w) != c) = decide ((χ (litVtx true w) != c) = false)
+  · change (χ (litNode false w) != c) = decide ((χ (litNode true w) != c) = false)
     rw [hlit w]
-    cases χ (litVtx true w) <;> cases c <;> rfl
-  · change (χ (litVtx true w) != c) = decide ((χ (litVtx true w) != c) = true)
-    cases χ (litVtx true w) <;> cases c <;> rfl
+    cases χ (litNode true w) <;> cases c <;> rfl
+  · change (χ (litNode true w) != c) = decide ((χ (litNode true w) != c) = true)
+    cases χ (litNode true w) <;> cases c <;> rfl
 
 /-- **The clause count under an aligned partition**: `F`-rail aligned at `c`,
 every literal pair anti-aligned — the crossing clause edges number exactly
 twice the pairs the read-off assignment satisfies. Both directions of the
 export consume this lemma. -/
 theorem countP_clauseEdges {cs : List (Literal (Fin m) × Literal (Fin m))}
-    {χ : CutVtx m cs.length → Bool} {c : Bool}
-    (hF : ∀ j, χ (railVtx false j) = c)
-    (hlit : ∀ w, χ (litVtx false w) = !χ (litVtx true w)) :
+    {χ : CutNode m cs.length → Bool} {c : Bool}
+    (hF : ∀ j, χ (railNode false j) = c)
+    (hlit : ∀ w, χ (litNode false w) = !χ (litNode true w)) :
     (clauseEdges cs).countP (fun e ↦ χ e.1 != χ e.2)
-      = 2 * numSatPairs (fun w ↦ χ (litVtx true w) != c) cs := by
+      = 2 * numSatPairs (fun w ↦ χ (litNode true w) != c) cs := by
   have hcond : ∀ i : Fin cs.length,
-      ((χ (litVtxOf (cs[i.1]'i.isLt).1) != c) || (χ (litVtxOf (cs[i.1]'i.isLt).2) != c))
-        = decide (PairSat (fun w ↦ χ (litVtx true w) != c) (cs[i.1]'i.isLt)) := by
+      ((χ (litNodeOf (cs[i.1]'i.isLt).1) != c) || (χ (litNodeOf (cs[i.1]'i.isLt).2) != c))
+        = decide (PairSat (fun w ↦ χ (litNode true w) != c) (cs[i.1]'i.isLt)) := by
     intro i
     rw [litSide_eq hlit, litSide_eq hlit]
-    by_cases h1 : (cs[i.1]'i.isLt).1.Holds (fun w ↦ χ (litVtx true w) != c) <;>
-      by_cases h2 : (cs[i.1]'i.isLt).2.Holds (fun w ↦ χ (litVtx true w) != c) <;>
+    by_cases h1 : (cs[i.1]'i.isLt).1.Holds (fun w ↦ χ (litNode true w) != c) <;>
+      by_cases h2 : (cs[i.1]'i.isLt).2.Holds (fun w ↦ χ (litNode true w) != c) <;>
       simp [PairSat, h1, h2]
   have hblock : ∀ i ∈ List.finRange cs.length,
       (clauseBlock (cs[i.1]'i.isLt) i).countP (fun e ↦ χ e.1 != χ e.2)
-        = 2 * (if decide (PairSat (fun w ↦ χ (litVtx true w) != c) (cs[i.1]'i.isLt)) = true
+        = 2 * (if decide (PairSat (fun w ↦ χ (litNode true w) != c) (cs[i.1]'i.isLt)) = true
             then 1 else 0) := by
     intro i _
     rw [countP_clauseBlock hF (cs[i.1]'i.isLt) i, hcond i]
   rw [clauseEdges, countP_flatMap, List.map_congr_left hblock, sum_map_two_mul]
   congr 1
   rw [numSatPairs, countP_eq_sum_map, ← map_finRange_getElem cs fun p ↦
-    if decide (PairSat (fun w ↦ χ (litVtx true w) != c) p) = true then 1 else 0]
+    if decide (PairSat (fun w ↦ χ (litNode true w) != c) p) = true then 1 else 0]
 
 /-! ## The constructed partition -/
 
 /-- The partition built from an assignment: the `T`-rail on the true side, the
 `F`-rail on the false side, each variable's literal nodes and ladder split by
 its truth value. -/
-def framePart (τ : Fin m → Bool) : CutVtx m q → Bool
+def framePart (τ : Fin m → Bool) : CutNode m q → Bool
   | Sum.inl (b, _) => b
   | Sum.inr (Sum.inl (b, w, _)) => τ w == b
   | Sum.inr (Sum.inr (b, w)) => τ w == b
 
-@[simp] theorem framePart_railVtx (τ : Fin m → Bool) (b : Bool) (j : Fin (3 * q + 1)) :
-    framePart τ (railVtx (m := m) b j) = b := rfl
+@[simp] theorem framePart_railNode (τ : Fin m → Bool) (b : Bool) (j : Fin (3 * q + 1)) :
+    framePart τ (railNode (m := m) b j) = b := rfl
 
-@[simp] theorem framePart_ladVtx (τ : Fin m → Bool) (b : Bool) (w : Fin m)
-    (j : Fin (3 * q + 1)) : framePart τ (ladVtx b w j) = (τ w == b) := rfl
+@[simp] theorem framePart_ladNode (τ : Fin m → Bool) (b : Bool) (w : Fin m)
+    (j : Fin (3 * q + 1)) : framePart τ (ladNode b w j) = (τ w == b) := rfl
 
-@[simp] theorem framePart_litVtx (τ : Fin m → Bool) (b : Bool) (w : Fin m) :
-    framePart (q := q) τ (litVtx b w) = (τ w == b) := rfl
+@[simp] theorem framePart_litNode (τ : Fin m → Bool) (b : Bool) (w : Fin m) :
+    framePart (q := q) τ (litNode b w) = (τ w == b) := rfl
 
 /-- **The forward count**: the constructed partition cuts the frame entirely
 and each clause block twice per satisfied pair. -/
@@ -605,7 +605,7 @@ theorem cutSize_framePart {cs : List (Literal (Fin m) × Literal (Fin m))}
     obtain ⟨w, j, rfl | rfl | rfl⟩ := he <;> cases hw : τ w <;> simp [hw]
   have hclause := countP_clauseEdges (cs := cs) (χ := framePart τ) (c := false)
     (fun j ↦ rfl) (fun w ↦ by simp)
-  have hτ : (fun w ↦ framePart (q := cs.length) τ (litVtx true w) != false) = τ := by
+  have hτ : (fun w ↦ framePart (q := cs.length) τ (litNode true w) != false) = τ := by
     funext w
     simp
   rw [hτ] at hclause
@@ -618,9 +618,9 @@ pair makes every rung of its ladder pay one. Either way `R = 3q + 1` bad
 edges, which the at most `3q` clause edges cannot repay — so a partition
 within budget is aligned, and the aligned count applies. -/
 
-theorem le_countP_railEdges_of_split {χ : CutVtx m q → Bool}
+theorem le_countP_railEdges_of_split {χ : CutNode m q → Bool}
     {j₁ j₂ : Fin (3 * q + 1)}
-    (hne : χ (railVtx (m := m) false j₁) ≠ χ (railVtx false j₂)) :
+    (hne : χ (railNode (m := m) false j₁) ≠ χ (railNode false j₂)) :
     3 * q + 1 ≤ (railEdges m q).countP fun e ↦ !(χ e.1 != χ e.2) := by
   rw [railEdges, countP_flatMap]
   have h1 : ∀ k ∈ List.finRange (3 * q + 1),
@@ -628,13 +628,13 @@ theorem le_countP_railEdges_of_split {χ : CutVtx m q → Bool}
     intro k _
     have hpos : 0 < (railColumn m q k).countP fun e ↦ !(χ e.1 != χ e.2) := by
       refine List.countP_pos_iff.mpr ?_
-      by_cases hk : χ (railVtx true k) = χ (railVtx false j₁)
-      · exact ⟨(railVtx true k, railVtx false j₁),
+      by_cases hk : χ (railNode true k) = χ (railNode false j₁)
+      · exact ⟨(railNode true k, railNode false j₁),
           List.mem_map_of_mem (List.mem_finRange _), by simp [hk]⟩
-      · have hk2 : χ (railVtx true k) = χ (railVtx false j₂) := by
-          cases h1 : χ (railVtx false j₁) <;> cases h2 : χ (railVtx false j₂) <;>
-            cases h3 : χ (railVtx true k) <;> simp_all
-        exact ⟨(railVtx true k, railVtx false j₂),
+      · have hk2 : χ (railNode true k) = χ (railNode false j₂) := by
+          cases h1 : χ (railNode false j₁) <;> cases h2 : χ (railNode false j₂) <;>
+            cases h3 : χ (railNode true k) <;> simp_all
+        exact ⟨(railNode true k, railNode false j₂),
           List.mem_map_of_mem (List.mem_finRange _), by simp [hk2]⟩
     omega
   calc 3 * q + 1
@@ -643,8 +643,8 @@ theorem le_countP_railEdges_of_split {χ : CutVtx m q → Bool}
           List.length_finRange, Nat.mul_one]
     _ ≤ _ := sum_map_le_sum_map h1
 
-theorem le_countP_ladderEdges_of_cosided {χ : CutVtx m q → Bool} {w : Fin m}
-    (hw : χ (litVtx (q := q) false w) = χ (litVtx true w)) :
+theorem le_countP_ladderEdges_of_cosided {χ : CutNode m q → Bool} {w : Fin m}
+    (hw : χ (litNode (q := q) false w) = χ (litNode true w)) :
     3 * q + 1 ≤ (ladderEdges m q).countP fun e ↦ !(χ e.1 != χ e.2) := by
   have hblock : 3 * q + 1 ≤ (ladderBlock m q w).countP fun e ↦ !(χ e.1 != χ e.2) := by
     rw [ladderBlock, countP_flatMap]
@@ -654,8 +654,8 @@ theorem le_countP_ladderEdges_of_cosided {χ : CutVtx m q → Bool} {w : Fin m}
       rw [ladderPath]
       simp only [List.countP_cons, List.countP_nil]
       rw [hw]
-      cases h1 : χ (litVtx true w) <;> cases h2 : χ (ladVtx false w j) <;>
-        cases h3 : χ (ladVtx true w j) <;> simp
+      cases h1 : χ (litNode true w) <;> cases h2 : χ (ladNode false w j) <;>
+        cases h3 : χ (ladNode true w j) <;> simp
     calc 3 * q + 1
         = ((List.finRange (3 * q + 1)).map fun _ ↦ 1).sum := by
           rw [sum_map_const (g := fun _ ↦ 1) (m := 1) fun _ _ ↦ rfl,
@@ -672,7 +672,7 @@ theorem le_countP_ladderEdges_of_cosided {χ : CutVtx m q → Bool} {w : Fin m}
 must itself be aligned, and then the aligned count reads off an assignment
 reaching the pair threshold. -/
 theorem exists_le_numSatPairs {cs : List (Literal (Fin m) × Literal (Fin m))}
-    (hcs : (cs.map fun p ↦ s(p.1, p.2)).Nodup) {χ : CutVtx m cs.length → Bool} {t : ℕ}
+    (hcs : (cs.map fun p ↦ s(p.1, p.2)).Nodup) {χ : CutNode m cs.length → Bool} {t : ℕ}
     (h : frameCount m cs.length + 2 * t ≤ cutSize (cutGraph m cs) χ) :
     ∃ τ : Fin m → Bool, t ≤ numSatPairs τ cs := by
   rw [cutSize_cutGraph hcs] at h
@@ -696,20 +696,20 @@ theorem exists_le_numSatPairs {cs : List (Literal (Fin m) × Literal (Fin m))}
     omega
   -- alignment
   let j0 : Fin (3 * cs.length + 1) := ⟨0, by omega⟩
-  have hF : ∀ j, χ (railVtx false j) = χ (railVtx false j0) := by
+  have hF : ∀ j, χ (railNode false j) = χ (railNode false j0) := by
     intro j
     by_contra hne
     have := le_countP_railEdges_of_split (χ := χ) hne
     omega
-  have hlit : ∀ w, χ (litVtx false w) = !χ (litVtx true w) := by
+  have hlit : ∀ w, χ (litNode false w) = !χ (litNode true w) := by
     intro w
     by_contra hne
-    have hco : χ (litVtx false w) = χ (litVtx true w) := by
-      cases h1 : χ (litVtx false w) <;> cases h2 : χ (litVtx true w) <;> simp_all
+    have hco : χ (litNode false w) = χ (litNode true w) := by
+      cases h1 : χ (litNode false w) <;> cases h2 : χ (litNode true w) <;> simp_all
     have := le_countP_ladderEdges_of_cosided (χ := χ) hco
     omega
   -- the aligned count
-  have hclause := countP_clauseEdges (cs := cs) (χ := χ) (c := χ (railVtx false j0))
+  have hclause := countP_clauseEdges (cs := cs) (χ := χ) (c := χ (railNode false j0))
     hF hlit
   have hgr : (railEdges m cs.length).countP (fun e ↦ χ e.1 != χ e.2)
       ≤ (3 * cs.length + 1) * (3 * cs.length + 1) :=
@@ -717,14 +717,14 @@ theorem exists_le_numSatPairs {cs : List (Literal (Fin m) × Literal (Fin m))}
   have hgl : (ladderEdges m cs.length).countP (fun e ↦ χ e.1 != χ e.2)
       ≤ m * ((3 * cs.length + 1) * 3) :=
     le_trans List.countP_le_length (le_of_eq (length_ladderEdges m cs.length))
-  exact ⟨fun w ↦ χ (litVtx true w) != χ (railVtx false j0), by omega⟩
+  exact ⟨fun w ↦ χ (litNode true w) != χ (railNode false j0), by omega⟩
 
 /-- **The export**: the framework graph has a cut of `frameCount + 2t` exactly
 when some assignment satisfies `t` of the pairs. The whole reduction below
 consumes only this statement. -/
 theorem cutAtLeast_iff {cs : List (Literal (Fin m) × Literal (Fin m))}
     (hcs : (cs.map fun p ↦ s(p.1, p.2)).Nodup) (t : ℕ) :
-    (∃ χ : CutVtx m cs.length → Bool,
+    (∃ χ : CutNode m cs.length → Bool,
         frameCount m cs.length + 2 * t ≤ cutSize (cutGraph m cs) χ)
       ↔ ∃ τ : Fin m → Bool, t ≤ numSatPairs τ cs := by
   constructor
