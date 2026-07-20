@@ -59,8 +59,8 @@ def eVar : Code SlotTy .nat := .comp .snd (.comp .snd .fst)
 /-- The polarity bit the entry's slot reads. -/
 def ePolBit : Code SlotTy .nat := .comp .snd (.comp .snd .snd)
 
-/-- The slot number of an entry: `3i + t`. -/
-def eNum : Code SlotTy .nat := Code.add (Code.mul (.const .nat 3) eClause) ePos
+/-- The slot number of an entry: `w * i + t`. -/
+def eNum (w : ℕ) : Code SlotTy .nat := Code.add (Code.mul (.const .nat w) eClause) ePos
 
 /-- The position of clause `c` that slot `t` reads: its own, or zero when the
 clause is shorter. -/
@@ -87,30 +87,36 @@ def slotEntry (t : ℕ) : Code (.pair ClauseTy .nat) SlotTy :=
           (.comp (.comp (readLit t) (.listMap polBit)) .listSum)
           (.const .nat 1))))
 
-/-- The three entries of one enumerated clause. -/
-def slotBlock : Code (.pair ClauseTy .nat) (.list SlotTy) :=
-  Code.cons (slotEntry 0)
-    (Code.cons (slotEntry 1) (Code.cons (slotEntry 2) (.const (.list SlotTy) [])))
+/-- The entries for a list of positions, consed together. The chain is built at
+*construction* time from a metalevel list, so the program stays straight-line —
+`w` is a fixed arity like the literal `3` it replaces, never a number the
+program iterates over. -/
+def slotChain (ts : List ℕ) : Code (.pair ClauseTy .nat) (.list SlotTy) :=
+  ts.foldr (fun t acc ↦ Code.cons (slotEntry t) acc) (.const (.list SlotTy) [])
 
-/-- The slot table: three entries per clause, clause by clause. -/
-def slotData : Code SatTy (.list SlotTy) :=
-  .comp .listEnum (.comp (.listMap slotBlock) .listJoin)
+/-- The `w` entries of one enumerated clause. -/
+def slotBlock (w : ℕ) : Code (.pair ClauseTy .nat) (.list SlotTy) :=
+  slotChain (List.range w)
+
+/-- The slot table: `w` entries per clause, clause by clause. -/
+def slotData (w : ℕ) : Code SatTy (.list SlotTy) :=
+  .comp .listEnum (.comp (.listMap (slotBlock w)) .listJoin)
 
 /-! ## The width guard -/
 
 /-- Is this clause of a width the construction is built for? -/
-def widthBad : Code ClauseTy .bool :=
+def widthBad (w : ℕ) : Code ClauseTy .bool :=
   .comp (.comp (.pair (.comp (.pair (.const .nat 1) .listLen) .natLe)
-    (.comp (.pair .listLen (.const .nat 3)) .natLe)) .boolAnd) .boolNot
+    (.comp (.pair .listLen (.const .nat w)) .natLe)) .boolAnd) .boolNot
 
 /-- Are all the widths as the construction needs them? -/
-def widthsOkTest : Code SatTy .bool :=
-  .comp (.comp (.listFilter widthBad) .listLen) (.comp (.pair .id (.const .nat 0)) .natEq)
+def widthsOkTest (w : ℕ) : Code SatTy .bool :=
+  .comp (.comp (.listFilter (widthBad w)) .listLen) (.comp (.pair .id (.const .nat 0)) .natEq)
 
 /-! ## The table is the slot list -/
 
 /-- The entry the program's slot table holds for a slot. -/
-def entryOf (x : SatTy.denote) (s : Slot (decodeCNF x)) : SlotTy.denote :=
+def entryOf (x : SatTy.denote) {w : ℕ} (s : Slot (decodeCNF x) w) : SlotTy.denote :=
   ((s.1.1, s.2.1),
     ((slotLit? (decodeCNF x) s).isSome,
       (((slotLit? (decodeCNF x) s).map Literal.var).getD 0,
@@ -120,9 +126,9 @@ def entryOf (x : SatTy.denote) (s : Slot (decodeCNF x)) : SlotTy.denote :=
 mathematical layer's `slotLit?`, both branches — the literal when the clause is
 that long, nothing when it is empty. -/
 theorem slotEntry_eval (x : SatTy.denote) {k : ℕ} (hk : k < (decodeCNF x).length)
-    {t : ℕ} (ht : t < 3) (hkx : k < x.length) :
-    (slotEntry t).eval (x[k]'hkx, k) = entryOf x (⟨k, hk⟩, ⟨t, ht⟩) := by
-  set s : Slot (decodeCNF x) := (⟨k, hk⟩, ⟨t, ht⟩) with hs
+    {w t : ℕ} (ht : t < w) (hkx : k < x.length) :
+    (slotEntry t).eval (x[k]'hkx, k) = entryOf x ((⟨k, hk⟩, ⟨t, ht⟩) : Slot (decodeCNF x) w) := by
+  set s : Slot (decodeCNF x) w := (⟨k, hk⟩, ⟨t, ht⟩) with hs
   have hclause : (decodeCNF x)[k]'hk = (x[k]'hkx).map litOf := getElem_decodeCNF x k hk
   have hlen : ((decodeCNF x)[k]'hk).length = (x[k]'hkx).length := by
     rw [hclause, List.length_map]
@@ -192,44 +198,51 @@ theorem slotEntry_eval (x : SatTy.denote) {k : ℕ} (hk : k < (decodeCNF x).leng
       Option.isSome_none, Option.map_none, Option.getD_none, slotPol, Prod.mk.injEq, and_true]
     exact ⟨rfl, rfl⟩
 
+/-- The consed chain evaluates to the list of its entries — the induction that
+replaces the width-three cons chain's `rfl`. -/
+theorem slotChain_eval (ts : List ℕ) (q : (Ty.pair ClauseTy .nat).denote) :
+    (slotChain ts).eval q = ts.map fun t ↦ (slotEntry t).eval q := by
+  induction ts with
+  | nil => rfl
+  | cons t ts ih => rw [slotChain, List.foldr_cons, List.map_cons, ← ih]; rfl
+
 /-- **The slot table is the slot list**, entry by entry. -/
-theorem slotData_eval (x : SatTy.denote) :
-    slotData.eval x = (allSlots (decodeCNF x)).map (entryOf x) := by
-  have hfr : (List.finRange 3) = [0, 1, 2] := by decide
-  have hL : slotData.eval x = (x.zipIdx.map fun q ↦ slotBlock.eval q).flatten := rfl
-  have hR : (allSlots (decodeCNF x)).map (entryOf x)
+theorem slotData_eval (w : ℕ) (x : SatTy.denote) :
+    (slotData w).eval x = (allSlots (decodeCNF x) w).map (entryOf x) := by
+  have hL : (slotData w).eval x = (x.zipIdx.map fun q ↦ (slotBlock w).eval q).flatten := rfl
+  have hR : (allSlots (decodeCNF x) w).map (entryOf x)
       = ((List.finRange (decodeCNF x).length).map fun i ↦
-          [entryOf x (i, 0), entryOf x (i, 1), entryOf x (i, 2)]).flatten := by
+          (List.finRange w).map fun t ↦ entryOf x (i, t)).flatten := by
     rw [allSlots, List.flatMap_def, List.map_flatten, List.map_map]
     refine congrArg List.flatten (List.map_congr_left fun i _ ↦ ?_)
-    rw [Function.comp_apply, List.map_map, hfr]
+    rw [Function.comp_apply, List.map_map]
     rfl
   rw [hL, hR]
   refine congrArg List.flatten (List.ext_getElem (by simp [length_decodeCNF]) fun k hk1 hk2 ↦ ?_)
   have hkx : k < x.length := by simpa using hk1
   have hk : k < (decodeCNF x).length := by rw [length_decodeCNF]; exact hkx
   rw [List.getElem_map, List.getElem_map, List.getElem_zipIdx, List.getElem_finRange]
-  have hblock : slotBlock.eval (x[k]'hkx, 0 + k) =
-      [(slotEntry 0).eval (x[k]'hkx, k), (slotEntry 1).eval (x[k]'hkx, k),
-        (slotEntry 2).eval (x[k]'hkx, k)] := by
-    rw [Nat.zero_add]
-    rfl
-  rw [hblock, slotEntry_eval x hk (by omega) hkx, slotEntry_eval x hk (by omega) hkx,
-    slotEntry_eval x hk (by omega) hkx]
-  rfl
+  have hblock : (slotBlock w).eval (x[k]'hkx, 0 + k)
+      = (List.range w).map fun t ↦ (slotEntry t).eval (x[k]'hkx, k) := by
+    rw [Nat.zero_add, slotBlock, slotChain_eval]
+  rw [hblock]
+  refine List.ext_getElem (by simp) fun t ht1 ht2 ↦ ?_
+  rw [List.getElem_map, List.getElem_map, List.getElem_range, List.getElem_finRange]
+  exact slotEntry_eval x hk (by simpa using ht2) hkx
 
-theorem widthsOkTest_eval (x : SatTy.denote) :
-    widthsOkTest.eval x = true ↔ WidthsOk (decodeCNF x) := by
-  have h : widthsOkTest.eval x = decide ((x.filter fun c ↦ widthBad.eval c).length = 0) := rfl
+theorem widthsOkTest_eval (w : ℕ) (x : SatTy.denote) :
+    (widthsOkTest w).eval x = true ↔ WidthsOk (decodeCNF x) w := by
+  have h : (widthsOkTest w).eval x
+      = decide ((x.filter fun c ↦ (widthBad w).eval c).length = 0) := rfl
   rw [h, decide_eq_true_iff, List.length_eq_zero_iff, List.filter_eq_nil_iff]
-  rw [WidthsOk, decodeSat_lengths_iff (P := fun n ↦ 1 ≤ n ∧ n ≤ 3)]
+  rw [WidthsOk, decodeSat_lengths_iff (P := fun n ↦ 1 ≤ n ∧ n ≤ w)]
   refine forall_congr' fun c ↦ forall_congr' fun _ ↦ ?_
-  have hbad : widthBad.eval c = !(decide (1 ≤ c.length) && decide (c.length ≤ 3)) := rfl
+  have hbad : (widthBad w).eval c = !(decide (1 ≤ c.length) && decide (c.length ≤ w)) := rfl
   rw [hbad]
   constructor
   · intro h
-    have h' : (decide (1 ≤ c.length) && decide (c.length ≤ 3)) = true := by
-      cases hc : (decide (1 ≤ c.length) && decide (c.length ≤ 3))
+    have h' : (decide (1 ≤ c.length) && decide (c.length ≤ w)) = true := by
+      cases hc : (decide (1 ≤ c.length) && decide (c.length ≤ w))
       · exact absurd (by rw [hc]; rfl) h
       · rfl
     rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at h'
@@ -248,9 +261,10 @@ directly on `slotLit?`, in both of its branches at once. -/
 
 /-- The program reads the position `slotPos` prescribes. -/
 theorem readPos_eval (x : SatTy.denote) {k : ℕ} (hk : k < (decodeCNF x).length)
-    {t : ℕ} (ht : t < 3) (hkx : k < x.length) :
+    {w t : ℕ} (ht : t < w) (hkx : k < x.length) :
     (readPos t).eval (x[k]'hkx, k)
-      = slotPos (decodeCNF x) ((⟨k, hk⟩ : Fin (decodeCNF x).length), ⟨t, ht⟩) := by
+      = slotPos (decodeCNF x)
+          (((⟨k, hk⟩ : Fin (decodeCNF x).length), ⟨t, ht⟩) : Slot (decodeCNF x) w) := by
   have hlen : ((decodeCNF x)[k]'hk).length = (x[k]'hkx).length := by
     rw [getElem_decodeCNF x k hk, List.length_map]
   have h : (readPos t).eval (x[k]'hkx, k)
@@ -262,10 +276,10 @@ theorem readPos_eval (x : SatTy.denote) {k : ℕ} (hk : k < (decodeCNF x).length
 
 /-- The literal a slot reads is the concrete clause read at that position. -/
 theorem slotLit?_eq_getElem? (x : SatTy.denote) {k : ℕ} (hk : k < (decodeCNF x).length)
-    {t : ℕ} (ht : t < 3) (hkx : k < x.length) :
-    slotLit? (decodeCNF x) ((⟨k, hk⟩ : Fin (decodeCNF x).length), ⟨t, ht⟩)
+    {w t : ℕ} (ht : t < w) (hkx : k < x.length) :
+    slotLit? (decodeCNF x) ((⟨k, hk⟩, ⟨t, ht⟩) : Slot (decodeCNF x) w)
       = ((x[k]'hkx)[slotPos (decodeCNF x)
-          ((⟨k, hk⟩ : Fin (decodeCNF x).length), ⟨t, ht⟩)]?).map litOf := by
+          ((⟨k, hk⟩, ⟨t, ht⟩) : Slot (decodeCNF x) w)]?).map litOf := by
   rw [slotLit?, getElem_decodeCNF x k hk, List.getElem?_map]
 
 end Cert

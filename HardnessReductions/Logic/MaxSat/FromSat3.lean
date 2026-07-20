@@ -129,12 +129,13 @@ def dLit (φ : CNF V) (i : Fin φ.length) : Literal (MaxVar φ) := ⟨Sum.inr i,
 extended variable set. A slot reading nothing — only possible in an empty
 clause, which the threshold guard rejects — falls back on the clause's own fresh
 literal, a total default that no correctness proof ever looks at. -/
-def slotLitE (φ : CNF V) (s : Slot φ) : Literal (MaxVar φ) :=
+def slotLitE (φ : CNF V) (s : Slot φ 3) : Literal (MaxVar φ) :=
   ((slotLit? φ s).map Literal.embed).getD (dLit φ s.1)
 
 /-- The ten clauses of one source clause. -/
 def blockOf (φ : CNF V) (i : Fin φ.length) : CNF (MaxVar φ) :=
-  gadgetClauses (slotLitE φ (i, 0)) (slotLitE φ (i, 1)) (slotLitE φ (i, 2)) (dLit φ i)
+  gadgetClauses (slotLitE φ (i, (0 : Fin 3))) (slotLitE φ (i, (1 : Fin 3)))
+    (slotLitE φ (i, (2 : Fin 3))) (dLit φ i)
 
 /-- The constructed formula: ten clauses per source clause. -/
 def maxSatFormula (φ : CNF V) : CNF (MaxVar φ) :=
@@ -151,7 +152,7 @@ theorem length_le_two_of_mem_maxSatFormula (φ : CNF V) :
 /-- The threshold: seven per source clause, or one more — above the largest
 attainable count, hence unreachable — on the inputs the slots do not cover. -/
 def maxSatThreshold (φ : CNF V) : ℕ :=
-  if WidthsOk φ then 7 * φ.length else 7 * φ.length + 1
+  if WidthsOk φ 3 then 7 * φ.length else 7 * φ.length + 1
 
 /-! ## The count, block by block -/
 
@@ -186,7 +187,7 @@ the slot's holding under the restriction. -/
 /-- At a slot of a nonempty clause, the gadget's literal holds exactly when the
 slot does. -/
 theorem holds_slotLitE {σ : V → Bool} {τ : MaxVar φ → Bool}
-    (hτ : ∀ v, τ (Sum.inl v) = σ v) {s : Slot φ}
+    (hτ : ∀ v, τ (Sum.inl v) = σ v) {s : Slot φ 3}
     (h : 0 < (φ[s.1.1]'s.1.isLt).length) :
     (slotLitE φ s).Holds τ ↔ SlotHolds φ σ s := by
   obtain ⟨l, hl, -⟩ := exists_slotLit? h
@@ -198,7 +199,7 @@ theorem holds_slotLitE {σ : V → Bool} {τ : MaxVar φ → Bool}
 /-- The three bits a block is counted by, at a clause of a formula with the
 widths the slots cover. -/
 theorem decide_holds_slotLitE {σ : V → Bool} {τ : MaxVar φ → Bool}
-    (hτ : ∀ v, τ (Sum.inl v) = σ v) (hw : WidthsOk φ) {i : Fin φ.length} (t : Fin 3) :
+    (hτ : ∀ v, τ (Sum.inl v) = σ v) (hw : WidthsOk φ 3) {i : Fin φ.length} (t : Fin 3) :
     decide ((slotLitE φ (i, t)).Holds τ) = decide (SlotHolds φ σ (i, t)) :=
   decide_eq_decide.mpr (holds_slotLitE hτ (hw _ (List.getElem_mem i.isLt)).1)
 
@@ -207,24 +208,24 @@ theorem decide_holds_slotLitE {σ : V → Bool} {τ : MaxVar φ → Bool}
 /-- **From a satisfying assignment to a count of `7p`**: extend the assignment
 to the fresh variables by `dBit`, which is exactly the value each block needs to
 reach seven. -/
-theorem exists_numSat_of_sat (hw : WidthsOk φ) {σ : V → Bool} (hσ : φ.Sat σ) :
+theorem exists_numSat_of_sat (hw : WidthsOk φ 3) {σ : V → Bool} (hσ : φ.Sat σ) :
     ∃ τ : MaxVar φ → Bool, 7 * φ.length ≤ (maxSatFormula φ).numSat τ := by
-  refine ⟨Sum.elim σ fun i ↦ dBit (decide (SlotHolds φ σ (i, 0)))
-    (decide (SlotHolds φ σ (i, 1))) (decide (SlotHolds φ σ (i, 2))), ?_⟩
-  set τ : MaxVar φ → Bool := Sum.elim σ fun i ↦ dBit (decide (SlotHolds φ σ (i, 0)))
-    (decide (SlotHolds φ σ (i, 1))) (decide (SlotHolds φ σ (i, 2))) with hτdef
+  refine ⟨Sum.elim σ fun i ↦ dBit (decide (SlotHolds φ σ (i, (0 : Fin 3))))
+    (decide (SlotHolds φ σ (i, (1 : Fin 3)))) (decide (SlotHolds φ σ (i, (2 : Fin 3)))), ?_⟩
+  set τ : MaxVar φ → Bool := Sum.elim σ fun i ↦ dBit (decide (SlotHolds φ σ (i, (0 : Fin 3))))
+    (decide (SlotHolds φ σ (i, (1 : Fin 3)))) (decide (SlotHolds φ σ (i, (2 : Fin 3)))) with hτdef
   have hτ : ∀ v, τ (Sum.inl v) = σ v := fun _ ↦ rfl
   have hblock : ∀ i : Fin φ.length, (blockOf φ i).numSat τ = 7 := by
     intro i
     -- some slot of clause `i` holds, since the clause is satisfied
     obtain ⟨t, ht⟩ := exists_slotHolds_of_sat (hw _ (List.getElem_mem i.isLt)).2
       (hσ _ (List.getElem_mem i.isLt))
-    have hor : (decide (SlotHolds φ σ (i, 0)) || decide (SlotHolds φ σ (i, 1))
-        || decide (SlotHolds φ σ (i, 2))) = true := by
+    have hor : (decide (SlotHolds φ σ (i, (0 : Fin 3))) || decide (SlotHolds φ σ (i, (1 : Fin 3)))
+        || decide (SlotHolds φ σ (i, (2 : Fin 3)))) = true := by
       have h3 : ∀ u : Fin 3, u = 0 ∨ u = 1 ∨ u = 2 := by decide
       rcases h3 t with rfl | rfl | rfl <;> simp [decide_eq_true ht]
-    have hd : decide ((dLit φ i).Holds τ) = dBit (decide (SlotHolds φ σ (i, 0)))
-        (decide (SlotHolds φ σ (i, 1))) (decide (SlotHolds φ σ (i, 2))) := by
+    have hd : decide ((dLit φ i).Holds τ) = dBit (decide (SlotHolds φ σ (i, (0 : Fin 3))))
+        (decide (SlotHolds φ σ (i, (1 : Fin 3)))) (decide (SlotHolds φ σ (i, (2 : Fin 3)))) := by
       simp [dLit, Literal.Holds, hτdef]
     rw [blockOf, numSat_gadgetClauses, decide_holds_slotLitE hτ hw,
       decide_holds_slotLitE hτ hw, decide_holds_slotLitE hτ hw, hd]
@@ -235,7 +236,7 @@ theorem exists_numSat_of_sat (hw : WidthsOk φ) {σ : V → Bool} (hσ : φ.Sat 
 /-- **From a count of `7p` to a satisfying assignment**: every block must
 contribute exactly seven, and a block reaches seven only when one of its three
 slots holds. -/
-theorem sat_of_le_numSat (hw : WidthsOk φ) {τ : MaxVar φ → Bool}
+theorem sat_of_le_numSat (hw : WidthsOk φ 3) {τ : MaxVar φ → Bool}
     (hcount : 7 * φ.length ≤ (maxSatFormula φ).numSat τ) :
     φ.Sat fun v ↦ τ (Sum.inl v) := by
   set σ : V → Bool := fun v ↦ τ (Sum.inl v) with hσdef
@@ -268,14 +269,14 @@ theorem maxSatAtLeast_maxSatFormula_iff (φ : CNF V) :
       (∀ c ∈ φ, c.length ≤ 3) ∧ φ.Satisfiable := by
   constructor
   · rintro ⟨τ, hτ⟩
-    by_cases hw : WidthsOk φ
+    by_cases hw : WidthsOk φ 3
     · rw [maxSatThreshold, if_pos hw] at hτ
       exact ⟨fun c hc ↦ (hw c hc).2, _, sat_of_le_numSat hw hτ⟩
     · -- the junk threshold is above the unconditional upper bound
       rw [maxSatThreshold, if_neg hw] at hτ
       exact absurd (hτ.trans (numSat_le_seven_mul φ τ)) (by omega)
   · rintro ⟨h3, σ, hσ⟩
-    have hw : WidthsOk φ := widthsOk_of_satisfiable h3 ⟨σ, hσ⟩
+    have hw : WidthsOk φ 3 := widthsOk_of_satisfiable h3 ⟨σ, hσ⟩
     rw [maxSatThreshold, if_pos hw]
     exact exists_numSat_of_sat hw hσ
 

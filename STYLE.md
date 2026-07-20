@@ -166,15 +166,32 @@ Beyond that:
   slot past the clause's width read the clause's first literal again. What
   would have been a CNF → CNF padding stage (with its own correctness proof
   *and* its own certificate) becomes a definition, and — the real payoff — the
-  gadget's index type stays a **rectangle** (`Fin p × Fin 3`). Rectangles
+  gadget's index type stays a **rectangle** (`Fin p × Fin w`). Rectangles
   number by mixed radix; sigma types need `finSigmaFinEquiv` and an occurrence
   enumeration in the concrete layer. Prefer the rectangle whenever the padding
   is expressible positionally. The apparatus is now shared
-  (`Logic/Slots.lean` + `Logic/Slots/Code.lean`), so a third client writes no
+  (`Logic/Slots.lean` + `Logic/Slots/Code.lean`), so a further client writes no
   slot code at all: the interface is `sat_of_slotHolds` and
   `exists_slotHolds_of_sat`, which is all a correctness proof needs on either
-  direction. It is fixed at width three because both current clients want
-  three; generalize when one wants two, not before.
+  direction.
+- **Parameterize a shared gadget only where the parameter cannot be inferred.**
+  The slot width was fixed at three until SIMPLE MAX CUT wanted two. Threading
+  `w : ℕ` through explicitly *everywhere* would have rewritten a hundred call
+  sites in the two width-three clients; keeping a width-three abbreviation layer
+  would have bought a small diff with permanent indirection. Neither was needed:
+  `w` is explicit only in `Slot`, `allSlots`, `WidthsOk`, `slotsOf`, `slotKeys`
+  — where nothing in the arguments carries it — and implicit in everything
+  taking a slot (`slotLit?`, `slotPol`, `slotVal`, `SlotHolds`), where it is
+  recovered by unification from that slot's type. Most client lines are then
+  untouched. The one place the inference genuinely fails is a **numeral** slot
+  position: `SlotHolds φ σ (i, 0)` leaves `OfNat (Fin ?w) 0` stuck, and the fix
+  is to annotate the numeral (`(i, (0 : Fin 3))`), not the whole slot.
+- **A width parameter on a `Code` builder is size-model-innocent** as long as it
+  is consumed at *construction* time. `slotBlock w` is `slotChain (List.range w)`,
+  a metalevel fold that emits a `w`-long cons chain — the same straight-line
+  program the literal three-entry chain was, not a program that iterates over an
+  encoded number. What it costs is one induction: the width-three block's
+  `rfl` becomes `slotChain_eval`, over an arbitrary position list.
 - **Guard junk with the threshold, not with the construction.** A minimization
   target whose objective has an *unconditional* lower bound (every vertex cover
   of the gadget has at least `5p` vertices, whatever the input formula looks

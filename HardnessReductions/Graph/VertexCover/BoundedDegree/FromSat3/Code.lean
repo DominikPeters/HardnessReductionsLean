@@ -72,11 +72,11 @@ def envBase : Code SlotEnvTy .nat := .fst
 
 /-- The circuit vertex of this slot at polarity bit `b`. -/
 def circAt (b : Code SlotEnvTy .nat) : Code SlotEnvTy .nat :=
-  Code.add (Code.mul (.const .nat 2) (.comp envEntry eNum)) b
+  Code.add (Code.mul (.const .nat 2) (.comp envEntry (eNum 3))) b
 
 /-- The clause vertex of this slot. -/
 def clauseAt : Code SlotEnvTy .nat :=
-  Code.add envBase (.comp envEntry eNum)
+  Code.add envBase (.comp envEntry (eNum 3))
 
 /-- The clause vertex of the next position of this slot's clause, cyclically:
 `3i + (t + 1 mod 3)`. -/
@@ -101,7 +101,7 @@ def connPairOf : Code SlotEnvTy (.pair .nat .nat) :=
 
 /-- A slot-local pass over the table. -/
 def slotPass (f : Code SlotEnvTy (.pair .nat .nat)) : Code SatTy (.list (.pair .nat .nat)) :=
-  .comp (.pair vBase slotData) (.listMapEnv f)
+  .comp (.pair vBase (slotData 3)) (.listMapEnv f)
 
 /-! ## The circuits -/
 
@@ -112,7 +112,7 @@ def groupKeep : Code (.pair .nat SlotTy) .bool :=
 
 /-- The slot numbers reading the wanted label, in order. -/
 def groupNums : Code (.pair (.list SlotTy) .nat) (.list .nat) :=
-  .comp (.comp (.pair .snd .fst) (Code.filterEnv groupKeep)) (.listMap eNum)
+  .comp (.comp (.pair .snd .fst) (Code.filterEnv groupKeep)) (.listMap (eNum 3))
 
 /-- The environment of the chaining pass: the group's slot numbers, alongside
 one enumerated member. -/
@@ -144,11 +144,11 @@ def groupBlock : Code (.pair (.list SlotTy) .nat) (.list (.pair .nat .nat)) :=
 the slot table rather than off the formula, exactly as the mathematical layer's
 `slotKeys` is. -/
 def groupKeys : Code SatTy (.list .nat) :=
-  .comp slotData (.comp (.comp (.listFilter eFound) (.listMap eVar)) (Code.dedupBy .natEq))
+  .comp (slotData 3) (.comp (.comp (.listFilter eFound) (.listMap eVar)) (Code.dedupBy .natEq))
 
 /-- All the circuits: one per label the slots read. -/
 def linkEdges : Code SatTy (.list (.pair .nat .nat)) :=
-  .comp (.pair slotData groupKeys) (.comp (.listMapEnv groupBlock) .listJoin)
+  .comp (.pair (slotData 3) groupKeys) (.comp (.listMapEnv groupBlock) .listJoin)
 
 /-! ## The edge list and the threshold -/
 
@@ -161,7 +161,7 @@ def edgesCode : Code SatTy (.list (.pair .nat .nat)) :=
 /-- The threshold: `5` per clause, or one less — below the graph's cover number,
 hence unreachable — on the inputs the construction is not built for. -/
 def thresholdCode : Code SatTy .nat :=
-  .branch widthsOkTest
+  .branch (widthsOkTest 3)
     (Code.mul (.const .nat 5) .listLen)
     (.comp (.pair (Code.mul (.const .nat 5) .listLen) (.const .nat 1)) .natSub)
 

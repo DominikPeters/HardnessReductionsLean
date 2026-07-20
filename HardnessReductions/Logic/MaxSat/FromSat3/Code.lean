@@ -88,7 +88,7 @@ def formulaCode : Code SatTy SatTy :=
 /-- The threshold: seven per source clause, or one more — above the largest
 attainable count, hence unreachable — on the inputs the slots do not cover. -/
 def thresholdCode : Code SatTy .nat :=
-  .branch widthsOkTest
+  .branch (widthsOkTest 3)
     (Code.mul (.const .nat 7) .listLen)
     (.comp (.pair (Code.mul (.const .nat 7) .listLen) (.const .nat 1)) .natAdd)
 

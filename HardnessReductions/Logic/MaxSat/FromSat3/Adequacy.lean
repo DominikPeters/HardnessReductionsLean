@@ -85,7 +85,7 @@ theorem slotClause_eval (x : SatTy.denote) {k : ℕ} (hk : k < (decodeCNF x).len
     ((slotClause t).eval (x[k]'hkx, k)).map litOf
       = [(slotLitE (decodeCNF x)
           ((⟨k, hk⟩ : Fin (decodeCNF x).length), ⟨t, ht⟩)).relabel (maxName x)] := by
-  set s : Slot (decodeCNF x) := ((⟨k, hk⟩ : Fin (decodeCNF x).length), ⟨t, ht⟩) with hs
+  set s : Slot (decodeCNF x) 3 := ((⟨k, hk⟩ : Fin (decodeCNF x).length), ⟨t, ht⟩) with hs
   have hd : dClause.eval (x[k]'hkx, k) = [(oddVar.eval (k, 0), true)] := rfl
   have hread : (readLitE t).eval (x[k]'hkx, k)
       = nthLit.eval (x[k]'hkx, slotPos (decodeCNF x) s) := by
@@ -222,10 +222,10 @@ slots do not cover. -/
 theorem thresholdCode_eval (x : SatTy.denote) :
     thresholdCode.eval x = maxSatThreshold (decodeCNF x) := by
   have h : thresholdCode.eval x =
-      if widthsOkTest.eval x = true then 7 * x.length else 7 * x.length + 1 := rfl
-  by_cases hw : WidthsOk (decodeCNF x)
-  · rw [h, if_pos ((widthsOkTest_eval x).mpr hw), maxSatThreshold, if_pos hw, length_decodeCNF]
-  · rw [h, if_neg (fun hc ↦ hw ((widthsOkTest_eval x).mp hc)), maxSatThreshold, if_neg hw,
+      if (widthsOkTest 3).eval x = true then 7 * x.length else 7 * x.length + 1 := rfl
+  by_cases hw : WidthsOk (decodeCNF x) 3
+  · rw [h, if_pos ((widthsOkTest_eval 3 x).mpr hw), maxSatThreshold, if_pos hw, length_decodeCNF]
+  · rw [h, if_neg (fun hc ↦ hw ((widthsOkTest_eval 3 x).mp hc)), maxSatThreshold, if_neg hw,
       length_decodeCNF]
 
 end MaxSatCode

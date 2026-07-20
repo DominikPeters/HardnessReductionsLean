@@ -31,7 +31,7 @@ each of the four families is shown to be *the image of its mathematical family
 under the numbering* (`edgesCode_eval`), and membership then transfers in one
 step because the numbering is injective. What makes this available is that both
 layers iterate the same lists — the slot table is `allSlots` entry by entry
-(`slotData_eval`), and the group keys are read off that table on both sides,
+(`slotData_eval 3`), and the group keys are read off that table on both sides,
 so `groupKeys_eval` is `slotKeys` verbatim rather than a fact about `cnfVars`.
 -/
 
@@ -48,26 +48,26 @@ Three contiguous blocks: the `6p` circuit vertices, two per slot, then the `3p`
 clause vertices. -/
 
 /-- The slot number of a slot: `3i + t`. -/
-def slotNum {φ : CNF ℕ} (s : Slot φ) : ℕ := 3 * s.1.1 + s.2.1
+def slotNum {φ : CNF ℕ} (s : Slot φ 3) : ℕ := 3 * s.1.1 + s.2.1
 
 /-- The position of a gadget vertex. -/
 def vcIdx (φ : CNF ℕ) : VcVtx φ → ℕ
   | Sum.inl (s, b) => 2 * slotNum s + (if b then 1 else 0)
   | Sum.inr s => 6 * φ.length + slotNum s
 
-@[simp] theorem vcIdx_circVtx {φ : CNF ℕ} (s : Slot φ) (b : Bool) :
+@[simp] theorem vcIdx_circVtx {φ : CNF ℕ} (s : Slot φ 3) (b : Bool) :
     vcIdx φ (circVtx φ s b) = 2 * slotNum s + (if b then 1 else 0) := rfl
 
-@[simp] theorem vcIdx_clauseVtx {φ : CNF ℕ} (s : Slot φ) :
+@[simp] theorem vcIdx_clauseVtx {φ : CNF ℕ} (s : Slot φ 3) :
     vcIdx φ (clauseVtx φ s) = 6 * φ.length + slotNum s := rfl
 
-theorem slotNum_lt {φ : CNF ℕ} (s : Slot φ) : slotNum s < 3 * φ.length := by
+theorem slotNum_lt {φ : CNF ℕ} (s : Slot φ 3) : slotNum s < 3 * φ.length := by
   have h1 := s.1.isLt
   have h2 := s.2.isLt
   unfold slotNum
   omega
 
-theorem slotNum_inj {φ : CNF ℕ} {s s' : Slot φ} (h : slotNum s = slotNum s') : s = s' := by
+theorem slotNum_inj {φ : CNF ℕ} {s s' : Slot φ 3} (h : slotNum s = slotNum s') : s = s' := by
   have h1 := s.2.isLt
   have h2 := s'.2.isLt
   unfold slotNum at h
@@ -117,8 +117,8 @@ theorem mem_map_idxPair {φ : CNF ℕ} {L : List (VcVtx φ × VcVtx φ)} {u w : 
   · exact fun h ↦ ⟨(u, w), h, rfl⟩
 
 /-- The slot table's entry number is the slot number. -/
-@[simp] theorem eNum_entryOf (x : SatTy.denote) (s : Slot (decodeCNF x)) :
-    eNum.eval (entryOf x s) = slotNum s := rfl
+@[simp] theorem eNum_entryOf (x : SatTy.denote) (s : Slot (decodeCNF x) 3) :
+    (eNum 3).eval (entryOf x s) = slotNum s := rfl
 
 /-! ## The slot-local families -/
 
@@ -129,14 +129,14 @@ theorem vBase_eval (x : SatTy.denote) : vBase.eval x = 6 * (decodeCNF x).length 
 
 theorem slotPass_eval (f : Code SlotEnvTy (.pair .nat .nat)) (x : SatTy.denote) :
     (slotPass f).eval x =
-      (allSlots (decodeCNF x)).map fun s ↦ f.eval (6 * (decodeCNF x).length, entryOf x s) := by
-  have h : (slotPass f).eval x = (slotData.eval x).map fun e ↦ f.eval (vBase.eval x, e) := rfl
-  rw [h, vBase_eval, slotData_eval, List.map_map]
+      (allSlots (decodeCNF x) 3).map fun s ↦ f.eval (6 * (decodeCNF x).length, entryOf x s) := by
+  have h : (slotPass f).eval x = ((slotData 3).eval x).map fun e ↦ f.eval (vBase.eval x, e) := rfl
+  rw [h, vBase_eval, slotData_eval 3, List.map_map]
   rfl
 
 theorem slotEdges_eval (x : SatTy.denote) :
     (slotPass slotPairOf).eval x =
-      ((allSlots (decodeCNF x)).map fun s ↦
+      ((allSlots (decodeCNF x) 3).map fun s ↦
         (circVtx (decodeCNF x) s true, circVtx (decodeCNF x) s false)).map
           (idxPair (decodeCNF x)) := by
   rw [slotPass_eval, List.map_map]
@@ -144,7 +144,7 @@ theorem slotEdges_eval (x : SatTy.denote) :
 
 theorem triangleEdges_eval (x : SatTy.denote) :
     (slotPass trianglePairOf).eval x =
-      ((allSlots (decodeCNF x)).map fun s ↦
+      ((allSlots (decodeCNF x) 3).map fun s ↦
         (clauseVtx (decodeCNF x) s,
           clauseVtx (decodeCNF x) (s.1, finRotate 3 s.2))).map (idxPair (decodeCNF x)) := by
   rw [slotPass_eval, List.map_map]
@@ -155,7 +155,7 @@ theorem triangleEdges_eval (x : SatTy.denote) :
         6 * (decodeCNF x).length + 3 * s.1.1 +
           if s.2.1 + 1 = 3 then 0 else s.2.1 + 1) := by
     have h : trianglePairOf.eval (6 * (decodeCNF x).length, entryOf x s) =
-        (6 * (decodeCNF x).length + eNum.eval (entryOf x s),
+        (6 * (decodeCNF x).length + (eNum 3).eval (entryOf x s),
           6 * (decodeCNF x).length + 3 * s.1.1 +
             if decide (s.2.1 + 1 = 3) = true then 0 else s.2.1 + 1) := rfl
     rw [h, eNum_entryOf]
@@ -174,7 +174,7 @@ theorem triangleEdges_eval (x : SatTy.denote) :
 
 theorem connEdges_eval (x : SatTy.denote) :
     (slotPass connPairOf).eval x =
-      ((allSlots (decodeCNF x)).map fun s ↦
+      ((allSlots (decodeCNF x) 3).map fun s ↦
         (circVtx (decodeCNF x) s (slotPol (decodeCNF x) s),
           clauseVtx (decodeCNF x) s)).map (idxPair (decodeCNF x)) := by
   rw [slotPass_eval, List.map_map]
@@ -188,7 +188,7 @@ theorem connEdges_eval (x : SatTy.denote) :
 
 /-! ## The circuits -/
 
-theorem groupKeep_eval (x : SatTy.denote) (u : ℕ) (s : Slot (decodeCNF x)) :
+theorem groupKeep_eval (x : SatTy.denote) (u : ℕ) (s : Slot (decodeCNF x) 3) :
     groupKeep.eval (u, entryOf x s) = decide (slotVar? (decodeCNF x) s = some u) := by
   have h : groupKeep.eval (u, entryOf x s) =
       ((slotLit? (decodeCNF x) s).isSome &&
@@ -197,13 +197,15 @@ theorem groupKeep_eval (x : SatTy.denote) (u : ℕ) (s : Slot (decodeCNF x)) :
   cases hc : slotLit? (decodeCNF x) s <;> simp
 
 theorem groupNums_eval (x : SatTy.denote) (u : ℕ) :
-    groupNums.eval (slotData.eval x, u) = (slotsOf (decodeCNF x) u).map slotNum := by
-  have h : groupNums.eval (slotData.eval x, u) =
-      ((slotData.eval x).filter fun e ↦ groupKeep.eval (u, e)).map (fun e ↦ eNum.eval e) := by
-    have h1 : groupNums.eval (slotData.eval x, u) =
-        ((Code.filterEnv groupKeep).eval (u, slotData.eval x)).map (fun e ↦ eNum.eval e) := rfl
+    groupNums.eval ((slotData 3).eval x, u) = (slotsOf (decodeCNF x) 3 u).map slotNum := by
+  have h : groupNums.eval ((slotData 3).eval x, u) =
+      (((slotData 3).eval x).filter fun e ↦ groupKeep.eval (u, e)).map
+        (fun e ↦ (eNum 3).eval e) := by
+    have h1 : groupNums.eval ((slotData 3).eval x, u) =
+        ((Code.filterEnv groupKeep).eval (u, (slotData 3).eval x)).map
+          (fun e ↦ (eNum 3).eval e) := rfl
     rw [h1, filterEnv_eval]
-  rw [h, slotData_eval, List.filter_map, List.map_map, slotsOf]
+  rw [h, slotData_eval 3, List.filter_map, List.map_map, slotsOf]
   refine congrArg (List.map _) (List.filter_congr fun s _ ↦ ?_)
   rw [Function.comp_apply, groupKeep_eval]
 
@@ -219,15 +221,15 @@ theorem filterMap_eq_map_filter {α β : Type*} (g : α → Option β) (d : β) 
     | none => simp [ih]
     | some b => simp [hg, ih]
 
-theorem groupKeys_eval (x : SatTy.denote) : groupKeys.eval x = slotKeys (decodeCNF x) := by
+theorem groupKeys_eval (x : SatTy.denote) : groupKeys.eval x = slotKeys (decodeCNF x) 3 := by
   have h : groupKeys.eval x =
       (Code.dedupBy .natEq).eval
-        (((slotData.eval x).filter fun e ↦ eFound.eval e).map fun e ↦ eVar.eval e) := rfl
-  rw [h, dedupBy_eval (fun a b ↦ rfl), slotData_eval, List.filter_map, List.map_map, slotKeys,
+        ((((slotData 3).eval x).filter fun e ↦ eFound.eval e).map fun e ↦ eVar.eval e) := rfl
+  rw [h, dedupBy_eval (fun a b ↦ rfl), slotData_eval 3, List.filter_map, List.map_map, slotKeys,
     filterMap_eq_map_filter (slotVar? (decodeCNF x)) 0]
   refine congrArg List.dedup ?_
   have hpred : ((fun e ↦ eFound.eval e) ∘ entryOf x)
-      = fun s : Slot (decodeCNF x) ↦ (slotVar? (decodeCNF x) s).isSome := by
+      = fun s : Slot (decodeCNF x) 3 ↦ (slotVar? (decodeCNF x) s).isSome := by
     funext s
     have h1 : ((fun e ↦ eFound.eval e) ∘ entryOf x) s = (slotLit? (decodeCNF x) s).isSome := rfl
     rw [h1, slotVar?]
@@ -288,14 +290,14 @@ theorem linkPass_eval {α : Type} (os : List α) (f : α → ℕ) :
   exact congrArg (fun m ↦ 2 * f m + 1) (getElem_congr hrot.symm)
 
 theorem groupBlock_eval (x : SatTy.denote) (u : ℕ) :
-    groupBlock.eval (slotData.eval x, u)
+    groupBlock.eval ((slotData 3).eval x, u)
       = (linkBlock (decodeCNF x) u).map (idxPair (decodeCNF x)) := by
-  have hL : groupBlock.eval (slotData.eval x, u)
-      = ((slotsOf (decodeCNF x) u).map slotNum).zipIdx.map
-          (fun q ↦ linkPairOf.eval ((slotsOf (decodeCNF x) u).map slotNum, q)) := by
-    have h : groupBlock.eval (slotData.eval x, u) =
-        (groupNums.eval (slotData.eval x, u)).zipIdx.map
-          (fun q ↦ linkPairOf.eval (groupNums.eval (slotData.eval x, u), q)) := rfl
+  have hL : groupBlock.eval ((slotData 3).eval x, u)
+      = ((slotsOf (decodeCNF x) 3 u).map slotNum).zipIdx.map
+          (fun q ↦ linkPairOf.eval ((slotsOf (decodeCNF x) 3 u).map slotNum, q)) := by
+    have h : groupBlock.eval ((slotData 3).eval x, u) =
+        (groupNums.eval ((slotData 3).eval x, u)).zipIdx.map
+          (fun q ↦ linkPairOf.eval (groupNums.eval ((slotData 3).eval x, u), q)) := rfl
     rw [h, groupNums_eval]
   rw [hL, linkPass_eval, linkBlock, List.ofFn_eq_map, List.ofFn_eq_map, List.map_map]
   refine List.map_congr_left fun i _ ↦ ?_
@@ -303,10 +305,10 @@ theorem groupBlock_eval (x : SatTy.denote) (u : ℕ) :
 
 theorem linkEdges_eval (x : SatTy.denote) :
     linkEdges.eval x
-      = ((slotKeys (decodeCNF x)).flatMap (linkBlock (decodeCNF x))).map
+      = ((slotKeys (decodeCNF x) 3).flatMap (linkBlock (decodeCNF x))).map
           (idxPair (decodeCNF x)) := by
   have h : linkEdges.eval x =
-      ((groupKeys.eval x).map fun u ↦ groupBlock.eval (slotData.eval x, u)).flatten := rfl
+      ((groupKeys.eval x).map fun u ↦ groupBlock.eval ((slotData 3).eval x, u)).flatten := rfl
   rw [h, groupKeys_eval, List.flatMap_def, List.map_flatten, List.map_map]
   exact congrArg List.flatten (List.map_congr_left fun u _ ↦ groupBlock_eval x u)
 
@@ -348,10 +350,10 @@ theorem length_vertsCode (x : SatTy.denote) :
 theorem thresholdCode_eval (x : SatTy.denote) :
     thresholdCode.eval x = vcThreshold (decodeCNF x) := by
   have h : thresholdCode.eval x =
-      if widthsOkTest.eval x = true then 5 * x.length else 5 * x.length - 1 := rfl
-  by_cases hw : WidthsOk (decodeCNF x)
-  · rw [h, if_pos ((widthsOkTest_eval x).mpr hw), vcThreshold, if_pos hw, length_decodeCNF]
-  · rw [h, if_neg (fun hc ↦ hw ((widthsOkTest_eval x).mp hc)), vcThreshold, if_neg hw,
+      if (widthsOkTest 3).eval x = true then 5 * x.length else 5 * x.length - 1 := rfl
+  by_cases hw : WidthsOk (decodeCNF x) 3
+  · rw [h, if_pos ((widthsOkTest_eval 3 x).mpr hw), vcThreshold, if_pos hw, length_decodeCNF]
+  · rw [h, if_neg (fun hc ↦ hw ((widthsOkTest_eval 3 x).mp hc)), vcThreshold, if_neg hw,
       length_decodeCNF]
 
 /-! ## The coordinate bijection -/

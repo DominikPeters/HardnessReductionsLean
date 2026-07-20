@@ -59,29 +59,29 @@ variable [DecidableEq V]
 
 /-- A vertex of the gadget: a circuit vertex — a slot with a polarity — or a
 clause vertex, one per slot. -/
-abbrev VcVtx (φ : CNF V) : Type := (Slot φ × Bool) ⊕ Slot φ
+abbrev VcVtx (φ : CNF V) : Type := (Slot φ 3 × Bool) ⊕ Slot φ 3
 
 /-- The circuit vertex of a slot at a polarity: GJS's `T` and `F`. -/
-def circVtx (φ : CNF V) (s : Slot φ) (b : Bool) : VcVtx φ := Sum.inl (s, b)
+def circVtx (φ : CNF V) (s : Slot φ 3) (b : Bool) : VcVtx φ := Sum.inl (s, b)
 
 /-- The clause vertex of a slot: GJS's `V`. -/
-def clauseVtx (φ : CNF V) (s : Slot φ) : VcVtx φ := Sum.inr s
+def clauseVtx (φ : CNF V) (s : Slot φ 3) : VcVtx φ := Sum.inr s
 
 omit [DecidableEq V] in
-@[simp] theorem circVtx_inj {s s' : Slot φ} {b b' : Bool} :
+@[simp] theorem circVtx_inj {s s' : Slot φ 3} {b b' : Bool} :
     circVtx φ s b = circVtx φ s' b' ↔ s = s' ∧ b = b' := by
   simp [circVtx, Prod.ext_iff]
 
 omit [DecidableEq V] in
-@[simp] theorem clauseVtx_inj {s s' : Slot φ} :
+@[simp] theorem clauseVtx_inj {s s' : Slot φ 3} :
     clauseVtx φ s = clauseVtx φ s' ↔ s = s' := by simp [clauseVtx]
 
 omit [DecidableEq V] in
-@[simp] theorem circVtx_ne_clauseVtx {s s' : Slot φ} {b : Bool} :
+@[simp] theorem circVtx_ne_clauseVtx {s s' : Slot φ 3} {b : Bool} :
     circVtx φ s b ≠ clauseVtx φ s' := by simp [circVtx, clauseVtx]
 
 omit [DecidableEq V] in
-@[simp] theorem clauseVtx_ne_circVtx {s s' : Slot φ} {b : Bool} :
+@[simp] theorem clauseVtx_ne_circVtx {s s' : Slot φ 3} {b : Bool} :
     clauseVtx φ s' ≠ circVtx φ s b := by simp [circVtx, clauseVtx]
 
 /-- The circuit of variable `u`: its slots chained cyclically, the `false`
@@ -89,35 +89,35 @@ vertex of each joined to the `true` vertex of the next. A variable with a single
 slot gives a single entry, which duplicates that slot's own pair — harmless,
 `ofEdgeList` collapsing it. -/
 def linkBlock (φ : CNF V) (u : V) : List (VcVtx φ × VcVtx φ) :=
-  List.ofFn fun i : Fin (slotsOf φ u).length ↦
-    (circVtx φ ((slotsOf φ u)[i.1]'i.isLt) false,
-      circVtx φ ((slotsOf φ u)[(finRotate _ i).1]'(finRotate _ i).isLt) true)
+  List.ofFn fun i : Fin (slotsOf φ 3 u).length ↦
+    (circVtx φ ((slotsOf φ 3 u)[i.1]'i.isLt) false,
+      circVtx φ ((slotsOf φ 3 u)[(finRotate _ i).1]'(finRotate _ i).isLt) true)
 
 /-- The edges of the gadget, in four families: a slot's two polarities, the
 circuits, the clause triangles, and the connection edges. -/
 def vcEdges (φ : CNF V) : List (VcVtx φ × VcVtx φ) :=
-  (allSlots φ).map (fun s ↦ (circVtx φ s true, circVtx φ s false)) ++
-  ((slotKeys φ).flatMap (linkBlock φ) ++
-  ((allSlots φ).map (fun s ↦ (clauseVtx φ s, clauseVtx φ (s.1, finRotate 3 s.2))) ++
-    (allSlots φ).map (fun s ↦ (circVtx φ s (slotPol φ s), clauseVtx φ s))))
+  (allSlots φ 3).map (fun s ↦ (circVtx φ s true, circVtx φ s false)) ++
+  ((slotKeys φ 3).flatMap (linkBlock φ) ++
+  ((allSlots φ 3).map (fun s ↦ (clauseVtx φ s, clauseVtx φ (s.1, finRotate 3 s.2))) ++
+    (allSlots φ 3).map (fun s ↦ (circVtx φ s (slotPol φ s), clauseVtx φ s))))
 
-theorem mem_vcEdges_slot (s : Slot φ) :
+theorem mem_vcEdges_slot (s : Slot φ 3) :
     (circVtx φ s true, circVtx φ s false) ∈ vcEdges φ :=
   List.mem_append_left _ (List.mem_map_of_mem (mem_allSlots s))
 
-theorem mem_vcEdges_link {u : V} (hu : u ∈ slotKeys φ)
-    (i : Fin (slotsOf φ u).length) :
-    (circVtx φ ((slotsOf φ u)[i.1]'i.isLt) false,
-      circVtx φ ((slotsOf φ u)[(finRotate _ i).1]'(finRotate _ i).isLt) true) ∈ vcEdges φ :=
+theorem mem_vcEdges_link {u : V} (hu : u ∈ slotKeys φ 3)
+    (i : Fin (slotsOf φ 3 u).length) :
+    (circVtx φ ((slotsOf φ 3 u)[i.1]'i.isLt) false,
+      circVtx φ ((slotsOf φ 3 u)[(finRotate _ i).1]'(finRotate _ i).isLt) true) ∈ vcEdges φ :=
   List.mem_append_right _ (List.mem_append_left _
     (List.mem_flatMap.mpr ⟨u, hu, List.mem_ofFn.mpr ⟨i, rfl⟩⟩))
 
-theorem mem_vcEdges_triangle (s : Slot φ) :
+theorem mem_vcEdges_triangle (s : Slot φ 3) :
     (clauseVtx φ s, clauseVtx φ (s.1, finRotate 3 s.2)) ∈ vcEdges φ :=
   List.mem_append_right _ (List.mem_append_right _
     (List.mem_append_left _ (List.mem_map_of_mem (mem_allSlots s))))
 
-theorem mem_vcEdges_conn (s : Slot φ) :
+theorem mem_vcEdges_conn (s : Slot φ 3) :
     (circVtx φ s (slotPol φ s), clauseVtx φ s) ∈ vcEdges φ :=
   List.mem_append_right _ (List.mem_append_right _
     (List.mem_append_right _ (List.mem_map_of_mem (mem_allSlots s))))
@@ -125,12 +125,12 @@ theorem mem_vcEdges_conn (s : Slot φ) :
 /-- Checking a property of every edge means checking it of the four families.
 The interface the cover construction uses; nothing else unfolds `vcEdges`. -/
 theorem forall_mem_vcEdges {P : VcVtx φ × VcVtx φ → Prop}
-    (h₁ : ∀ s : Slot φ, P (circVtx φ s true, circVtx φ s false))
-    (h₂ : ∀ u ∈ slotKeys φ, ∀ i : Fin (slotsOf φ u).length,
-      P (circVtx φ ((slotsOf φ u)[i.1]'i.isLt) false,
-        circVtx φ ((slotsOf φ u)[(finRotate _ i).1]'(finRotate _ i).isLt) true))
-    (h₃ : ∀ s : Slot φ, P (clauseVtx φ s, clauseVtx φ (s.1, finRotate 3 s.2)))
-    (h₄ : ∀ s : Slot φ, P (circVtx φ s (slotPol φ s), clauseVtx φ s)) :
+    (h₁ : ∀ s : Slot φ 3, P (circVtx φ s true, circVtx φ s false))
+    (h₂ : ∀ u ∈ slotKeys φ 3, ∀ i : Fin (slotsOf φ 3 u).length,
+      P (circVtx φ ((slotsOf φ 3 u)[i.1]'i.isLt) false,
+        circVtx φ ((slotsOf φ 3 u)[(finRotate _ i).1]'(finRotate _ i).isLt) true))
+    (h₃ : ∀ s : Slot φ 3, P (clauseVtx φ s, clauseVtx φ (s.1, finRotate 3 s.2)))
+    (h₄ : ∀ s : Slot φ 3, P (circVtx φ s (slotPol φ s), clauseVtx φ s)) :
     ∀ p ∈ vcEdges φ, P p := by
   intro p hp
   simp only [vcEdges, List.mem_append, List.mem_map, List.mem_flatMap, linkBlock,
@@ -168,12 +168,12 @@ theorem vcVtx_cases (v : VcVtx φ) :
 
 omit [DecidableEq V] in
 private theorem countP_slotFamily_le (v : VcVtx φ) :
-    ((allSlots φ).map fun s ↦ (circVtx φ s true, circVtx φ s false)).countP
+    ((allSlots φ 3).map fun s ↦ (circVtx φ s true, circVtx φ s false)).countP
       (fun p ↦ decide (p.1 = v ∨ p.2 = v)) ≤ 1 := by
   rw [List.countP_map]
-  refine countP_le_one_of_unique (nodup_allSlots φ) fun a _ b _ ha hb ↦ ?_
+  refine countP_le_one_of_unique (nodup_allSlots φ 3) fun a _ b _ ha hb ↦ ?_
   simp only [Function.comp_apply, decide_eq_true_eq] at ha hb
-  have key : ∀ c : Slot φ, (circVtx φ c true = v ∨ circVtx φ c false = v) →
+  have key : ∀ c : Slot φ 3, (circVtx φ c true = v ∨ circVtx φ c false = v) →
       ∃ x, v = Sum.inl (c, x) :=
     fun c h ↦ h.elim (fun h ↦ ⟨true, h.symm⟩) fun h ↦ ⟨false, h.symm⟩
   obtain ⟨x, hx⟩ := key a ha
@@ -182,10 +182,10 @@ private theorem countP_slotFamily_le (v : VcVtx φ) :
 
 omit [DecidableEq V] in
 private theorem countP_connFamily_le (v : VcVtx φ) :
-    ((allSlots φ).map fun s ↦ (circVtx φ s (slotPol φ s), clauseVtx φ s)).countP
+    ((allSlots φ 3).map fun s ↦ (circVtx φ s (slotPol φ s), clauseVtx φ s)).countP
       (fun p ↦ decide (p.1 = v ∨ p.2 = v)) ≤ 1 := by
   rw [List.countP_map]
-  refine countP_le_one_of_unique (nodup_allSlots φ) fun a _ b _ ha hb ↦ ?_
+  refine countP_le_one_of_unique (nodup_allSlots φ 3) fun a _ b _ ha hb ↦ ?_
   simp only [Function.comp_apply, decide_eq_true_eq] at ha hb
   rcases ha with ha | ha <;> rcases hb with hb | hb
   · exact (circVtx_inj.mp (ha.trans hb.symm)).1
@@ -198,9 +198,9 @@ private theorem countP_linkBlock_le_one (u : V) (v : VcVtx φ) :
   rw [linkBlock, List.ofFn_eq_map, List.countP_map]
   refine countP_le_one_of_unique (List.nodup_finRange _) fun i _ j _ hi hj ↦ ?_
   simp only [Function.comp_apply, decide_eq_true_eq] at hi hj
-  have hget : ∀ {a b : Fin (slotsOf φ u).length},
-      (slotsOf φ u)[a.1]'a.isLt = (slotsOf φ u)[b.1]'b.isLt → a = b :=
-    fun h ↦ Fin.ext ((nodup_slotsOf φ u).getElem_inj_iff.mp h)
+  have hget : ∀ {a b : Fin (slotsOf φ 3 u).length},
+      (slotsOf φ 3 u)[a.1]'a.isLt = (slotsOf φ 3 u)[b.1]'b.isLt → a = b :=
+    fun h ↦ Fin.ext ((nodup_slotsOf φ 3 u).getElem_inj_iff.mp h)
   rcases hi with hi | hi <;> rcases hj with hj | hj
   · exact hget (circVtx_inj.mp (hi.trans hj.symm)).1
   · exact absurd (circVtx_inj.mp (hi.trans hj.symm)).2 (by simp)
@@ -208,7 +208,7 @@ private theorem countP_linkBlock_le_one (u : V) (v : VcVtx φ) :
   · exact (finRotate _).injective (hget (circVtx_inj.mp (hi.trans hj.symm)).1)
 
 private theorem countP_linkBlock_eq_zero {u : V} {v : VcVtx φ}
-    (h : ∀ s ∈ slotsOf φ u, ∀ b, circVtx φ s b ≠ v) :
+    (h : ∀ s ∈ slotsOf φ 3 u, ∀ b, circVtx φ s b ≠ v) :
     (linkBlock φ u).countP (fun p ↦ decide (p.1 = v ∨ p.2 = v)) = 0 := by
   refine List.countP_eq_zero.mpr fun p hp ↦ ?_
   obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hp
@@ -216,12 +216,12 @@ private theorem countP_linkBlock_eq_zero {u : V} {v : VcVtx φ}
   exact ⟨h _ (List.getElem_mem _) false, h _ (List.getElem_mem _) true⟩
 
 private theorem countP_linkFamily_le (v : VcVtx φ) :
-    ((slotKeys φ).flatMap (linkBlock φ)).countP
+    ((slotKeys φ 3).flatMap (linkBlock φ)).countP
       (fun p ↦ decide (p.1 = v ∨ p.2 = v)) ≤ 1 := by
   rw [countP_flatMap]
   have hsum_zero : ∀ w : VcVtx φ,
-      (∀ u : V, ∀ s ∈ slotsOf φ u, ∀ b, circVtx φ s b ≠ w) →
-      ((slotKeys φ).map fun u ↦
+      (∀ u : V, ∀ s ∈ slotsOf φ 3 u, ∀ b, circVtx φ s b ≠ w) →
+      ((slotKeys φ 3).map fun u ↦
         (linkBlock φ u).countP (fun p ↦ decide (p.1 = w ∨ p.2 = w))).sum = 0 := by
     intro w hw
     refine List.sum_eq_zero fun n hn ↦ ?_
@@ -236,7 +236,7 @@ private theorem countP_linkFamily_le (v : VcVtx φ) :
         exact absurd hs (by simp)
       omega
     | some u₀ =>
-      refine sum_map_le_of_eq_zero (nodup_slotKeys φ)
+      refine sum_map_le_of_eq_zero (nodup_slotKeys φ 3)
         (countP_linkBlock_le_one u₀ (circVtx φ s₀ b₀)) fun u _ hne ↦ ?_
       refine countP_linkBlock_eq_zero fun s hs b hb ↦ ?_
       obtain rfl : s = s₀ := (circVtx_inj.mp hb).1
@@ -247,7 +247,7 @@ private theorem countP_linkFamily_le (v : VcVtx φ) :
 
 omit [DecidableEq V] in
 private theorem countP_triangleFamily_le (v : VcVtx φ) :
-    ((allSlots φ).map fun s ↦ (clauseVtx φ s, clauseVtx φ (s.1, finRotate 3 s.2))).countP
+    ((allSlots φ 3).map fun s ↦ (clauseVtx φ s, clauseVtx φ (s.1, finRotate 3 s.2))).countP
       (fun p ↦ decide (p.1 = v ∨ p.2 = v)) ≤ 2 := by
   rw [List.countP_map]
   rcases vcVtx_cases v with ⟨s₀, b₀, rfl⟩ | ⟨s₀, rfl⟩
@@ -255,9 +255,9 @@ private theorem countP_triangleFamily_le (v : VcVtx φ) :
     · exact Nat.zero_le 2
     simp only [Function.comp_apply, decide_eq_true_eq, not_or]
     exact ⟨clauseVtx_ne_circVtx, clauseVtx_ne_circVtx⟩
-  · have hlen : ([s₀, (s₀.1, (finRotate 3).symm s₀.2)] : List (Slot φ)).length = 2 := rfl
+  · have hlen : ([s₀, (s₀.1, (finRotate 3).symm s₀.2)] : List (Slot φ 3)).length = 2 := rfl
     rw [← hlen]
-    refine countP_le_of_nodup (nodup_allSlots φ) fun a _ ha ↦ ?_
+    refine countP_le_of_nodup (nodup_allSlots φ 3) fun a _ ha ↦ ?_
     simp only [Function.comp_apply, decide_eq_true_eq] at ha
     rcases ha with ha | ha
     · exact List.mem_cons.mpr (Or.inl (clauseVtx_inj.mp ha))
@@ -271,13 +271,13 @@ private theorem countP_triangleFamily_le (v : VcVtx φ) :
 theorem degree_vcGraph_le (φ : CNF V) (v : VcVtx φ) : (vcGraph φ).degree v ≤ 3 := by
   refine le_trans (degree_ofEdgeList_le _ v) ?_
   have hsplit : (vcEdges φ).countP (fun p ↦ decide (p.1 = v ∨ p.2 = v)) =
-      ((allSlots φ).map fun s ↦ (circVtx φ s true, circVtx φ s false)).countP
+      ((allSlots φ 3).map fun s ↦ (circVtx φ s true, circVtx φ s false)).countP
           (fun p ↦ decide (p.1 = v ∨ p.2 = v)) +
-        (((slotKeys φ).flatMap (linkBlock φ)).countP (fun p ↦ decide (p.1 = v ∨ p.2 = v)) +
-          (((allSlots φ).map fun s ↦
+        (((slotKeys φ 3).flatMap (linkBlock φ)).countP (fun p ↦ decide (p.1 = v ∨ p.2 = v)) +
+          (((allSlots φ 3).map fun s ↦
               (clauseVtx φ s, clauseVtx φ (s.1, finRotate 3 s.2))).countP
                 (fun p ↦ decide (p.1 = v ∨ p.2 = v)) +
-            ((allSlots φ).map fun s ↦ (circVtx φ s (slotPol φ s), clauseVtx φ s)).countP
+            ((allSlots φ 3).map fun s ↦ (circVtx φ s (slotPol φ s), clauseVtx φ s)).countP
               (fun p ↦ decide (p.1 = v ∨ p.2 = v)))) := by
     rw [vcEdges, List.countP_append, List.countP_append, List.countP_append]
   rw [hsplit]
@@ -287,7 +287,7 @@ theorem degree_vcGraph_le (φ : CNF V) (v : VcVtx φ) : (vcGraph φ).degree v �
   have h₄ := countP_connFamily_le v
   -- a circuit vertex is missed by the triangles, a clause vertex by the first two
   rcases vcVtx_cases v with ⟨s₀, b₀, rfl⟩ | ⟨s₀, rfl⟩
-  · have h₃' : ((allSlots φ).map fun s ↦
+  · have h₃' : ((allSlots φ 3).map fun s ↦
         (clauseVtx φ s, clauseVtx φ (s.1, finRotate 3 s.2))).countP
           (fun p ↦ decide (p.1 = circVtx φ s₀ b₀ ∨ p.2 = circVtx φ s₀ b₀)) = 0 := by
       rw [List.countP_map]
@@ -295,13 +295,13 @@ theorem degree_vcGraph_le (φ : CNF V) (v : VcVtx φ) : (vcGraph φ).degree v �
       simp only [Function.comp_apply, decide_eq_true_eq, not_or]
       exact ⟨clauseVtx_ne_circVtx, clauseVtx_ne_circVtx⟩
     omega
-  · have h₁' : ((allSlots φ).map fun s ↦ (circVtx φ s true, circVtx φ s false)).countP
+  · have h₁' : ((allSlots φ 3).map fun s ↦ (circVtx φ s true, circVtx φ s false)).countP
         (fun p ↦ decide (p.1 = clauseVtx φ s₀ ∨ p.2 = clauseVtx φ s₀)) = 0 := by
       rw [List.countP_map]
       refine List.countP_eq_zero.mpr fun a _ ↦ ?_
       simp only [Function.comp_apply, decide_eq_true_eq, not_or]
       exact ⟨circVtx_ne_clauseVtx, circVtx_ne_clauseVtx⟩
-    have h₂' : ((slotKeys φ).flatMap (linkBlock φ)).countP
+    have h₂' : ((slotKeys φ 3).flatMap (linkBlock φ)).countP
         (fun p ↦ decide (p.1 = clauseVtx φ s₀ ∨ p.2 = clauseVtx φ s₀)) = 0 := by
       rw [countP_flatMap]
       refine List.sum_eq_zero fun n hn ↦ ?_
@@ -319,20 +319,20 @@ least `5p` covered, with equality forcing exactly one out of every part. -/
 
 /-- The part a vertex belongs to: its slot's circuit pair, or its clause's
 triangle. -/
-def part (φ : CNF V) : VcVtx φ → Slot φ ⊕ Fin φ.length
+def part (φ : CNF V) : VcVtx φ → Slot φ 3 ⊕ Fin φ.length
   | Sum.inl (s, _) => Sum.inl s
   | Sum.inr s => Sum.inr s.1
 
 omit [DecidableEq V] in
-@[simp] theorem part_circVtx (s : Slot φ) (b : Bool) :
+@[simp] theorem part_circVtx (s : Slot φ 3) (b : Bool) :
     part φ (circVtx φ s b) = Sum.inl s := rfl
 
 omit [DecidableEq V] in
-@[simp] theorem part_clauseVtx (s : Slot φ) :
+@[simp] theorem part_clauseVtx (s : Slot φ 3) :
     part φ (clauseVtx φ s) = Sum.inr s.1 := rfl
 
 omit [DecidableEq V] in
-theorem eq_circVtx_of_part {v : VcVtx φ} {s : Slot φ} (h : part φ v = Sum.inl s) :
+theorem eq_circVtx_of_part {v : VcVtx φ} {s : Slot φ 3} (h : part φ v = Sum.inl s) :
     ∃ b, v = circVtx φ s b := by
   rcases vcVtx_cases v with ⟨s', b, rfl⟩ | ⟨s', rfl⟩
   · rw [part_circVtx] at h
@@ -343,7 +343,7 @@ theorem eq_circVtx_of_part {v : VcVtx φ} {s : Slot φ} (h : part φ v = Sum.inl
 
 omit [DecidableEq V] in
 theorem eq_clauseVtx_of_part {v : VcVtx φ} {i : Fin φ.length} (h : part φ v = Sum.inr i) :
-    ∃ s : Slot φ, s.1 = i ∧ v = clauseVtx φ s := by
+    ∃ s : Slot φ 3, s.1 = i ∧ v = clauseVtx φ s := by
   rcases vcVtx_cases v with ⟨s, b, rfl⟩ | ⟨s, rfl⟩
   · rw [part_circVtx] at h
     exact absurd h (by simp)
@@ -397,7 +397,7 @@ theorem card_vcVtx (φ : CNF V) : Fintype.card (VcVtx φ) = 9 * φ.length := by
 
 omit [DecidableEq V] in
 theorem card_parts (φ : CNF V) :
-    Fintype.card (Slot φ ⊕ Fin φ.length) = 4 * φ.length := by
+    Fintype.card (Slot φ 3 ⊕ Fin φ.length) = 4 * φ.length := by
   simp only [Fintype.card_sum, Fintype.card_prod, Fintype.card_fin]
   omega
 
@@ -416,7 +416,7 @@ theorem card_sdiff_le (hS : (vcGraph φ).IsVertexCover ↑S) :
     (Finset.univ \ S).card ≤ 4 * φ.length := by
   calc (Finset.univ \ S).card = ((Finset.univ \ S).image (part φ)).card :=
         (Finset.card_image_of_injOn (part_injOn hS)).symm
-    _ ≤ Fintype.card (Slot φ ⊕ Fin φ.length) := Finset.card_le_univ _
+    _ ≤ Fintype.card (Slot φ 3 ⊕ Fin φ.length) := Finset.card_le_univ _
     _ = 4 * φ.length := card_parts φ
 
 /-- **Every cover has at least `5p` vertices** — whatever the formula looks
@@ -432,7 +432,7 @@ theorem le_card_of_isVertexCover (hS : (vcGraph φ).IsVertexCover ↑S) :
 
 /-- A cover of exactly `5p` vertices leaves *some* vertex of every part out. -/
 theorem exists_notMem_part (hS : (vcGraph φ).IsVertexCover ↑S)
-    (hcard : S.card ≤ 5 * φ.length) (q : Slot φ ⊕ Fin φ.length) :
+    (hcard : S.card ≤ 5 * φ.length) (q : Slot φ 3 ⊕ Fin φ.length) :
     ∃ v, part φ v = q ∧ v ∉ S := by
   have h1 : (Finset.univ \ S).card + S.card = Fintype.card (VcVtx φ) := by
     rw [Finset.card_sdiff_add_card_eq_card (Finset.subset_univ S), Finset.card_univ]
@@ -455,11 +455,11 @@ value to agree across all the slots of a variable, and the triangle vertex left
 out of each clause forces that clause's literal true. -/
 
 /-- The polarity a cover keeps at a slot. -/
-def coverPol (φ : CNF V) (S : Finset (VcVtx φ)) (s : Slot φ) : Bool :=
+def coverPol (φ : CNF V) (S : Finset (VcVtx φ)) (s : Slot φ 3) : Bool :=
   decide (circVtx φ s true ∈ S)
 
 theorem mem_iff_coverPol (hS : (vcGraph φ).IsVertexCover ↑S)
-    (hcard : S.card ≤ 5 * φ.length) (s : Slot φ) (b : Bool) :
+    (hcard : S.card ≤ 5 * φ.length) (s : Slot φ 3) (b : Bool) :
     circVtx φ s b ∈ S ↔ b = coverPol φ S s := by
   obtain ⟨v, hv, hvS⟩ := exists_notMem_part hS hcard (Sum.inl s)
   obtain ⟨b₀, rfl⟩ := eq_circVtx_of_part hv
@@ -485,10 +485,10 @@ theorem mem_iff_coverPol (hS : (vcGraph φ).IsVertexCover ↑S)
 slot of one variable. Truth propagates one step around the circuit, and
 `eq_of_finRotate_closed` carries it the rest of the way. -/
 theorem coverPol_congr (hS : (vcGraph φ).IsVertexCover ↑S)
-    (hcard : S.card ≤ 5 * φ.length) {u : V} (hu : u ∈ slotKeys φ)
-    (i j : Fin (slotsOf φ u).length) :
-    coverPol φ S ((slotsOf φ u)[i.1]'i.isLt) = coverPol φ S ((slotsOf φ u)[j.1]'j.isLt) := by
-  refine eq_of_finRotate_closed (fun k ↦ coverPol φ S ((slotsOf φ u)[k.1]'k.isLt)) ?_ i j
+    (hcard : S.card ≤ 5 * φ.length) {u : V} (hu : u ∈ slotKeys φ 3)
+    (i j : Fin (slotsOf φ 3 u).length) :
+    coverPol φ S ((slotsOf φ 3 u)[i.1]'i.isLt) = coverPol φ S ((slotsOf φ 3 u)[j.1]'j.isLt) := by
+  refine eq_of_finRotate_closed (fun k ↦ coverPol φ S ((slotsOf φ 3 u)[k.1]'k.isLt)) ?_ i j
   intro k hk
   have hedge := mem_or_mem_of_isVertexCover hS (mem_vcEdges_link hu k) (by simp)
   simp only [Finset.mem_coe] at hedge
@@ -501,14 +501,14 @@ theorem coverPol_congr (hS : (vcGraph φ).IsVertexCover ↑S)
 /-- The assignment a cover determines: each variable takes the polarity its
 circuit keeps. -/
 def assignOf (φ : CNF V) (S : Finset (VcVtx φ)) (u : V) : Bool :=
-  if h : 0 < (slotsOf φ u).length then coverPol φ S ((slotsOf φ u)[0]'h) else false
+  if h : 0 < (slotsOf φ 3 u).length then coverPol φ S ((slotsOf φ 3 u)[0]'h) else false
 
 theorem coverPol_eq_assignOf (hS : (vcGraph φ).IsVertexCover ↑S)
-    (hcard : S.card ≤ 5 * φ.length) {s : Slot φ} {u : V} (hsu : slotVar? φ s = some u) :
+    (hcard : S.card ≤ 5 * φ.length) {s : Slot φ 3} {u : V} (hsu : slotVar? φ s = some u) :
     coverPol φ S s = assignOf φ S u := by
-  have hmem : s ∈ slotsOf φ u := mem_slotsOf.mpr hsu
+  have hmem : s ∈ slotsOf φ 3 u := mem_slotsOf.mpr hsu
   obtain ⟨k, hk, hks⟩ := List.getElem_of_mem hmem
-  have hpos : 0 < (slotsOf φ u).length := by omega
+  have hpos : 0 < (slotsOf φ 3 u).length := by omega
   rw [assignOf, dif_pos hpos, ← hks]
   exact coverPol_congr hS hcard (mem_slotKeys_of_slotVar? hsu) ⟨k, hk⟩ ⟨0, hpos⟩
 
@@ -517,12 +517,12 @@ theorem coverPol_eq_assignOf (hS : (vcGraph φ).IsVertexCover ↑S)
 /-- The cover threshold: `5` per clause, or one less — below the graph's cover
 number, hence unreachable — on the inputs the construction is not built for. -/
 def vcThreshold (φ : CNF V) : ℕ :=
-  if WidthsOk φ then 5 * φ.length else 5 * φ.length - 1
+  if WidthsOk φ 3 then 5 * φ.length else 5 * φ.length - 1
 
 /-! ## Correctness -/
 
 /-- **From a cover to a satisfying assignment.** -/
-theorem sat_assignOf (hw : WidthsOk φ) (hS : (vcGraph φ).IsVertexCover ↑S)
+theorem sat_assignOf (hw : WidthsOk φ 3) (hS : (vcGraph φ).IsVertexCover ↑S)
     (hcard : S.card ≤ 5 * φ.length) : φ.Sat (assignOf φ S) := by
   intro c hc
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hc
@@ -532,17 +532,17 @@ theorem sat_assignOf (hw : WidthsOk φ) (hS : (vcGraph φ).IsVertexCover ↑S)
   subst hsi
   -- its connection edge must be covered on the circuit side
   have hconn := mem_or_mem_of_isVertexCover hS
-    (mem_vcEdges_conn ((⟨i, hi⟩, s₂) : Slot φ)) (by simp)
+    (mem_vcEdges_conn ((⟨i, hi⟩, s₂) : Slot φ 3)) (by simp)
   simp only [Finset.mem_coe] at hconn
-  have hcirc : circVtx φ ((⟨i, hi⟩, s₂) : Slot φ)
-      (slotPol φ ((⟨i, hi⟩, s₂) : Slot φ)) ∈ S := hconn.resolve_right hvS
+  have hcirc : circVtx φ ((⟨i, hi⟩, s₂) : Slot φ 3)
+      (slotPol φ ((⟨i, hi⟩, s₂) : Slot φ 3)) ∈ S := hconn.resolve_right hvS
   rw [mem_iff_coverPol hS hcard] at hcirc
   -- so the slot's literal holds
   have hpos : 0 < (φ[i]'hi).length := (hw _ (List.getElem_mem hi)).1
-  obtain ⟨l, hl, hlmem⟩ := exists_slotLit? (s := ((⟨i, hi⟩, s₂) : Slot φ)) hpos
-  have hvar : slotVar? φ ((⟨i, hi⟩, s₂) : Slot φ) = some l.var := by
+  obtain ⟨l, hl, hlmem⟩ := exists_slotLit? (s := ((⟨i, hi⟩, s₂) : Slot φ 3)) hpos
+  have hvar : slotVar? φ ((⟨i, hi⟩, s₂) : Slot φ 3) = some l.var := by
     rw [slotVar?, hl]; rfl
-  have hholds : SlotHolds φ (assignOf φ S) ((⟨i, hi⟩, s₂) : Slot φ) := by
+  have hholds : SlotHolds φ (assignOf φ S) ((⟨i, hi⟩, s₂) : Slot φ 3) := by
     rw [SlotHolds, slotVal, hvar]
     simp only [Option.map_some, Option.getD_some]
     rw [← coverPol_eq_assignOf hS hcard hvar]
@@ -552,20 +552,20 @@ theorem sat_assignOf (hw : WidthsOk φ) (hS : (vcGraph φ).IsVertexCover ↑S)
 /-- **From a satisfying assignment to a cover** of exactly `5p` vertices: keep,
 of each slot, the circuit vertex matching the assignment, and, of each clause
 triangle, all but one vertex whose literal the assignment makes true. -/
-theorem exists_cover_of_sat (hw : WidthsOk φ) {σ : V → Bool} (hσ : φ.Sat σ) :
+theorem exists_cover_of_sat (hw : WidthsOk φ 3) {σ : V → Bool} (hσ : φ.Sat σ) :
     ∃ S : Finset (VcVtx φ), (vcGraph φ).IsVertexCover ↑S ∧ S.card ≤ 5 * φ.length := by
   have hpick : ∀ i : Fin φ.length, ∃ t : Fin 3, SlotHolds φ σ (i, t) := fun i ↦
     exists_slotHolds_of_sat (hw _ (List.getElem_mem i.isLt)).2 (hσ _ (List.getElem_mem i.isLt))
   choose pick hpick using hpick
   classical
-  refine ⟨(Finset.univ.image fun s : Slot φ ↦ circVtx φ s (slotVal φ σ s)) ∪
-    ((Finset.univ.filter fun s : Slot φ ↦ ¬(s.2 = pick s.1)).image (clauseVtx φ)), ?_, ?_⟩
+  refine ⟨(Finset.univ.image fun s : Slot φ 3 ↦ circVtx φ s (slotVal φ σ s)) ∪
+    ((Finset.univ.filter fun s : Slot φ 3 ↦ ¬(s.2 = pick s.1)).image (clauseVtx φ)), ?_, ?_⟩
   · -- a cover: four families to check
     refine isVertexCover_ofEdgeList (forall_mem_vcEdges ?_ ?_ ?_ ?_)
     · intro s
-      have hmem : ∀ s' : Slot φ, circVtx φ s' (slotVal φ σ s') ∈
-          ((Finset.univ.image fun s : Slot φ ↦ circVtx φ s (slotVal φ σ s)) ∪
-            ((Finset.univ.filter fun s : Slot φ ↦ ¬(s.2 = pick s.1)).image (clauseVtx φ)) :
+      have hmem : ∀ s' : Slot φ 3, circVtx φ s' (slotVal φ σ s') ∈
+          ((Finset.univ.image fun s : Slot φ 3 ↦ circVtx φ s (slotVal φ σ s)) ∪
+            ((Finset.univ.filter fun s : Slot φ 3 ↦ ¬(s.2 = pick s.1)).image (clauseVtx φ)) :
               Finset (VcVtx φ)) :=
         fun s' ↦ Finset.mem_union_left _ (Finset.mem_image_of_mem _ (Finset.mem_univ s'))
       cases hb : slotVal φ σ s
@@ -576,28 +576,28 @@ theorem exists_cover_of_sat (hw : WidthsOk φ) {σ : V → Bool} (hσ : φ.Sat �
         rw [← hb]
         exact hmem s
     · intro u hu i
-      have hval : slotVal φ σ ((slotsOf φ u)[i.1]'i.isLt)
-          = slotVal φ σ ((slotsOf φ u)[(finRotate _ i).1]'(finRotate _ i).isLt) :=
+      have hval : slotVal φ σ ((slotsOf φ 3 u)[i.1]'i.isLt)
+          = slotVal φ σ ((slotsOf φ 3 u)[(finRotate _ i).1]'(finRotate _ i).isLt) :=
         slotVal_congr ((mem_slotsOf.mp (List.getElem_mem _)).trans
           (mem_slotsOf.mp (List.getElem_mem _)).symm)
-      have hmem : ∀ s : Slot φ, circVtx φ s (slotVal φ σ s) ∈
-          ((Finset.univ.image fun s : Slot φ ↦ circVtx φ s (slotVal φ σ s)) ∪
-            ((Finset.univ.filter fun s : Slot φ ↦ ¬(s.2 = pick s.1)).image (clauseVtx φ)) :
+      have hmem : ∀ s : Slot φ 3, circVtx φ s (slotVal φ σ s) ∈
+          ((Finset.univ.image fun s : Slot φ 3 ↦ circVtx φ s (slotVal φ σ s)) ∪
+            ((Finset.univ.filter fun s : Slot φ 3 ↦ ¬(s.2 = pick s.1)).image (clauseVtx φ)) :
               Finset (VcVtx φ)) :=
         fun s ↦ Finset.mem_union_left _ (Finset.mem_image_of_mem _ (Finset.mem_univ s))
-      cases hb : slotVal φ σ ((slotsOf φ u)[i.1]'i.isLt)
+      cases hb : slotVal φ σ ((slotsOf φ 3 u)[i.1]'i.isLt)
       · refine Or.inl (Finset.mem_coe.mpr ?_)
         rw [← hb]
         exact hmem _
       · refine Or.inr (Finset.mem_coe.mpr ?_)
-        have h2 : slotVal φ σ ((slotsOf φ u)[(finRotate _ i).1]'(finRotate _ i).isLt) = true :=
+        have h2 : slotVal φ σ ((slotsOf φ 3 u)[(finRotate _ i).1]'(finRotate _ i).isLt) = true :=
           hval ▸ hb
         rw [← h2]
         exact hmem _
     · intro s
-      have hmem : ∀ s' : Slot φ, ¬(s'.2 = pick s'.1) → clauseVtx φ s' ∈
-          ((Finset.univ.image fun s : Slot φ ↦ circVtx φ s (slotVal φ σ s)) ∪
-            ((Finset.univ.filter fun s : Slot φ ↦ ¬(s.2 = pick s.1)).image (clauseVtx φ)) :
+      have hmem : ∀ s' : Slot φ 3, ¬(s'.2 = pick s'.1) → clauseVtx φ s' ∈
+          ((Finset.univ.image fun s : Slot φ 3 ↦ circVtx φ s (slotVal φ σ s)) ∪
+            ((Finset.univ.filter fun s : Slot φ 3 ↦ ¬(s.2 = pick s.1)).image (clauseVtx φ)) :
               Finset (VcVtx φ)) :=
         fun s' h ↦ Finset.mem_union_right _
           (Finset.mem_image_of_mem _ (Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩))
@@ -618,20 +618,20 @@ theorem exists_cover_of_sat (hw : WidthsOk φ) {σ : V → Bool} (hσ : φ.Sat �
       · exact Or.inr (Finset.mem_coe.mpr (Finset.mem_union_right _
           (Finset.mem_image_of_mem _ (Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩))))
   · -- the size: one circuit vertex per slot and two triangle vertices per clause
-    have hdisj : Disjoint (Finset.univ.image fun s : Slot φ ↦ circVtx φ s (slotVal φ σ s))
-        ((Finset.univ.filter fun s : Slot φ ↦ ¬(s.2 = pick s.1)).image (clauseVtx φ)) := by
+    have hdisj : Disjoint (Finset.univ.image fun s : Slot φ 3 ↦ circVtx φ s (slotVal φ σ s))
+        ((Finset.univ.filter fun s : Slot φ 3 ↦ ¬(s.2 = pick s.1)).image (clauseVtx φ)) := by
       refine Finset.disjoint_left.mpr fun v hv hv' ↦ ?_
       obtain ⟨s, -, rfl⟩ := Finset.mem_image.mp hv
       obtain ⟨s', -, hc⟩ := Finset.mem_image.mp hv'
       exact circVtx_ne_clauseVtx hc.symm
-    have hinj₁ : Function.Injective fun s : Slot φ ↦ circVtx φ s (slotVal φ σ s) :=
+    have hinj₁ : Function.Injective fun s : Slot φ 3 ↦ circVtx φ s (slotVal φ σ s) :=
       fun a b h ↦ (circVtx_inj.mp h).1
-    have hslots : (Finset.univ : Finset (Slot φ)).card = 3 * φ.length := by
+    have hslots : (Finset.univ : Finset (Slot φ 3)).card = 3 * φ.length := by
       rw [Finset.card_univ]
       simp only [Fintype.card_prod, Fintype.card_fin]
       omega
-    have hpickcard : (Finset.univ.filter fun s : Slot φ ↦ s.2 = pick s.1).card = φ.length := by
-      have himg : (Finset.univ.filter fun s : Slot φ ↦ s.2 = pick s.1)
+    have hpickcard : (Finset.univ.filter fun s : Slot φ 3 ↦ s.2 = pick s.1).card = φ.length := by
+      have himg : (Finset.univ.filter fun s : Slot φ 3 ↦ s.2 = pick s.1)
           = Finset.univ.image fun i : Fin φ.length ↦ (i, pick i) := by
         ext s
         simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image, Prod.ext_iff]
@@ -639,7 +639,7 @@ theorem exists_cover_of_sat (hw : WidthsOk φ) {σ : V → Bool} (hσ : φ.Sat �
       rw [himg, Finset.card_image_of_injective _ fun a b h ↦ congrArg Prod.fst h,
         Finset.card_univ, Fintype.card_fin]
     have hsplit := Finset.card_filter_add_card_filter_not
-      (s := (Finset.univ : Finset (Slot φ))) (fun s ↦ s.2 = pick s.1)
+      (s := (Finset.univ : Finset (Slot φ 3))) (fun s ↦ s.2 = pick s.1)
     rw [Finset.card_union_of_disjoint hdisj, Finset.card_image_of_injective _ hinj₁,
       Finset.card_image_of_injective _ (fun a b h ↦ clauseVtx_inj.mp h)]
     rw [hslots] at hsplit ⊢
@@ -653,7 +653,7 @@ theorem exists_vertexCover_vcGraph_iff (φ : CNF V) :
       (∀ c ∈ φ, c.length ≤ 3) ∧ φ.Satisfiable := by
   constructor
   · rintro ⟨S, hS, hcard⟩
-    by_cases hw : WidthsOk φ
+    by_cases hw : WidthsOk φ 3
     · rw [vcThreshold, if_pos hw] at hcard
       exact ⟨fun c hc ↦ (hw c hc).2, ⟨_, sat_assignOf hw hS hcard⟩⟩
     · exfalso
@@ -666,7 +666,7 @@ theorem exists_vertexCover_vcGraph_iff (φ : CNF V) :
           simp)
       omega
   · rintro ⟨h3, hsat⟩
-    have hw : WidthsOk φ := widthsOk_of_satisfiable h3 hsat
+    have hw : WidthsOk φ 3 := widthsOk_of_satisfiable h3 hsat
     obtain ⟨σ, hσ⟩ := hsat
     rw [vcThreshold, if_pos hw]
     exact exists_cover_of_sat hw hσ
