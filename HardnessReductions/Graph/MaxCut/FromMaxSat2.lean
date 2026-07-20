@@ -401,13 +401,57 @@ section Relabel
 
 variable [DecidableEq V]
 
-/-- The framework's variable index: positions in the split formula's variable
-list, plus `varSlot`'s dummy slot. -/
-def cutIndex (φ : CNF V) : ℕ := (cnfVars (splitCNF φ)).length + 1
+/-- The variable list behind the relabeling: the source's variables first,
+then the fresh block. *Structured*, not `cnfVars (splitCNF φ)` — the two list
+the same variables (up to slots the split never reads), but this order gives
+the fresh variable of clause `i` the position `n₀ + i` by *arithmetic*, which
+is what the certificate's program can compute; the split formula's own
+occurrence order interleaves the two families and would have to be replayed
+label by label. -/
+def cutVarList (φ : CNF V) : List (CutVar φ) :=
+  (cnfVars φ).map Sum.inl ++ (List.finRange φ.length).map Sum.inr
+
+/-- Every variable of the split formula is listed: a split literal's variable
+is a source literal's (which `cnfVars` lists) or a clause index (which the
+fresh block lists). -/
+theorem mem_cutVarList_of_mem_vars {u : CutVar φ} (hu : u ∈ (splitCNF φ).vars) :
+    u ∈ cutVarList φ := by
+  obtain ⟨c, hc, l, hl, rfl⟩ := hu
+  rw [splitCNF, List.mem_flatMap] at hc
+  obtain ⟨i, -, hci⟩ := hc
+  rw [cutVarList, List.mem_append, List.mem_map]
+  have hfresh : ∀ b : Bool, (freshLit φ i b).var ∈ (List.finRange φ.length).map Sum.inr :=
+    fun b ↦ List.mem_map_of_mem (List.mem_finRange i)
+  have hsplit : ∀ t : Fin 2, (splitLit φ i t).var ∈ ((cnfVars φ).map Sum.inl : List (CutVar φ))
+      ∨ (splitLit φ i t).var ∈ (List.finRange φ.length).map Sum.inr := by
+    intro t
+    unfold splitLit
+    match hlit : slotLit? φ ((i, t) : Slot φ 2) with
+    | some l' =>
+      exact Or.inl (List.mem_map_of_mem
+        (mem_cnfVars (List.getElem_mem i.isLt) (slotLit?_mem hlit)))
+    | none =>
+      exact Or.inr (List.mem_map_of_mem (List.mem_finRange i))
+  rw [splitBlock, List.mem_cons, List.mem_singleton] at hci
+  rcases hci with rfl | rfl <;>
+    rw [List.mem_cons, List.mem_singleton] at hl <;>
+    rcases hl with rfl | rfl
+  · rcases hsplit 0 with h | h
+    · exact Or.inl (List.mem_map.mp h)
+    · exact Or.inr h
+  · exact Or.inr (hfresh true)
+  · rcases hsplit 1 with h | h
+    · exact Or.inl (List.mem_map.mp h)
+    · exact Or.inr h
+  · exact Or.inr (hfresh false)
+
+/-- The framework's variable index: positions in the structured variable list,
+plus `varSlot`'s dummy slot — `n₀ + p + 1` in all. -/
+def cutIndex (φ : CNF V) : ℕ := (cutVarList φ).length + 1
 
 /-- The positional relabeling. -/
 def cutRelab (φ : CNF V) : CutVar φ → Fin (cutIndex φ) :=
-  varSlot (cnfVars (splitCNF φ))
+  varSlot (cutVarList φ)
 
 /-- The split pairs, relabeled positionally: the framework's input. -/
 def cutPairs (φ : CNF V) :
@@ -435,7 +479,7 @@ theorem mem_vars_of_splitPairs {p : Literal (CutVar φ) × Literal (CutVar φ)}
 /-- The relabeling is injective on the occurring variables. -/
 theorem injOn_cutRelab (φ : CNF V) : Set.InjOn (cutRelab φ) (splitCNF φ).vars :=
   fun _ hu _ hv h ↦
-    varSlot_inj (mem_cnfVars_iff.mpr hu) (mem_cnfVars_iff.mpr hv) h
+    varSlot_inj (mem_cutVarList_of_mem_vars hu) (mem_cutVarList_of_mem_vars hv) h
 
 /-- Distinctness survives the relabeling: the fresh variables all occur, so
 injectivity carries the `Sym2`-`Nodup` across. -/
