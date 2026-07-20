@@ -128,6 +128,35 @@ this item.
 
 ## Engine and convenience features (each lands with its first client)
 
+Gadget-style infrastructure, sequenced against P1 and the HC batch
+(decided 2026-07-20):
+
+- **Block-numbering layer** — *land with the P1 certificate; it is on that
+  annex's critical path and Colorability3 and VC-deg3 already hand-rolled
+  it*. A block layout is a list of (name, size) with offset arithmetic; it
+  induces the mixed-radix `≃ Fin N` once, serving both the adequacy's
+  numbering `ν` and the math layer's `encodeEquiv`-style bijections, and the
+  per-family "program list = abstract list mapped through `ν`" lemmas read
+  off it.
+- **`idxOfBy` and `rangeOfLen` as derived combinators** — *land with the P1
+  certificate*. The enum–filter–`listSum` idiom for "position of a label in
+  a dedup'd list", and the enum-a-constructed-list idiom for index ranges,
+  each packaged once with its eval lemma. No new primitives, no new cases of
+  the blanket theorem — and deliberately **no** `range : nat → list nat`
+  primitive, ever: a list of length `n` from a binary-encoded `n` is
+  exponential in the bit-charged size model. `rangeOfLen` naming the honest
+  workaround is all the ergonomics this should get.
+- **Faithful-family kit** — *extract from `Graph/MaxCut/Framework.lean` as
+  the opening commit of the HC batch, not before*: index list + entry
+  function + injectivity + orientation rank per edge family, with
+  once-and-for-all `Nodup`-of-`edgeSyms`, length, and `countP`-splitting
+  lemmas for the assembled list. Today the obligations are ~200 hand-written
+  lines per gadget, quadratic in the family count; HC's 12-vertex
+  cover-testing component per edge is the second client that should shape
+  the abstraction. HC's *component boundary* argument (a Hamiltonian path
+  traverses a component in one of exactly two port-respecting ways) is
+  deliberately **not** pre-built — write it inside the HC file, extract only
+  if HAMILTONIAN PATH / TSP reread it.
 - **New aggregates**, per the standing admission rule (output size bounded
   by input bit content; own case of the blanket theorem). Known-eligible
   candidate: `listProd` (product's bit length ≤ total bit content), whose
@@ -135,7 +164,8 @@ this item.
 - **Macro frontend** (`for`/`when`/`emit` elaborating to point-free
   `Code`): the biggest ergonomics lever, deliberately deferred until the
   annex corpus is large enough to dictate the surface language. Revisit
-  after the P1 wave.
+  right after the P1 certificate lands — that annex will be the most
+  demanding yet, and should dictate what the macro layer must express.
 
 ## Blocked / long-term
 
