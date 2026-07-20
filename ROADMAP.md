@@ -7,9 +7,8 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 are GJ appendix numbers. Last revised 2026-07-20.
 
 Current state: twenty-two problems and thirty-eight reductions,
-**thirty-seven of them certified end to end** — the gap is exactly the
-MAX 2SAT → SIMPLE MAX CUT certificate, which is P1 below, is under way, and
-must close before anything else starts. Every problem carries its representation pair
+**all certified end to end** — the correctness catalog and the certified
+catalog coincide. Every problem carries its representation pair
 (one `Representation.lean` per domain): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
 the abstract problems by composition, across domains as well as within one.
@@ -36,63 +35,7 @@ line per problem once the domain's encoding exists.
    the first certificate that needs it, never speculatively — the same
    discipline that keeps the blanket theorem's induction tractable.
 
-## P1 — the MAX 2SAT → SIMPLE MAX CUT certificate
-
-The correctness reduction landed 2026-07-20; the annex is under way and is the
-one open gap between the correctness and certified catalogs. Everything below
-builds, with no `sorry`, and the remaining work is the clause family and the
-assembly.
-
-**Done.** `FromMaxSat2/Code.lean` — the whole program, with evaluation tests
-(the numbering is six contiguous blocks; `R = 6p + 1` and `m = n₀ + p + 1` are
-built with `Code.indices` off lists of the right length, never from a number).
-`FromMaxSat2/Adequacy.lean` — the numbering `cutNum`, its injectivity, the
-bijection `cutEquiv`, the program's list lengths and index ranges, and the rail
-and ladder families matched as lists. Supporting lemmas landed with their
-objects: `cnfVars_decodeCNF` (the program's `vsOf` *is* `cnfVars` of the decoded
-formula, in order — positions, not just membership), `varSlot_val_append_*` /
-`varSlot_val_map`, `cutRelab_inl_val` / `cutRelab_inr_val`, `cutPair`,
-`getElem?_cutPairs`, `getElem?_flatMap_two`, `exists_fin_two_mul`.
-
-Two decisions worth keeping. `cutThreshold`'s guard branch is now the closed
-form `frameCount + 3q + 1` rather than the constructed list's length, so the
-proof never needs an entry-for-entry list equality — the decoded graph is
-`fromRel`, which sees only membership. And `cutM` / `cutQ` are *definitionally*
-the abstract construction's own indices, so `CutNode (cutM x) (cutQ x)` is
-literally the vertex type of `maxSat2ToCutMap` and no dependent rewriting
-appears anywhere.
-
-**What is left**, in order:
-
-1. *The clause blocks.* `Cls.splitNode t` evaluates to `cutNum` of
-   `litNodeOf (cutPair φ i t).1`, and `Cls.freshNode b` to the node of the
-   fresh literal. Both directions of `splitLit` at once: `Code.listNth` against
-   `readPos t` returns a singleton exactly when the clause is nonempty, which
-   is exactly when `slotLit?` is `some` (`slotLit?_eq_getElem?`,
-   `readPos_eval`); the `some` branch resolves through `cutRelab_inl_val` and
-   `slotOfCode_eval`, the `none` branch through `cutRelab_inr_val`. Then the
-   block equality — the `aᵢ ≠ bᵢ` guard is a numeric test by `cutNum_inj`, and
-   the attachments are `R + (4i + o)` — and membership assembled with
-   `exists_fin_two_mul` and `getElem?_cutPairs`.
-2. *The threshold.* `widths2Test` decides `∀ c ∈ x.1, c.length ≤ 2`; then
-   `thresholdCode.eval x = cutThreshold (decodeMaxSat x)` by `cutR_eq`,
-   `cutM_eq` and the `frameCount` arithmetic, on both branches.
-3. *Assembly.* Adjacency of `decodeGraph (maxSat2ToCutCode.eval x)` corresponds
-   to adjacency of `cutGraph` along `cutEquiv` (`ofEdgeList_adj`,
-   `decodeGraph_adj`, and the three family lemmas); `exists_cut_iff_of_equiv`
-   transports the cut; the chain closes through
-   `simpleMaxCut_maxSat2ToCutMap_iff`.
-4. Wiring: root imports, README counts back to "all certified", delete this
-   item.
-
-**Already available, do not rebuild.** The two derived combinators this annex
-was expected to need already exist under other names: `slotOfCode`
-(`Logic/Sat/Encoding.lean`) is the `idxOfBy` of the engine note below, with
-`slotOfCode_eval` tying it to `varSlot`, and `Code.indices`
-(`Cert/Language.lean`) is `rangeOfLen`, with `indices_eval`. The engine section
-below has been corrected accordingly.
-
-## P2 — the big constructions
+## P1 — the big constructions
 
 1. **UNDIRECTED HAMILTONIAN CIRCUIT** [GT37] ← VERTEX COVER, by
    Garey–Johnson's direct construction (Thm 3.4): a 12-vertex cover-testing
@@ -136,22 +79,26 @@ below has been corrected accordingly.
 
 ## Engine and convenience features (each lands with its first client)
 
-Gadget-style infrastructure, sequenced against P1 and the HC batch
-(decided 2026-07-20):
+Gadget-style infrastructure, sequenced against the HC batch (last revised
+2026-07-20, after the MAX 2SAT → SIMPLE MAX CUT certificate landed):
 
-- **Block-numbering layer** — *land with the P1 certificate; it is on that
-  annex's critical path and Colorability3 and VC-deg3 already hand-rolled
-  it*. A block layout is a list of (name, size) with offset arithmetic; it
-  induces the mixed-radix `≃ Fin N` once, serving both the adequacy's
-  numbering `ν` and the math layer's `encodeEquiv`-style bijections, and the
-  per-family "program list = abstract list mapped through `ν`" lemmas read
-  off it.
-- **`idxOfBy` and `rangeOfLen`** — *already exist; nothing to build*. The
+- **Block-numbering layer** — *extract with the next numbering client*.
+  The MAX 2SAT → SIMPLE MAX CUT annex hand-rolled it a **third** time
+  (`cutNum`, six contiguous blocks, `cutNum_inj` by block-range disjointness
+  plus one mixed-radix argument), after Colorability3 and VC-deg3. A block
+  layout is a list of (name, size) with offset arithmetic; it induces the
+  mixed-radix `≃ Fin N` once (the `cutEquiv` of that annex), serving both the
+  adequacy's numbering and the math layer's `encodeEquiv`-style bijections,
+  and the per-family "program list = abstract list mapped through the
+  numbering" lemmas read off it. Three hand-rolled instances is enough shape;
+  extract when the fourth appears (HC's selector/component numbering is a
+  candidate).
+- **`idxOfBy` and `rangeOfLen`** — *exist; nothing to build*. The
   enum–filter–`listSum` idiom for "position of a label in a dedup'd list" is
   `slotOfCode` (`Logic/Sat/Encoding.lean`), and the enum-a-constructed-list
   idiom for index ranges is `Code.indices` (`Cert/Language.lean`); each
-  already carries its eval lemma, and the P1 annex uses both unchanged. The
-  standing rule they embody does remain: deliberately **no**
+  carries its eval lemma, and the MAX 2SAT → SIMPLE MAX CUT annex used both
+  unchanged. The standing rule they embody remains: deliberately **no**
   `range : nat → list nat` primitive, ever — a list of length `n` from a
   binary-encoded `n` is exponential in the bit-charged size model, and
   `Code.indices` off a list built to the right length is the honest
@@ -173,9 +120,11 @@ Gadget-style infrastructure, sequenced against P1 and the HC batch
   client would be SUBSET PRODUCT [SP14].
 - **Macro frontend** (`for`/`when`/`emit` elaborating to point-free
   `Code`): the biggest ergonomics lever, deliberately deferred until the
-  annex corpus is large enough to dictate the surface language. Revisit
-  right after the P1 certificate lands — that annex will be the most
-  demanding yet, and should dictate what the macro layer must express.
+  annex corpus is large enough to dictate the surface language. The
+  MAX 2SAT → SIMPLE MAX CUT annex — the most demanding yet, with its
+  environment-threaded clause pass and slot-table reads — is now the concrete
+  reference for what that layer must express; revisit before the next large
+  gadget certificate.
 
 ## Blocked / long-term
 

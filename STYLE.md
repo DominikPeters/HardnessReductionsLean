@@ -210,6 +210,18 @@ Beyond that:
   shape, opposite sign, and worth recognizing as the same trick: whenever the
   objective admits a bound that does not look at the input, the guard is one
   `if` in the threshold and one lemma, never a preprocessing pass.
+
+  **Pick the unreachable value for the certificate, not for the eye.** The
+  guard's "one more than anything reachable" can be *any* value past the bound,
+  so choose one the program computes by arithmetic over the shape parameters,
+  not the constructed edge list's actual length. SIMPLE MAX CUT's wide-clause
+  branch is `frameCount + 3q + 1` (every clause block contributes at most three
+  edges), not `(cutEdges …).length + 1`: the true length depends on how many
+  blocks a guard inside the construction fired on, so hitting it would force the
+  certificate to prove its edge list matches the abstract one *entry for entry*
+  — a list equality the rest of the adequacy never needs, since the decoded
+  graph is `fromRel` and sees only membership. A closed formula in the shape
+  parameters costs a `length_…_le` bound and nothing more.
 - **Abstract a fixed-size gadget to `Bool`, once, and then `by decide`.** The
   ten clauses of the MAX 2SAT block depend on the input only through the truth
   values of four literals, so `numSat_gadgetClauses` transfers the count to
@@ -397,6 +409,51 @@ enumeration lemma and bought nothing.
 If the families cannot be put in that form — because the program's list is
 built by a `filter` or a `branch` that has no counterpart in the gadget — fall
 back to the disjunction, and then the bookkeeping below is the cost.
+
+#### When the two layers iterate at different granularities
+
+The map-equality still holds when the program iterates *source* objects and the
+construction iterates their *descendants*, provided the regrouping is a clean
+list identity. MAX 2SAT → SIMPLE MAX CUT emits, per source clause, the blocks of
+its two split pairs `2i` and `2i + 1`; the framework indexes clause blocks by
+split pair. The bridge is three generic list lemmas in `Counting.lean` —
+`finRange_two_mul` (regroup `finRange (2n)` into consecutive pairs),
+`flatMap_finRange_two_of_len` (the same when the doubled length arrives as a
+*propositional* equality, which is how a certificate meets it), and
+`zipIdx_eq_finRange` (a `listEnum` pass is a `finRange` `map`) — plus
+`finRange_flatMap_cast` for the recurring "the program iterates `x.length`, the
+construction `(decode x).length`" transport. Land such lemmas generically, not
+in the annex.
+
+A *positional* relabeling (into `Fin n` through `varSlot`) forces a companion
+fact the membership lemmas do not give: the program's variable list must
+reproduce each variable's **position**, not merely its presence. `cnfVars_eq_dedup`
+recasts `cnfVars` in the program's flatten-and-`dedup` form and
+`cnfVars_decodeCNF` concludes the program's `vsOf` *is* `cnfVars` of the decoded
+formula, on the nose and in order. Structure the abstract variable list so the
+positions are arithmetic (`cutVarList` = source variables `++` fresh block,
+giving clause `i`'s fresh variable position `n₀ + i`), and expose that
+arithmetic as `cutRelab_inl_val` / `cutRelab_inr_val`.
+
+#### The definitional-index discipline, and its `rw` friction
+
+Define the adequacy's shape parameters to be *definitionally* the abstract
+construction's own indices — `cutQ x := (cutPairs (decodeCNF x.1)).length`, not
+`2 * x.1.length` — so that `CutNode (cutM x) (cutQ x)` is **literally** the
+vertex type of the instance map and no dependent rewriting is ever needed to
+line the two up. Expose the arithmetic face as a separate `_eq` lemma
+(`cutQ_eq`) for the places that want `2 * x.1.length`.
+
+The price is a defeq that is *definitional but not syntactic*, and it bites
+exactly the list-shape rewrites: `rw` and `simp` match by keyed (instances-
+transparency) unification, which does **not** see `cutQ x = (cutPairs …).length`,
+so `rw [List.map_flatMap]` / `simp only [List.map_append]` report "pattern not
+found" on a goal that is manifestly of that shape. Two escapes, both using full
+defeq: state the step as a `have` and close it with `exact List.map_flatMap`
+(term elaboration unifies at default transparency), or `change` the goal to the
+syntactic form you want. And prefer `refine congrArg₂ (· ++ ·) ?_ ?_` to
+`congr 1` when splitting an append of two large terms — `congr` triggers an
+expensive (here, timeout-inducing) defeq descent into them.
 
 #### Assembling a many-way disjunction
 

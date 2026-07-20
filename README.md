@@ -95,8 +95,7 @@ for a cost model designed to be honest (see the size discipline below).
 
 Reductions are filed under their **target** problem — each is a proof that the
 target is hard, and every reduction in the catalog is certified in the `Code`
-layer except the newest (MAX 2SAT → SIMPLE MAX CUT, whose certificate is the
-current work item). The picture keeps one arrow per construction; fifteen
+layer. The picture keeps one arrow per construction; fifteen
 further edges
 exist in the library as one-line derivations — composites, and the weakening
 3SAT → SAT (an instance of `CertifiedReduction.ofRestrict`, whose width test
@@ -239,9 +238,14 @@ flowchart LR
   3-edge paths per variable, and per clause a guarded pair edge plus two rail
   attachments. An aligned partition cuts exactly `|A₁| + 2·(satisfied pairs)`,
   and misalignment costs a rail column or a ladder (`3q + 1` bad edges) that
-  the at most `3q` clause edges cannot repay. Unit weights only; the weighted
-  MAX CUT [ND16] waits for a weights convention, and this entry will become
-  its restriction.
+  the at most `3q` clause edges cannot repay. The certificate
+  ([`FromMaxSat2/Code.lean`](HardnessReductions/Graph/MaxCut/FromMaxSat2/Code.lean),
+  [`Adequacy.lean`](HardnessReductions/Graph/MaxCut/FromMaxSat2/Adequacy.lean))
+  numbers the vertices in six contiguous blocks — every index range built from
+  the input's own lists, never from a number — and reads the decoded output
+  graph back as the framework graph through that numbering. Unit weights only;
+  the weighted MAX CUT [ND16] waits for a weights convention, and this entry
+  will become its restriction.
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
   — hard from VERTEX COVER (cover the edges by vertex stars).
 - **HITTING SET** ([`Sets/HittingSet.lean`](HardnessReductions/Sets/HittingSet.lean))
@@ -271,10 +275,8 @@ flowchart LR
   — hard from SUBSET SUM (sizes and values both the given numbers, so the
   capacity bounds from above exactly what the goal bounds from below).
 
-Twenty-two problems and thirty-eight reductions; thirty-seven of the
-reductions are certified end to end, and the one that is not yet —
-MAX 2SAT → SIMPLE MAX CUT — is the current work item, not a policy change.
-Keeping the correctness catalog and the certified catalog equal is the
+Twenty-two problems and thirty-eight reductions, every one certified end to
+end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
 acquires one before the next entry starts. Certified reductions compose (the
@@ -293,7 +295,7 @@ For every reduction in the catalog:
   thresholds exceeding the vertex count). There are no well-formedness side
   conditions and no "WLOG".
 
-For the certified reductions — today, all but the newest — additionally:
+For the certified reductions — today, all of them — additionally:
 
 - the instance map is a program of the `Code` language, correct with respect
   to total decoding of concrete instances, and therefore of polynomially
@@ -390,9 +392,8 @@ prioritized queue. The standing themes:
   admitted so far). An operation is eligible exactly when its output size is
   bounded by the input's bit content, and it must carry its own case of the
   blanket theorem.
-- **More catalog entries and restrictions** — the certificate of
-  MAX 2SAT → SIMPLE MAX CUT first, then HAMILTONIAN CIRCUIT (the last member
-  of Garey–Johnson's "six basic problems" the catalog is missing), each
-  unlocking appendix descendants of its own.
+- **More catalog entries and restrictions** — HAMILTONIAN CIRCUIT next (the
+  last member of Garey–Johnson's "six basic problems" the catalog is missing),
+  each unlocking appendix descendants of its own.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.
