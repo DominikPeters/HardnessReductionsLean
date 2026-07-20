@@ -513,5 +513,49 @@ theorem block_eval (k : ℕ) (hk : k < x.1.length) (hk' : k < (decodeCNF x.1).le
       ((freshNode_eval x (x.1[k]'hk) k false).trans (cutNum_fresh x ⟨k, hk'⟩ false).symm)
       (by simp; omega) (by simp; omega)
 
+/-- **The clause edges match.** The program's single pass over the concrete
+clauses is the framework's per-split-pair clause edges, regrouped. -/
+theorem clauseEdgesCode_eval :
+    clauseEdgesCode.eval (parOf.eval x)
+      = (clauseEdges (cutPairs (decodeCNF x.1))).map (cutNum2 (cutM x) (cutQ x)) := by
+  have hpar2 : (parOf.eval x).2 = x.1 := by rw [parOf_eval]
+  have hz : clauseEdgesCode.eval (parOf.eval x)
+      = (x.1.zipIdx.map (fun z ↦ Cls.block.eval (parOf.eval x, z))).flatten := by
+    have h : clauseEdgesCode.eval (parOf.eval x)
+        = ((parOf.eval x).2.zipIdx.map
+            (fun z ↦ Cls.block.eval (parOf.eval x, z))).flatten := rfl
+    rw [h, hpar2]
+  have hprog : clauseEdgesCode.eval (parOf.eval x)
+      = (List.finRange x.1.length).flatMap
+          (fun i : Fin x.1.length ↦ Cls.block.eval (parOf.eval x, (x.1[i.1]'i.isLt, i.1))) := by
+    rw [hz, zipIdx_eq_finRange, List.map_map, ← List.flatMap_def]
+    rfl
+  have hrhs : (clauseEdges (cutPairs (decodeCNF x.1))).map (cutNum2 (cutM x) (cutQ x))
+      = (List.finRange x.1.length).flatMap
+          (fun i : Fin x.1.length ↦ (cutClauseGroup (decodeCNF x.1)
+            ⟨i.1, by rw [length_decodeCNF]; exact i.isLt⟩).map (cutNum2 (cutM x) (cutQ x))) := by
+    rw [clauseEdges_cutPairs, finRange_flatMap_cast (length_decodeCNF x.1)]
+    exact List.map_flatMap
+  rw [hprog, hrhs]
+  exact List.flatMap_congr fun i _ ↦
+    block_eval x i.1 i.isLt (by rw [length_decodeCNF]; exact i.isLt)
+
+/-- **The whole edge list matches**, family by family, through the numbering. -/
+theorem edgesCode_eval :
+    edgesCode.eval (parOf.eval x)
+      = (cutEdges (cutM x) (cutPairs (decodeCNF x.1))).map (cutNum2 (cutM x) (cutQ x)) := by
+  have h : edgesCode.eval (parOf.eval x)
+      = railEdgesCode.eval (parOf.eval x)
+        ++ (ladderEdgesCode.eval (parOf.eval x) ++ clauseEdgesCode.eval (parOf.eval x)) := rfl
+  rw [h, railEdgesCode_eval, ladderEdgesCode_eval, clauseEdgesCode_eval]
+  have hR : (cutEdges (cutM x) (cutPairs (decodeCNF x.1))).map (cutNum2 (cutM x) (cutQ x))
+      = (railEdges (cutM x) (cutQ x)).map (cutNum2 (cutM x) (cutQ x))
+        ++ ((ladderEdges (cutM x) (cutQ x)).map (cutNum2 (cutM x) (cutQ x))
+          ++ (clauseEdges (cutPairs (decodeCNF x.1))).map (cutNum2 (cutM x) (cutQ x))) := by
+    rw [cutEdges]
+    rw [List.append_assoc]
+    exact List.map_append.trans (congrArg _ List.map_append)
+  rw [hR]
+
 end Cert
 end Hardness

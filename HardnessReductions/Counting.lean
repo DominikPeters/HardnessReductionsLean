@@ -236,6 +236,23 @@ theorem flatMap_finRange_two_of_len {α : Type*} {N n : ℕ} (hN : N = 2 * n)
   subst hN
   exact flatMap_finRange_two_mul H
 
+/-- Enumerating a list is mapping its position range — the form a certificate's
+`listEnum`-pass takes when matched against a construction indexed by `Fin`. -/
+theorem zipIdx_eq_finRange {α : Type*} (l : List α) :
+    l.zipIdx = (List.finRange l.length).map (fun i ↦ (l[i.1], i.1)) := by
+  apply List.ext_getElem
+  · simp
+  · intro n h1 h2
+    simp [List.getElem_zipIdx]
+
+/-- Reindexing a `finRange` `flatMap` across a length equality. The pure-`Fin`
+face of the recurring "the program iterates `x.length`, the construction
+`(decode x).length`" transport. -/
+theorem finRange_flatMap_cast {α : Type*} {n n' : ℕ} (h : n = n') (f : Fin n → List α) :
+    (List.finRange n).flatMap f
+      = (List.finRange n').flatMap (fun i ↦ f ⟨i.1, by omega⟩) := by
+  subst h; rfl
+
 /-- A position in a doubled range is a source index together with a side. -/
 theorem exists_fin_two_mul {n : ℕ} (P : ℕ → Prop) :
     (∃ i' : Fin (2 * n), P i'.1) ↔ ∃ i : Fin n, P (2 * i.1) ∨ P (2 * i.1 + 1) := by
