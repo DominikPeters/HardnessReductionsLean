@@ -99,4 +99,16 @@ theorem exists_isHamiltonianCycle_of_isCycles [DecidableEq V] [Finite V] [Nontri
       exact hw'.resolve_left hw
   exact ⟨v, p, hpc, htail⟩
 
+/-- **Transfer along a subgraph inclusion.** A Hamiltonian cycle of a subgraph is
+a Hamiltonian cycle of the ambient graph. Mathlib proves this only for its own
+`SimpleGraph.IsHamiltonian` (`IsHamiltonian.mono`), whose `Fintype.card ≠ 1`
+guard we deliberately avoid; the underlying step is the same one-liner, since
+`Hom.ofLE` is the identity on vertices. The reduction's forward direction builds
+a cycle in the graph of the *chosen* edges and reads it in the gadget graph. -/
+theorem exists_isHamiltonianCycle_mono [DecidableEq V] {H : SimpleGraph V} (hGH : G ≤ H)
+    (h : ∃ (v : V) (p : G.Walk v v), p.IsHamiltonianCycle) :
+    ∃ (v : V) (p : H.Walk v v), p.IsHamiltonianCycle := by
+  obtain ⟨v, p, hp⟩ := h
+  exact ⟨v, p.map (.ofLE hGH), hp.map Function.bijective_id⟩
+
 end Hardness
