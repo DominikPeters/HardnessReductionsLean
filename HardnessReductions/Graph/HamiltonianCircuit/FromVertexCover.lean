@@ -877,8 +877,8 @@ theorem mem_of_ncard_eq_two (h : S.ncard = 2) (ha : a ∈ S) (hsub : S ⊆ {a, x
   rw [h, Set.ncard_singleton] at this
   omega
 
-/-- A two-element set has a member besides any given one. -/
-theorem exists_mem_ne_of_ncard_eq_two (h : S.ncard = 2) (ha : a ∈ S) : ∃ y ∈ S, y ≠ a := by
+/-- A two-element set has a member besides any given vertex. -/
+theorem exists_mem_ne_of_ncard_eq_two (h : S.ncard = 2) (a : W) : ∃ y ∈ S, y ≠ a := by
   by_contra hc
   push Not at hc
   have hsub : S ⊆ ({a} : Set W) := fun z hz ↦ Set.mem_singleton_iff.mpr (hc z hz)
@@ -1149,7 +1149,7 @@ theorem exit_five (hp : p.IsHamiltonianCycle) (h : SideUsed p c) :
       (∃ i : Fin k, p.toSubgraph.Adj (slotNode c 5) (selNode i)) := by
   have hncard := hp.isCycle.ncard_neighborSet_toSubgraph_eq_two (hp.mem_support (slotNode c 5))
   obtain ⟨y, hadj, hy4⟩ :=
-    exists_mem_ne_of_ncard_eq_two hncard (adj_toSubgraph_five_four hp c.1 c.2)
+    exists_mem_ne_of_ncard_eq_two hncard (covNode c.1 c.2 4)
   have hadj : p.toSubgraph.Adj (slotNode c 5) y := hadj
   have hy3 : y ≠ covNode c.1 (!c.2) 3 := by
     rintro rfl
@@ -1167,7 +1167,7 @@ theorem exit_zero (hp : p.IsHamiltonianCycle) (h : SideUsed p c) :
       (∃ i : Fin k, p.toSubgraph.Adj (slotNode c 0) (selNode i)) := by
   have hncard := hp.isCycle.ncard_neighborSet_toSubgraph_eq_two (hp.mem_support (slotNode c 0))
   obtain ⟨y, hadj, hy1⟩ :=
-    exists_mem_ne_of_ncard_eq_two hncard (adj_toSubgraph_zero_one hp c.1 c.2)
+    exists_mem_ne_of_ncard_eq_two hncard (covNode c.1 c.2 1)
   have hadj : p.toSubgraph.Adj (slotNode c 0) y := hadj
   have hy2 : y ≠ covNode c.1 (!c.2) 2 := by
     rintro rfl
