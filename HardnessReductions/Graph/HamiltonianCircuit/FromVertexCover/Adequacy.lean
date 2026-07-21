@@ -1,3 +1,4 @@
+import HardnessReductions.Cert.Numbering
 import HardnessReductions.Graph.HamiltonianCircuit.FromVertexCover.Code
 import HardnessReductions.Graph.Representation
 
@@ -37,42 +38,37 @@ def hcNum (k : ℕ) {m : ℕ} : HCNode k m → ℕ
   | .inl i => i.val
   | .inr (j, b, r) => k + 6 * slotNum (j, b) + r.val
 
-theorem slotNum_lt {jb : Fin m × Bool} : slotNum jb < 2 * m := by
-  obtain ⟨j, b⟩ := jb
-  have hj : j.val < m := j.isLt
-  cases b <;> simp only [slotNum, cond_true, cond_false] <;> omega
+/-- The block layout behind `hcNum` (`Cert/Numbering.lean`): the selector row,
+then the component rectangle — six nodes per slot, the slot the high digit.
+The numbering keeps its arithmetic definition — the annex matches it against
+the program's output definitionally — and the bridge lemma hands the bound,
+the injectivity and the bijection to the layer. -/
+def hcNumbering (k m : ℕ) : Numbering (HCNode k m) :=
+  (Numbering.fin k).sum
+    ((Numbering.fin m).prod (Numbering.bool.prod (Numbering.fin 6)))
 
-theorem slotNum_inj {jb jb' : Fin m × Bool} (h : slotNum jb = slotNum jb') : jb = jb' := by
-  obtain ⟨j, b⟩ := jb
-  obtain ⟨j', b'⟩ := jb'
-  have hb : b = b' := by
-    cases b <;> cases b' <;> simp_all only [slotNum, cond_true, cond_false] <;> omega
-  subst hb
-  have hj : j.val = j'.val := by
-    cases b <;> simp only [slotNum, cond_true, cond_false] at h <;> omega
-  rw [Fin.ext hj]
+theorem hcNumbering_size (k m : ℕ) : (hcNumbering k m).size = k + 12 * m := by
+  simp only [hcNumbering, Numbering.sum_size, Numbering.prod_size, Numbering.fin_size,
+    Numbering.bool_size]
+  ring
+
+/-- The arithmetic is the layout. -/
+theorem hcNum_eq_num (u : HCNode k m) : hcNum k u = (hcNumbering k m).num u := by
+  obtain (i | ⟨j, b, r⟩) := u
+  · rfl
+  · cases b <;>
+      simp only [hcNum, slotNum, hcNumbering, Numbering.sum_num_inr, Numbering.prod_num,
+        Numbering.prod_size, Numbering.fin_num, Numbering.fin_size, Numbering.bool_num,
+        Numbering.bool_size, Bool.toNat_true, Bool.toNat_false, cond_true, cond_false] <;>
+      ring
 
 theorem hcNum_lt (u : HCNode k m) : hcNum k u < k + 12 * m := by
-  match u with
-  | .inl i => exact Nat.lt_of_lt_of_le i.isLt (Nat.le_add_right _ _)
-  | .inr (j, b, r) =>
-    have hs : slotNum (j, b) < 2 * m := slotNum_lt
-    have hr : r.val < 6 := r.isLt
-    simp only [hcNum]
-    omega
+  rw [hcNum_eq_num, ← hcNumbering_size]
+  exact (hcNumbering k m).num_lt u
 
-theorem hcNum_inj : Function.Injective (hcNum k (m := m)) := by
-  rintro (i | ⟨j, b, r⟩) (i' | ⟨j', b', r'⟩) h <;> simp only [hcNum] at h
-  · exact congrArg Sum.inl (Fin.ext h)
-  · exact absurd h (by have := i.isLt; omega)
-  · exact absurd h (by have := i'.isLt; omega)
-  · have hr : r.val < 6 := r.isLt
-    have hr' : r'.val < 6 := r'.isLt
-    have hslot : slotNum (j, b) = slotNum (j', b') := by omega
-    have hjb : (j, b) = (j', b') := slotNum_inj hslot
-    have hrr : r = r' := Fin.ext (by omega)
-    simp only [Prod.mk.injEq] at hjb
-    rw [hjb.1, hjb.2, hrr]
+/-- **The numbering is injective** — read off the layout. -/
+theorem hcNum_inj : Function.Injective (hcNum k (m := m)) :=
+  fun _ _ h ↦ (hcNumbering k m).num_inj (by rw [← hcNum_eq_num, ← hcNum_eq_num]; exact h)
 
 /-! ## The occurrence lists
 
@@ -448,10 +444,6 @@ The vertex list carries no information — its entries are labels — but its
 *length* is the domain size of the decoded graph, so it is the count that
 upgrades the numbering from an injection to a bijection. -/
 
-theorem card_hcNode (k m : ℕ) : Fintype.card (HCNode k m) = k + 12 * m := by
-  simp only [HCNode, Fintype.card_sum, Fintype.card_prod, Fintype.card_fin, Fintype.card_bool]
-  omega
-
 private theorem length_flatten_replicate (l : List (ℕ × ℕ)) :
     ((l.map fun _ ↦ List.replicate 12 (0 : ℕ)).flatten).length = 12 * l.length := by
   induction l with
@@ -474,19 +466,17 @@ theorem length_hcVerts_of_le {y : GraphTy.denote} (hk : y.2.2 ≤ y.1.length) :
   rw [show (hcMain.eval y).1 = hcVerts.eval y from rfl, length_hcVerts, Nat.min_eq_left hk]
 
 /-- The numbering, as a bijection onto the positions of the vertex list.
-Noncomputable only because `Equiv.ofBijective` is: proof-layer apparatus, not
+Noncomputable only because `Numbering.equivFin` is: proof-layer apparatus, not
 part of the certified program. -/
 noncomputable def hcEquivFin {y : GraphTy.denote} (hk : y.2.2 ≤ y.1.length) :
     HCNode y.2.2 (goodEdges.eval y).length ≃ Fin (hcMain.eval y).1.length :=
-  Equiv.ofBijective
-    (fun u ↦ ⟨hcNum y.2.2 u, by rw [length_hcVerts_of_le hk]; exact hcNum_lt u⟩)
-    ((Fintype.bijective_iff_injective_and_card _).mpr
-      ⟨fun _ _ h ↦ hcNum_inj (congrArg Fin.val h), by
-        rw [card_hcNode, Fintype.card_fin, length_hcVerts_of_le hk]⟩)
+  (hcNumbering _ _).equivFin.trans
+    (finCongr ((hcNumbering_size _ _).trans (length_hcVerts_of_le hk).symm))
 
 theorem hcEquivFin_val {y : GraphTy.denote} (hk : y.2.2 ≤ y.1.length)
     (u : HCNode y.2.2 (goodEdges.eval y).length) :
-    ((hcEquivFin hk u : Fin (hcMain.eval y).1.length) : ℕ) = hcNum y.2.2 u := rfl
+    ((hcEquivFin hk u : Fin (hcMain.eval y).1.length) : ℕ) = hcNum y.2.2 u :=
+  (hcNum_eq_num u).symm
 
 /-- **The master edge lemma**: the program emits exactly the gadget's edge
 list, numbered. -/
