@@ -4,10 +4,10 @@ import Mathlib.Combinatorics.SimpleGraph.Matching
 /-!
 # Hamiltonian cycles: local degree-2 forcing and the 2-factor packaging
 
-Two graph-theoretic lemmas needed for the VERTEX COVER → HAMILTONIAN CIRCUIT
-reduction (Garey–Johnson Thm 3.4), both about how a Hamiltonian cycle interacts
-with the *local* structure of a graph. Neither mentions reductions; both are
-stated at mathlib's own hypotheses and would be at home upstream.
+The graph-theoretic lemmas needed for the VERTEX COVER → HAMILTONIAN CIRCUIT
+reduction (Garey–Johnson Thm 3.4), all about how a Hamiltonian cycle interacts
+with the *local* structure of a graph. None mentions reductions; all are stated
+at mathlib's own hypotheses and would be at home upstream.
 
 Mathlib carries undirected Hamiltonicity in full
 (`Walk.IsHamiltonianCycle`) and the 2-factor theory under the name
@@ -29,6 +29,12 @@ and the two things a gadget argument needs:
   `IsCycles.exists_cycle_toSubgraph_verts_eq_connectedComponentSupp` (connected
   + `IsCycles` → a single cycle spanning the component) into the packaged
   `IsHamiltonianCycle` the reduction's forward direction produces.
+
+* **`forall_of_closed_toSubgraph`** — *the cycle cannot be split*. A property
+  closed under the cycle's own adjacency and holding somewhere holds
+  everywhere. This is what refutes a gadget's *subcycle trap*: a set of
+  vertices carrying all of its own cycle edges, locally consistent but
+  disconnected from the rest.
 -/
 
 namespace Hardness
@@ -110,5 +116,51 @@ theorem exists_isHamiltonianCycle_mono [DecidableEq V] {H : SimpleGraph V} (hGH 
     ∃ (v : V) (p : H.Walk v v), p.IsHamiltonianCycle := by
   obtain ⟨v, p, hp⟩ := h
   exact ⟨v, p.map (.ofLE hGH), hp.map Function.bijective_id⟩
+
+/-! ## The cycle cannot be split
+
+The other half of the local toolkit: degree-2 forcing says which edges a cycle
+*must* use, and this says a set of vertices it could confine itself to does not
+exist. A gadget's subcycle trap — a handful of vertices carrying all of their
+own cycle edges — is refuted by exhibiting one vertex outside it. -/
+
+/-- Propagation along a walk: a property closed under the walk's own steps and
+holding at its start holds everywhere the walk goes. Stated against `edges`
+rather than `toSubgraph`, which is what makes the induction a two-liner. -/
+theorem forall_mem_support_of_closed_edges {P : V → Prop} :
+    ∀ {u w : V} (q : G.Walk u w),
+      (∀ x y, s(x, y) ∈ q.edges → P x → P y) → P u → ∀ x ∈ q.support, P x := by
+  intro u w q
+  induction q with
+  | nil => intro _ hu x hx; rwa [List.mem_singleton.mp hx]
+  | @cons u v w hadj q' ih =>
+    intro hstep hu x hx
+    have hv : P v := hstep u v List.mem_cons_self hu
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact hu
+    · exact ih (fun x y he ↦ hstep x y (List.mem_cons_of_mem _ he)) hv x hx
+
+/-- A walk's own adjacency is membership of its edge list. -/
+theorem adj_toSubgraph_iff_mem_edges {u w x y : V} (q : G.Walk u w) :
+    q.toSubgraph.Adj x y ↔ s(x, y) ∈ q.edges :=
+  Subgraph.mem_edgeSet.symm.trans q.mem_edges_toSubgraph
+
+/-- **A Hamiltonian cycle cannot be split.** A property closed under the cycle's
+own adjacency and holding at one vertex holds at every vertex: the cycle's
+adjacency is symmetric, so the complement is closed too, and the cycle's support
+is everything. A gadget uses this contrapositively — a set of vertices whose
+cycle edges all stay inside it must miss no vertex, which one vertex outside
+refutes. -/
+theorem forall_of_closed_toSubgraph [DecidableEq V] {a : V} {p : G.Walk a a}
+    (hp : p.IsHamiltonianCycle) {P : V → Prop}
+    (hstep : ∀ x y, p.toSubgraph.Adj x y → P x → P y) {u : V} (hu : P u) (w : V) : P w := by
+  have hedge : ∀ x y, s(x, y) ∈ p.edges → P x → P y := fun x y he ↦
+    hstep x y ((adj_toSubgraph_iff_mem_edges p).mpr he)
+  by_cases ha : P a
+  · exact forall_mem_support_of_closed_edges p hedge ha w (hp.mem_support w)
+  · have hsym : ∀ x y, s(x, y) ∈ p.edges → ¬ P x → ¬ P y := by
+      intro x y he hx hy
+      exact hx (hedge y x (by rwa [Sym2.eq_swap]) hy)
+    exact absurd hu (forall_mem_support_of_closed_edges p hsym ha u (hp.mem_support u))
 
 end Hardness
