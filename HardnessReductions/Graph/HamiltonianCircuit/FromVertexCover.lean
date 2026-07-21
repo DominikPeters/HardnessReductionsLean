@@ -216,6 +216,35 @@ theorem nodup_consecPairs : ∀ {l : List α}, l.Nodup → (consecPairs l).Nodup
       refine List.nodup_cons.mpr ⟨fun hmem ↦ ?_, ih hnd.of_cons⟩
       exact (List.nodup_cons.mp hnd).1 (mem_of_mem_consecPairs hmem).1
 
+/-- **Consecutive pairs are pairs of consecutive positions.** The form the chain
+propagation reads: with the list duplicate-free, a slot's position determines
+both its predecessor and its successor, and the propagation becomes an induction
+on the position rather than a search along the list. -/
+theorem mem_consecPairs_iff_getElem? {a d : α} : ∀ {l : List α},
+    (a, d) ∈ consecPairs l ↔ ∃ n, l[n]? = some a ∧ l[n + 1]? = some d := by
+  intro l
+  induction l with
+  | nil => simp
+  | cons x r ih =>
+    cases r with
+    | nil =>
+      simp only [consecPairs_singleton, List.not_mem_nil, false_iff]
+      rintro ⟨n, -, h2⟩
+      simp at h2
+    | cons y r' =>
+      rw [consecPairs_cons_cons, List.mem_cons, ih]
+      constructor
+      · rintro (heq | ⟨n, h1, h2⟩)
+        · simp only [Prod.mk.injEq] at heq
+          exact ⟨0, by simp [heq.1], by simp [heq.2]⟩
+        · exact ⟨n + 1, by simpa using h1, by simpa using h2⟩
+      · rintro ⟨n, h1, h2⟩
+        cases n with
+        | zero =>
+          simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, Option.some.injEq] at h1 h2
+          exact Or.inl (by rw [h1, h2])
+        | succ m => exact Or.inr ⟨m, by simpa using h1, by simpa using h2⟩
+
 /-! ## The chain families
 
 The two families that leave a component. A chain runs through the occurrence
@@ -848,6 +877,15 @@ theorem mem_of_ncard_eq_two (h : S.ncard = 2) (ha : a ∈ S) (hsub : S ⊆ {a, x
   rw [h, Set.ncard_singleton] at this
   omega
 
+/-- A two-element set has a member besides any given one. -/
+theorem exists_mem_ne_of_ncard_eq_two (h : S.ncard = 2) (ha : a ∈ S) : ∃ y ∈ S, y ≠ a := by
+  by_contra hc
+  push Not at hc
+  have hsub : S ⊆ ({a} : Set W) := fun z hz ↦ Set.mem_singleton_iff.mpr (hc z hz)
+  have hle := Set.ncard_le_ncard hsub (Set.toFinite _)
+  rw [h, Set.ncard_singleton] at hle
+  omega
+
 /-- Two distinct known members exhaust a two-element set. -/
 theorem eq_or_eq_of_ncard_eq_two (h : S.ncard = 2) (ha : a ∈ S) (hx : x ∈ S)
     (hax : a ≠ x) (hy : y ∈ S) : y = a ∨ y = x := by
@@ -1077,6 +1115,114 @@ theorem sideUsed_of_sel_zero (hp : p.IsHamiltonianCycle) {i : Fin k}
 theorem sideUsed_of_sel_five (hp : p.IsHamiltonianCycle) {i : Fin k}
     (hadj : p.toSubgraph.Adj (slotNode c 5) (selNode i)) : SideUsed p c :=
   sideUsed_of_ext_five hp hadj (by simp) (by simp)
+
+/-! ### The chain, by position
+
+A chain step joins consecutive positions of one occurrence list, so the
+propagation is an induction on the position — upwards to the chain's far end
+(with a fuel bound, since the list is finite) and downwards to its near one. -/
+
+/-- The two ends of a chain step name the same vertex. -/
+theorem endpt_eq_of_mem_chainIdx (h : (c, d) ∈ chainIdx es vs) : endpt es c = endpt es d := by
+  obtain ⟨w, -, hw⟩ := mem_chainIdx.mp h
+  rw [mem_occ.mp (mem_of_mem_consecPairs hw).1, mem_occ.mp (mem_of_mem_consecPairs hw).2]
+
+/-- A chain step is a step of its vertex's occurrence list. -/
+theorem getElem?_of_mem_chainIdx {v : V} (h : (c, d) ∈ chainIdx es vs) (hc : endpt es c = v) :
+    ∃ n, (occ es v)[n]? = some c ∧ (occ es v)[n + 1]? = some d := by
+  obtain ⟨w, -, hw⟩ := mem_chainIdx.mp h
+  have hw' : endpt es c = w := mem_occ.mp (mem_of_mem_consecPairs hw).1
+  have : w = v := by rw [← hw']; exact hc
+  subst this
+  exact mem_consecPairs_iff_getElem?.mp hw
+
+theorem eq_of_getElem?_eq_of_nodup {α : Type*} {l : List α} (hl : l.Nodup) {n n' : ℕ} {a : α}
+    (hn : l[n]? = some a) (hn' : l[n']? = some a) : n = n' := by
+  obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hn
+  obtain ⟨hlt', he⟩ := List.getElem?_eq_some_iff.mp hn'
+  exact hl.getElem_inj_iff.mp he.symm
+
+/-- **A used side must leave at its high port**, and the only ways out are the
+link to the next occurrence and the selectors. -/
+theorem exit_five (hp : p.IsHamiltonianCycle) (h : SideUsed p c) :
+    (∃ d, (c, d) ∈ chainIdx es vs ∧ p.toSubgraph.Adj (slotNode c 5) (slotNode d 0)) ∨
+      (∃ i : Fin k, p.toSubgraph.Adj (slotNode c 5) (selNode i)) := by
+  have hncard := hp.isCycle.ncard_neighborSet_toSubgraph_eq_two (hp.mem_support (slotNode c 5))
+  obtain ⟨y, hadj, hy4⟩ :=
+    exists_mem_ne_of_ncard_eq_two hncard (adj_toSubgraph_five_four hp c.1 c.2)
+  have hadj : p.toSubgraph.Adj (slotNode c 5) y := hadj
+  have hy3 : y ≠ covNode c.1 (!c.2) 3 := by
+    rintro rfl
+    exact (sideUsed_iff_not_crossHigh hp c).mp h hadj
+  rcases (adj_hcGraph_five c.1 c.2 y).mp (p.toSubgraph.adj_sub hadj) with
+    h4 | h3 | ⟨d, hd, rfl⟩ | ⟨-, i, rfl⟩
+  · exact absurd h4 hy4
+  · exact absurd h3 hy3
+  · exact Or.inl ⟨d, hd, hadj⟩
+  · exact Or.inr ⟨i, hadj⟩
+
+/-- The same at the low port, with the link running the other way. -/
+theorem exit_zero (hp : p.IsHamiltonianCycle) (h : SideUsed p c) :
+    (∃ a, (a, c) ∈ chainIdx es vs ∧ p.toSubgraph.Adj (slotNode c 0) (slotNode a 5)) ∨
+      (∃ i : Fin k, p.toSubgraph.Adj (slotNode c 0) (selNode i)) := by
+  have hncard := hp.isCycle.ncard_neighborSet_toSubgraph_eq_two (hp.mem_support (slotNode c 0))
+  obtain ⟨y, hadj, hy1⟩ :=
+    exists_mem_ne_of_ncard_eq_two hncard (adj_toSubgraph_zero_one hp c.1 c.2)
+  have hadj : p.toSubgraph.Adj (slotNode c 0) y := hadj
+  have hy2 : y ≠ covNode c.1 (!c.2) 2 := by
+    rintro rfl
+    exact (sideUsed_iff_not_crossLow hp c).mp h hadj
+  rcases (adj_hcGraph_zero c.1 c.2 y).mp (p.toSubgraph.adj_sub hadj) with
+    h1 | h2 | ⟨a, ha, rfl⟩ | ⟨-, i, rfl⟩
+  · exact absurd h1 hy1
+  · exact absurd h2 hy2
+  · exact Or.inl ⟨a, ha, hadj⟩
+  · exact Or.inr ⟨i, hadj⟩
+
+/-- **Propagation up the chain.** From a used slot, following the links forwards
+reaches a slot whose high port carries a selector edge — the chain's far end,
+where there is no next occurrence to link to. -/
+theorem exists_sel_five (hp : p.IsHamiltonianCycle) {v : V} :
+    ∀ (f n : ℕ) (c : Fin es.length × Bool), (occ es v).length ≤ n + f →
+      (occ es v)[n]? = some c → SideUsed p c →
+      ∃ d ∈ occ es v, ∃ i : Fin k, p.toSubgraph.Adj (slotNode d 5) (selNode i) := by
+  intro f
+  induction f with
+  | zero =>
+    intro n c hlen hn _
+    rw [List.getElem?_eq_none (by omega)] at hn
+    exact absurd hn (by simp)
+  | succ f ih =>
+    intro n c hlen hn hused
+    rcases exit_five hp hused with ⟨d, hd, hadj⟩ | ⟨i, hadj⟩
+    · obtain ⟨n', hn', hd'⟩ :=
+        getElem?_of_mem_chainIdx hd (mem_occ.mp (List.mem_of_getElem? hn))
+      rw [eq_of_getElem?_eq_of_nodup (nodup_occ es v) hn' hn] at hd'
+      exact ih (n + 1) d (by omega) hd' (sideUsed_of_link hp hadj).2
+    · exact ⟨c, List.mem_of_getElem? hn, i, hadj⟩
+
+/-- **Propagation down the chain**, to the near end. -/
+theorem exists_sel_zero (hp : p.IsHamiltonianCycle) {v : V} :
+    ∀ (n : ℕ) (c : Fin es.length × Bool), (occ es v)[n]? = some c → SideUsed p c →
+      ∃ d ∈ occ es v, ∃ i : Fin k, p.toSubgraph.Adj (slotNode d 0) (selNode i) := by
+  intro n
+  induction n with
+  | zero =>
+    intro c hn hused
+    rcases exit_zero hp hused with ⟨a, ha, hadj⟩ | ⟨i, hadj⟩
+    · obtain ⟨n', -, hc'⟩ := getElem?_of_mem_chainIdx ha
+        ((endpt_eq_of_mem_chainIdx ha).trans (mem_occ.mp (List.mem_of_getElem? hn)))
+      exact absurd (eq_of_getElem?_eq_of_nodup (nodup_occ es v) hc' hn) (by omega)
+    · exact ⟨c, List.mem_of_getElem? hn, i, hadj⟩
+  | succ n ih =>
+    intro c hn hused
+    rcases exit_zero hp hused with ⟨a, ha, hadj⟩ | ⟨i, hadj⟩
+    · obtain ⟨n', hn', hc'⟩ := getElem?_of_mem_chainIdx ha
+        ((endpt_eq_of_mem_chainIdx ha).trans (mem_occ.mp (List.mem_of_getElem? hn)))
+      have hnn := eq_of_getElem?_eq_of_nodup (nodup_occ es v) hc' hn
+      rw [show n' = n by omega] at hn'
+      exact ih a hn' (sideUsed_of_link hp hadj.symm).1
+    · exact ⟨c, List.mem_of_getElem? hn, i, hadj⟩
 
 end Propagation
 
