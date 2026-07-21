@@ -36,6 +36,44 @@ namespace Hardness
 def HAMILTONIAN_CIRCUIT : Problem GraphInstance :=
   fun x ↦ ∃ (a : x.V) (p : x.G.Walk a a), p.IsHamiltonianCycle
 
+/-! ## The extreme instances
+
+A reduction's degenerate branches need a fixed yes-instance and a fixed
+no-instance to emit. Under the predicate above these are the smallest ones
+available: no cycle is shorter than a triangle, so everything below three
+vertices is a no-instance, and the triangle itself is a yes-instance. -/
+
+/-- **Nothing smaller than a triangle.** A Hamiltonian circuit has length equal
+to the number of vertices, and a circuit has length at least three. -/
+theorem not_hamiltonianCircuit_of_card_lt_three {x : GraphInstance}
+    (h : Fintype.card x.V < 3) : ¬ HAMILTONIAN_CIRCUIT x := by
+  rintro ⟨a, p, hp⟩
+  have h3 : 3 ≤ p.length := hp.isCycle.isCircuit.three_le_length
+  rw [hp.length_eq] at h3
+  omega
+
+/-- The triangle: the smallest yes-instance. -/
+def triangleInstance : GraphInstance where
+  V := Fin 3
+  G := ⊤
+
+/-- The one-vertex graph: a no-instance, and the one a reduction emits when it
+must say no. -/
+def pointInstance : GraphInstance where
+  V := Fin 1
+  G := ⊥
+
+theorem hamiltonianCircuit_triangleInstance : HAMILTONIAN_CIRCUIT triangleInstance := by
+  change ∃ (a : Fin 3) (p : (⊤ : SimpleGraph (Fin 3)).Walk a a), p.IsHamiltonianCycle
+  refine ⟨0, .cons (by decide : (⊤ : SimpleGraph (Fin 3)).Adj 0 1)
+    (.cons (by decide : (⊤ : SimpleGraph (Fin 3)).Adj 1 2)
+      (.cons (by decide : (⊤ : SimpleGraph (Fin 3)).Adj 2 0) .nil)), ?_⟩
+  rw [SimpleGraph.Walk.isHamiltonianCycle_iff_isCycle_and_length_eq]
+  exact ⟨(SimpleGraph.Walk.isCycle_def _).mpr ⟨⟨by decide⟩, by simp, by decide⟩, rfl⟩
+
+theorem not_hamiltonianCircuit_pointInstance : ¬ HAMILTONIAN_CIRCUIT pointInstance :=
+  not_hamiltonianCircuit_of_card_lt_three (by simp [pointInstance])
+
 /-- **Renaming invariance**: having a Hamiltonian circuit transfers across a
 bijection matching the two adjacency relations. The witness is transported by
 `Walk.IsHamiltonianCycle.map`, which asks exactly for bijectivity. -/
