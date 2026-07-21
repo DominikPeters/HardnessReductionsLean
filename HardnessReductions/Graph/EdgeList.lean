@@ -141,6 +141,23 @@ theorem mem_touched_iff_occ_ne_nil {l : List (W × W)} {v : W} :
   push Not
   exact ⟨fun ⟨jb, h⟩ ↦ ⟨jb, mem_occ.mpr h⟩, fun ⟨jb, h⟩ ↦ ⟨jb, mem_occ.mp h⟩⟩
 
+/-- A mentioned vertex lies on an entry — the converse direction to
+`mem_touched_of_adj`, and what turns "some vertex is mentioned" into "the list
+is nonempty, and here is an entry". -/
+theorem exists_mem_of_mem_touched {l : List (W × W)} {v : W} (h : v ∈ touched l) :
+    ∃ p ∈ l, p.1 = v ∨ p.2 = v := by
+  obtain ⟨⟨j, b⟩, hj⟩ := mem_touched.mp h
+  refine ⟨l[j], List.getElem_mem j.isLt, ?_⟩
+  cases b
+  · exact Or.inl hj
+  · exact Or.inr hj
+
+/-- A mentioned vertex means there is an entry to mention it. -/
+theorem length_pos_of_mem_touched {l : List (W × W)} {v : W} (h : v ∈ touched l) :
+    0 < l.length := by
+  obtain ⟨⟨j, -⟩, -⟩ := mem_touched.mp h
+  exact Nat.lt_of_le_of_lt (Nat.zero_le _) j.isLt
+
 /-- An adjacency touches only mentioned vertices — an isolated vertex is one the
 list never names. -/
 theorem mem_touched_of_adj {l : List (W × W)} {u w : W} (h : (ofEdgeList l).Adj u w) :

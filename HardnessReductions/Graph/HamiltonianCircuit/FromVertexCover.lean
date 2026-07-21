@@ -2381,4 +2381,107 @@ theorem exists_isHamiltonianCycle_hcGraph (hinj : Function.Injective w)
 
 end Forward
 
+/-! ## The reduction
+
+Three branches, forced rather than cosmetic. Garey–Johnson assume
+`1 ≤ K ≤ |V|` and at least one edge; our instances are arbitrary, so:
+
+* `k ≥ n₁` (where `n₁` counts the *mentioned* vertices) is a yes-instance of
+  VERTEX COVER — the mentioned vertices themselves cover — and goes to the
+  triangle. This subsumes the edgeless case, which matters: with no edges and
+  `k = 0` the raw construction emits the empty graph, a no-instance, while
+  VERTEX COVER says yes.
+* Otherwise `k = 0` is a no-instance: `n₁ > 0` means an edge exists and no
+  empty set meets it. It goes to the one-vertex graph. (The raw construction is
+  probably non-Hamiltonian here too, but the backward direction genuinely uses
+  a selector to count against, and proving the degenerate case directly would
+  be work spent on nothing.)
+* Otherwise `1 ≤ k < n₁`, and both of those are load-bearing: `k ≥ 1` gives the
+  backward direction its selector, and `k < n₁` is what lets a small cover be
+  padded to exactly `k` mentioned vertices. -/
+
+open scoped Classical in
+/-- The gadget graph of an instance, with the two degenerate branches. -/
+noncomputable def hcInstance (x : GraphThresholdInstance) : GraphInstance :=
+  if (touched (graphEdgeList x.G)).length ≤ x.k then triangleInstance
+  else if x.k = 0 then pointInstance
+  else
+    { V := HCNode x.k (graphEdgeList x.G).length
+      G := hcGraph x.k (graphEdgeList x.G) (touched (graphEdgeList x.G)) }
+
+variable {x : GraphThresholdInstance}
+
+/-- Every listed pair is a genuine edge, so the list has no loops. -/
+theorem hcLoopFree (p : x.V × x.V) (hp : p ∈ graphEdgeList x.G) : p.1 ≠ p.2 :=
+  (adj_of_mem_graphEdgeList hp).ne
+
+/-- Both directions read the cover through the listed graph, and this is the
+identification that lets them: the enumeration is faithful. -/
+theorem isVertexCover_graphEdgeList_iff {s : Finset x.V} :
+    (ofEdgeList (graphEdgeList x.G)).IsVertexCover ↑s ↔ x.G.IsVertexCover ↑s := by
+  rw [ofEdgeList_graphEdgeList]
+
+/-- **The main branch, forward.** A cover of size at most `k`, with `k` below
+the number of mentioned vertices, yields a Hamiltonian circuit of the gadget. -/
+theorem exists_isHamiltonianCycle_of_vertexCover (hk0 : x.k ≠ 0)
+    (hkn : x.k < (touched (graphEdgeList x.G)).length) (h : VERTEX_COVER x) :
+    ∃ (a : HCNode x.k (graphEdgeList x.G).length)
+      (p : (hcGraph x.k (graphEdgeList x.G) (touched (graphEdgeList x.G))).Walk a a),
+      p.IsHamiltonianCycle := by
+  obtain ⟨s, hs, hcard⟩ := h
+  haveI : NeZero x.k := ⟨hk0⟩
+  obtain ⟨w, hinj, hw, hcov⟩ :=
+    exists_injective_cover_enumeration (isVertexCover_graphEdgeList_iff.mpr hs) hcard
+      hkn.le hcLoopFree
+  obtain ⟨v, hv⟩ := List.exists_mem_of_length_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hkn)
+  have hpos : 0 < (graphEdgeList x.G).length := length_pos_of_mem_touched hv
+  exact exists_isHamiltonianCycle_hcGraph hinj
+    (fun i ↦ mem_touched_iff_occ_ne_nil.mp (hw i)) hcov hw hpos
+
+/-- **The main branch, backward.** A Hamiltonian circuit of the gadget yields a
+cover of size at most `k`. -/
+theorem vertexCover_of_isHamiltonianCycle (hk0 : x.k ≠ 0)
+    {a : HCNode x.k (graphEdgeList x.G).length}
+    {p : (hcGraph x.k (graphEdgeList x.G) (touched (graphEdgeList x.G))).Walk a a}
+    (hp : p.IsHamiltonianCycle) : VERTEX_COVER x := by
+  obtain ⟨s, hcard, hmeet⟩ :=
+    exists_cover_of_isHamiltonianCycle hp ⟨0, Nat.pos_of_ne_zero hk0⟩
+      (fun c ↦ mem_touched.mpr ⟨c, rfl⟩)
+  refine ⟨s, isVertexCover_graphEdgeList_iff.mp (isVertexCover_ofEdgeList ?_), hcard⟩
+  rintro ⟨u, v⟩ huv
+  obtain ⟨j, h₁, h₂⟩ := exists_endpt_of_mem huv
+  exact h₁ ▸ h₂ ▸ hmeet j
+
+/-- **VERTEX COVER → HAMILTONIAN CIRCUIT** (Garey–Johnson Thm 3.4). -/
+noncomputable def vertexCoverToHamiltonianCircuit : VERTEX_COVER ⟶ᵣ HAMILTONIAN_CIRCUIT where
+  map := hcInstance
+  correct x := by
+    classical
+    rw [hcInstance]
+    by_cases h₁ : (touched (graphEdgeList x.G)).length ≤ x.k
+    · rw [if_pos h₁]
+      refine iff_of_true ⟨(touched (graphEdgeList x.G)).toFinset, ?_, ?_⟩
+        hamiltonianCircuit_triangleInstance
+      · exact isVertexCover_graphEdgeList_iff.mp (isVertexCover_touched _)
+      · rw [List.toFinset_card_of_nodup (nodup_touched _)]; exact h₁
+    · rw [if_neg h₁]
+      push Not at h₁
+      by_cases h₂ : x.k = 0
+      · rw [if_pos h₂]
+        refine iff_of_false ?_ not_hamiltonianCircuit_pointInstance
+        rintro ⟨s, hs, hcard⟩
+        rw [h₂, Nat.le_zero, Finset.card_eq_zero] at hcard
+        subst hcard
+        -- `n₁ > 0` names a mentioned vertex, hence an entry, hence an adjacency.
+        obtain ⟨v, hv⟩ := List.exists_mem_of_length_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) h₁)
+        obtain ⟨p, hp, -⟩ := exists_mem_of_mem_touched hv
+        exact absurd (hs (adj_of_mem_graphEdgeList hp)) (by simp)
+      · rw [if_neg h₂]
+        constructor
+        · intro h
+          obtain ⟨a, p, hp⟩ := exists_isHamiltonianCycle_of_vertexCover h₂ h₁ h
+          exact ⟨a, p, hp⟩
+        · rintro ⟨a, p, hp⟩
+          exact vertexCover_of_isHamiltonianCycle h₂ hp
+
 end Hardness
