@@ -66,6 +66,95 @@ instance [DecidableEq W] (l : List (W × W)) : DecidableRel (ofEdgeList l).Adj :
   unfold ofEdgeList
   infer_instance
 
+/-! ## Slots and occurrences
+
+A *slot* is a listed entry together with a side, `false` for the first endpoint
+and `true` for the second — Garey–Johnson's `(v, e)` with `v` an endpoint of
+`e`. The slots naming a given vertex, in listed order, are its occurrence list.
+A gadget that has to walk the entries at a vertex in a definite order — a chain,
+a rotation scheme, an incidence numbering — wants exactly this vocabulary, so it
+lives here rather than in any one reduction. -/
+
+/-- The endpoint a slot names. -/
+def endpt (l : List (W × W)) (jb : Fin l.length × Bool) : W :=
+  cond jb.2 (l[jb.1]).2 (l[jb.1]).1
+
+/-- Every slot, in listed order: entry `0` first side, entry `0` second side,
+entry `1` first side, … -/
+def occSlots (l : List (W × W)) : List (Fin l.length × Bool) :=
+  (List.finRange l.length).flatMap fun j ↦ [(j, false), (j, true)]
+
+theorem mem_occSlots (l : List (W × W)) (jb : Fin l.length × Bool) : jb ∈ occSlots l := by
+  obtain ⟨j, b⟩ := jb
+  refine List.mem_flatMap.mpr ⟨j, List.mem_finRange j, ?_⟩
+  cases b <;> simp
+
+theorem nodup_occSlots (l : List (W × W)) : (occSlots l).Nodup := by
+  refine List.nodup_flatMap.mpr ⟨fun j _ ↦ by simp, ?_⟩
+  refine (List.nodup_finRange _).imp_of_mem fun _ _ hne ↦ ?_
+  intro x hx hx'
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hx hx'
+  rcases hx with rfl | rfl <;> rcases hx' with h | h <;> simp_all
+
+/-- The two slots of a listed entry, named. -/
+theorem exists_endpt_of_mem {l : List (W × W)} {u w : W} (h : (u, w) ∈ l) :
+    ∃ j : Fin l.length, endpt l (j, false) = u ∧ endpt l (j, true) = w := by
+  obtain ⟨n, hn, hget⟩ := List.mem_iff_getElem.mp h
+  exact ⟨⟨n, hn⟩, by simp [endpt, hget], by simp [endpt, hget]⟩
+
+section Occurrences
+
+variable [DecidableEq W]
+
+/-- The occurrence list of a vertex: the slots naming it, in listed order. -/
+def occ (l : List (W × W)) (v : W) : List (Fin l.length × Bool) :=
+  (occSlots l).filter fun jb ↦ decide (endpt l jb = v)
+
+@[simp] theorem mem_occ {l : List (W × W)} {v : W} {jb : Fin l.length × Bool} :
+    jb ∈ occ l v ↔ endpt l jb = v := by
+  simp [occ, mem_occSlots]
+
+theorem nodup_occ (l : List (W × W)) (v : W) : (occ l v).Nodup :=
+  (nodup_occSlots l).filter _
+
+/-! ## The non-isolated vertices
+
+The vertices a list actually mentions, deduplicated. This is the list a
+reduction enumerates when it must produce a *specific* number of vertices —
+the size of a padded cover, the number of gadget copies — and the point of
+naming it once is that its two properties (no duplicates, and it contains
+everything an adjacency touches) are proved once too. -/
+
+/-- The vertices occurring in the list, without repetition. -/
+def touched (l : List (W × W)) : List W := ((occSlots l).map (endpt l)).dedup
+
+@[simp] theorem mem_touched {l : List (W × W)} {v : W} :
+    v ∈ touched l ↔ ∃ jb, endpt l jb = v := by
+  simp [touched, mem_occSlots]
+
+theorem nodup_touched (l : List (W × W)) : (touched l).Nodup := List.nodup_dedup _
+
+/-- A vertex is mentioned exactly when it has an occurrence. -/
+theorem mem_touched_iff_occ_ne_nil {l : List (W × W)} {v : W} :
+    v ∈ touched l ↔ occ l v ≠ [] := by
+  rw [mem_touched, Ne, List.eq_nil_iff_forall_not_mem]
+  push Not
+  exact ⟨fun ⟨jb, h⟩ ↦ ⟨jb, mem_occ.mpr h⟩, fun ⟨jb, h⟩ ↦ ⟨jb, mem_occ.mp h⟩⟩
+
+/-- An adjacency touches only mentioned vertices — an isolated vertex is one the
+list never names. -/
+theorem mem_touched_of_adj {l : List (W × W)} {u w : W} (h : (ofEdgeList l).Adj u w) :
+    u ∈ touched l ∧ w ∈ touched l := by
+  have key : ∀ {a b : W}, (a, b) ∈ l → a ∈ touched l ∧ b ∈ touched l := by
+    intro a b hab
+    obtain ⟨j, h₁, h₂⟩ := exists_endpt_of_mem hab
+    exact ⟨mem_touched.mpr ⟨_, h₁⟩, mem_touched.mpr ⟨_, h₂⟩⟩
+  rcases ((ofEdgeList_adj l u w).mp h).2 with hp | hp
+  · exact key hp
+  · exact (key hp).symm
+
+end Occurrences
+
 /-! ## Vertex covers
 
 A cover of a list-presented graph is exactly a set meeting every entry — the
@@ -88,6 +177,46 @@ theorem mem_or_mem_of_isVertexCover {l : List (W × W)} {c : Set W}
     (hc : (ofEdgeList l).IsVertexCover c) {u w : W} (hp : (u, w) ∈ l) (hne : u ≠ w) :
     u ∈ c ∨ w ∈ c :=
   hc (adj_of_mem_ofEdgeList hne hp)
+
+/-- Covers are upward closed in the *set*. (Mathlib's `IsVertexCover.mono` is the
+other monotonicity, in the graph.) -/
+theorem isVertexCover_mono {G : SimpleGraph W} {c d : Set W} (hcd : c ⊆ d)
+    (hc : G.IsVertexCover c) : G.IsVertexCover d := fun _ _ hadj ↦
+  (hc hadj).imp (fun h ↦ hcd h) (fun h ↦ hcd h)
+
+/-- **Normalization of a cover.** A cover of size *at most* `k` can be traded for
+one of size *exactly* `k` using only mentioned vertices, provided the list
+mentions at least `k` of them: drop the isolated members — they cover nothing —
+and pad from the vertices the list does mention.
+
+This is the shape a gadget construction wants. A reduction that builds one
+component per cover element cannot cope with a short cover (the gadget would be
+missing a piece) nor with an isolated one (there is no incidence for it to sit
+on), and the hypothesis `k ≤ (touched l).length` is exactly what the
+construction's degenerate branch leaves behind. -/
+theorem exists_isVertexCover_card_eq [DecidableEq W] {l : List (W × W)} {c : Finset W}
+    (hc : (ofEdgeList l).IsVertexCover ↑c) {k : ℕ} (hck : c.card ≤ k)
+    (hk : k ≤ (touched l).length) :
+    ∃ c' : Finset W, c'.card = k ∧ (∀ v ∈ c', v ∈ touched l) ∧
+      (ofEdgeList l).IsVertexCover ↑c' := by
+  classical
+  set T : Finset W := (touched l).toFinset with hT
+  have hTcard : T.card = (touched l).length := List.toFinset_card_of_nodup (nodup_touched l)
+  have hmemT : ∀ v : W, v ∈ T ↔ v ∈ touched l := by simp [hT]
+  -- Drop the isolated members: they meet no adjacency, so the rest still covers.
+  have hsub : c ∩ T ⊆ T := Finset.inter_subset_right
+  have hcov₁ : (ofEdgeList l).IsVertexCover ↑(c ∩ T) := by
+    intro u w hadj
+    obtain ⟨hu, hw⟩ := mem_touched_of_adj hadj
+    refine (hc hadj).imp (fun h ↦ ?_) (fun h ↦ ?_) <;>
+      simp only [Finset.coe_inter, Set.mem_inter_iff, Finset.mem_coe] at *
+    exacts [⟨h, (hmemT u).mpr hu⟩, ⟨h, (hmemT w).mpr hw⟩]
+  -- Pad up to exactly `k` from the mentioned vertices.
+  obtain ⟨c', hc'₁, hc'₂, hc'₃⟩ :=
+    Finset.exists_subsuperset_card_eq hsub
+      ((Finset.card_le_card Finset.inter_subset_left).trans hck) (by rw [hTcard]; exact hk)
+  exact ⟨c', hc'₃, fun v hv ↦ (hmemT v).mp (hc'₂ hv),
+    isVertexCover_mono (by exact_mod_cast hc'₁) hcov₁⟩
 
 /-! ## Faithful lists
 

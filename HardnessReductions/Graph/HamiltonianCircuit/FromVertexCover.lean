@@ -50,46 +50,7 @@ namespace Hardness
 
 variable {V : Type*}
 
-/-! ## Occurrences
-
-A *slot* is a listed edge together with a side, `false` for the first endpoint
-and `true` for the second — Garey–Johnson's `(v, e)` with `v` an endpoint of
-`e`. The slots of a vertex, in listed order, are its occurrence list; the chain
-of that vertex threads its components in that order. -/
-
-/-- The endpoint a slot names. -/
-def endpt (es : List (V × V)) (jb : Fin es.length × Bool) : V :=
-  cond jb.2 (es[jb.1]).2 (es[jb.1]).1
-
-/-- Every slot, in listed order: edge `0` first side, edge `0` second side, edge
-`1` first side, … -/
-def occSlots (es : List (V × V)) : List (Fin es.length × Bool) :=
-  (List.finRange es.length).flatMap fun j ↦ [(j, false), (j, true)]
-
-theorem mem_occSlots (es : List (V × V)) (jb : Fin es.length × Bool) : jb ∈ occSlots es := by
-  obtain ⟨j, b⟩ := jb
-  refine List.mem_flatMap.mpr ⟨j, List.mem_finRange j, ?_⟩
-  cases b <;> simp
-
-theorem nodup_occSlots (es : List (V × V)) : (occSlots es).Nodup := by
-  refine List.nodup_flatMap.mpr ⟨fun j _ ↦ by simp, ?_⟩
-  refine (List.nodup_finRange _).imp_of_mem fun _ _ hne ↦ ?_
-  intro x hx hx'
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hx hx'
-  rcases hx with rfl | rfl <;> rcases hx' with h | h <;> simp_all
-
 variable [DecidableEq V]
-
-/-- The occurrence list of a vertex: the slots naming it, in listed order. -/
-def occ (es : List (V × V)) (v : V) : List (Fin es.length × Bool) :=
-  (occSlots es).filter fun jb ↦ decide (endpt es jb = v)
-
-@[simp] theorem mem_occ {es : List (V × V)} {v : V} {jb : Fin es.length × Bool} :
-    jb ∈ occ es v ↔ endpt es jb = v := by
-  simp [occ, mem_occSlots]
-
-theorem nodup_occ (es : List (V × V)) (v : V) : (occ es v).Nodup :=
-  (nodup_occSlots es).filter _
 
 /-! ## The nodes -/
 
