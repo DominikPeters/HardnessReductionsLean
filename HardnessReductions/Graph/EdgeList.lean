@@ -118,6 +118,13 @@ theorem mem_edgeSyms {l : List (W × W)} {u w : W} :
     · exact ⟨(u, w), h, rfl⟩
     · exact ⟨(w, u), h, Sym2.eq_swap⟩
 
+/-- Adjacency against the *symmetrized* list — the form to reach for when a
+proof has to rule out whole families at once, since it says "this unoriented
+edge is not named" instead of chasing two orientations through every family. -/
+theorem adj_ofEdgeList_iff (l : List (W × W)) (u w : W) :
+    (ofEdgeList l).Adj u w ↔ u ≠ w ∧ s(u, w) ∈ edgeSyms l := by
+  rw [ofEdgeList_adj, mem_edgeSyms]
+
 /-- **The edges of a loop-free list are the pairs it names.** No `Nodup` is
 needed: a repeated entry names the same edge twice and the edge set does not
 notice. -/

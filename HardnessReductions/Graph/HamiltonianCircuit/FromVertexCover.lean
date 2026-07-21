@@ -313,16 +313,34 @@ all fall to the *ports*: as unordered pairs of rung numbers the families use
 `{r, r+1}`, `{0, 2}` and `{3, 5}`, `{5, 0}`, and a selector edge is not a pair
 of component nodes at all. -/
 
+/-- The fourteen edges of every cover-testing component: the rungs and the
+crosses. Kept as its own list because the backward direction's analysis of a
+component is entirely local — an interior node's neighbours are exactly its
+neighbours here. -/
+def compEdges (k m : ℕ) : List (HCNode k m × HCNode k m) :=
+  (rungFam k m).list ++ (crossFam k m).list
+
 /-- The gadget's edge list. -/
 def hcEdges (k : ℕ) (es : List (V × V)) (vs : List V) :
     List (HCNode k es.length × HCNode k es.length) :=
-  (rungFam k es.length).list ++ (crossFam k es.length).list ++ (linkFam k es vs).list ++
-    (selFam k es vs).list
+  compEdges k es.length ++ (linkFam k es vs).list ++ (selFam k es vs).list
 
 /-- The gadget graph: `k` selectors and a cover-testing component per listed
 edge, the components at a vertex chained in occurrence order. -/
 def hcGraph (k : ℕ) (es : List (V × V)) (vs : List V) : SimpleGraph (HCNode k es.length) :=
   ofEdgeList (hcEdges k es vs)
+
+/-- Named, per the instance-budget rule: search must not rediscover the equality
+of a sum of products at every use, nor unfold `hcGraph` to find its adjacency
+decidable. -/
+instance instDecEqHCNode (k m : ℕ) : DecidableEq (HCNode k m) := inferInstance
+
+instance instFintypeHCNode (k m : ℕ) : Fintype (HCNode k m) := inferInstance
+
+instance instDecAdjHcGraph (k : ℕ) (es : List (V × V)) (vs : List V) :
+    DecidableRel (hcGraph k es vs).Adj := by
+  unfold hcGraph
+  infer_instance
 
 theorem loopless_hcEdges (k : ℕ) (es : List (V × V)) (vs : List V) :
     ∀ e ∈ hcEdges k es vs, e.1 ≠ e.2 := by
@@ -339,7 +357,7 @@ theorem loopless_hcEdges (k : ℕ) (es : List (V × V)) (vs : List V) :
     refine EdgeFamily.loopless_list _ fun ⟨i, a, r⟩ _ ↦ ?_
     simp [selFam, slotNode]
   intro e he
-  simp only [hcEdges, List.mem_append] at he
+  simp only [hcEdges, compEdges, List.mem_append] at he
   rcases he with ((he | he) | he) | he
   exacts [hrung e he, hcross e he, hlink e he, hsel e he]
 
@@ -360,12 +378,12 @@ theorem nodup_hcEdgeSyms (k : ℕ) (es : List (V × V)) {vs : List V} (hvs : vs.
     refine EdgeFamily.disjoint_edgeSyms _ _ ?_
     rintro ⟨j, b, t⟩ - ⟨a, c⟩ -
     cases t <;> simp [EdgeFamily.sym, crossFam, linkFam, slotNode]
-  have hsel : ∀ s ∈ edgeSyms ((rungFam k es.length).list ++ (crossFam k es.length).list ++
-      (linkFam k es vs).list), s ∉ edgeSyms (selFam k es vs).list := by
+  have hsel : ∀ s ∈ edgeSyms (compEdges k es.length ++ (linkFam k es vs).list),
+      s ∉ edgeSyms (selFam k es vs).list := by
     intro s hs hs'
     rw [EdgeFamily.edgeSyms_list, List.mem_map] at hs'
     obtain ⟨⟨i, a, r⟩, -, rfl⟩ := hs'
-    simp only [edgeSyms_append, List.mem_append] at hs
+    simp only [compEdges, edgeSyms_append, List.mem_append] at hs
     rcases hs with (hs | hs) | hs
     · rw [EdgeFamily.edgeSyms_list, List.mem_map] at hs
       obtain ⟨⟨j, b, r'⟩, -, h⟩ := hs
@@ -377,6 +395,7 @@ theorem nodup_hcEdgeSyms (k : ℕ) (es : List (V × V)) {vs : List V} (hvs : vs.
       obtain ⟨⟨a', c'⟩, -, h⟩ := hs
       simp [EdgeFamily.sym, linkFam, selFam, slotNode] at h
   have hbool : ([false, true] : List Bool).Nodup := by decide
+  rw [hcEdges]
   refine nodup_edgeSyms_append (nodup_edgeSyms_append (nodup_edgeSyms_append
     ((rungFam k es.length).nodup_edgeSyms_list
       ((List.nodup_finRange _).product (hbool.product (List.nodup_finRange _)))
@@ -386,9 +405,188 @@ theorem nodup_hcEdgeSyms (k : ℕ) (es : List (V × V)) {vs : List V} (hvs : vs.
     ((linkFam k es vs).nodup_edgeSyms_list (nodup_linkFam_idx k hvs) (symInjOn_linkFam k)) ?_)
     ((selFam k es vs).nodup_edgeSyms_list (nodup_selFam_idx k hvs) (symInjOn_selFam k)) hsel
   intro s hs
-  rw [edgeSyms_append, List.mem_append] at hs
+  rw [compEdges, edgeSyms_append, List.mem_append] at hs
   rcases hs with hs | hs
   · exact hrl s hs
   · exact hcl s hs
+
+/-! ## The neighbourhood inventory
+
+The table of who is adjacent to whom, and the fact that makes the backward
+direction *local*: outside its two ports, a component node's neighbours all lie
+inside its own component. The chain families touch a component only at ports `0`
+and `5`, so an interior node of a component sees nothing else. -/
+
+/-- Adjacency inside a component, as a table on side-and-rung pairs: same side
+and consecutive rungs, or opposite sides at `(0, 2)` or `(3, 5)`. -/
+def CompAdj (b : Bool) (r : Fin 6) (b' : Bool) (r' : Fin 6) : Prop :=
+  (b = b' ∧ (r.1 + 1 = r'.1 ∨ r'.1 + 1 = r.1)) ∨
+    (b ≠ b' ∧ ((r = 0 ∧ r' = 2) ∨ (r = 2 ∧ r' = 0) ∨ (r = 3 ∧ r' = 5) ∨ (r = 5 ∧ r' = 3)))
+
+instance (b : Bool) (r : Fin 6) (b' : Bool) (r' : Fin 6) : Decidable (CompAdj b r b' r') := by
+  unfold CompAdj; infer_instance
+
+theorem mem_rungFam_idx (i : Fin m × Bool × Fin 5) : i ∈ (rungFam k m).idx := by
+  obtain ⟨j, b, r⟩ := i
+  refine List.mem_product.mpr ⟨List.mem_finRange j, List.mem_product.mpr ⟨?_, List.mem_finRange r⟩⟩
+  cases b <;> simp
+
+theorem mem_crossFam_idx (i : Fin m × Bool × Bool) : i ∈ (crossFam k m).idx := by
+  obtain ⟨j, b, t⟩ := i
+  refine List.mem_product.mpr ⟨List.mem_finRange j, List.mem_product.mpr ⟨?_, ?_⟩⟩ <;>
+    [cases b; cases t] <;> simp
+
+/-- **The component table.** Both directions: a component node's neighbours in
+the component graph are the ones `CompAdj` lists, all in its own component. -/
+theorem adj_compEdges_iff (j : Fin m) (b : Bool) (r : Fin 6) (x : HCNode k m) :
+    (ofEdgeList (compEdges k m)).Adj (covNode j b r) x ↔
+      ∃ b' r', x = covNode j b' r' ∧ CompAdj b r b' r' := by
+  constructor
+  · intro hadj
+    rw [adj_ofEdgeList_iff, compEdges, edgeSyms_append, List.mem_append] at hadj
+    obtain ⟨-, hmem⟩ := hadj
+    rcases hmem with hmem | hmem
+    · rw [EdgeFamily.edgeSyms_list, List.mem_map] at hmem
+      obtain ⟨⟨j₀, b₀, r₀⟩, -, h⟩ := hmem
+      simp only [EdgeFamily.sym, rungFam] at h
+      rcases Sym2.eq_iff.mp h with ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩
+      · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp h₁
+        exact ⟨b₀, r₀.succ, h₂.symm, Or.inl ⟨rfl, Or.inl (by simp)⟩⟩
+      · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp h₂
+        exact ⟨b₀, r₀.castSucc, h₁.symm, Or.inl ⟨rfl, Or.inr (by simp)⟩⟩
+    · rw [EdgeFamily.edgeSyms_list, List.mem_map] at hmem
+      obtain ⟨⟨j₀, b₀, t⟩, -, h⟩ := hmem
+      cases t <;> simp only [EdgeFamily.sym, crossFam, cond_false, cond_true] at h
+      · rcases Sym2.eq_iff.mp h with ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩
+        · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp h₁
+          exact ⟨!b₀, 2, h₂.symm, Or.inr ⟨by simp, by simp⟩⟩
+        · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp h₂
+          exact ⟨!(!b₀), 0, by rw [← h₁, Bool.not_not], Or.inr ⟨by simp, by simp⟩⟩
+      · rcases Sym2.eq_iff.mp h with ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩
+        · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp h₁
+          exact ⟨!b₀, 5, h₂.symm, Or.inr ⟨by simp, by simp⟩⟩
+        · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp h₂
+          exact ⟨!(!b₀), 3, by rw [← h₁, Bool.not_not], Or.inr ⟨by simp, by simp⟩⟩
+  · rintro ⟨b', r', rfl, h⟩
+    have hlow : ∀ c : Bool, (ofEdgeList (compEdges k m)).Adj (covNode j c 0) (covNode j (!c) 2) :=
+      fun c ↦ adj_of_mem_ofEdgeList (by simp) (List.mem_append_right _
+        (List.mem_map_of_mem (mem_crossFam_idx (j, c, false))))
+    have hhigh : ∀ c : Bool, (ofEdgeList (compEdges k m)).Adj (covNode j c 3) (covNode j (!c) 5) :=
+      fun c ↦ adj_of_mem_ofEdgeList (by simp) (List.mem_append_right _
+        (List.mem_map_of_mem (mem_crossFam_idx (j, c, true))))
+    have hrung : ∀ (c : Bool) (s : Fin 5),
+        (ofEdgeList (compEdges k m)).Adj (covNode j c s.castSucc) (covNode j c s.succ) :=
+      fun c s ↦ adj_of_mem_ofEdgeList (by simp [Fin.ext_iff])
+        (List.mem_append_left _ (List.mem_map_of_mem (mem_rungFam_idx (j, c, s))))
+    rcases h with ⟨rfl, hr | hr⟩ | ⟨hbb, hr⟩
+    · have hlt : r.1 < 5 := by have := r'.isLt; omega
+      have hadj := hrung b ⟨r.1, hlt⟩
+      rwa [show (⟨r.1, hlt⟩ : Fin 5).castSucc = r from Fin.ext rfl,
+        show (⟨r.1, hlt⟩ : Fin 5).succ = r' from Fin.ext (by simpa using hr)] at hadj
+    · have hlt : r'.1 < 5 := by have := r.isLt; omega
+      have hadj := (hrung b ⟨r'.1, hlt⟩).symm
+      rwa [show (⟨r'.1, hlt⟩ : Fin 5).castSucc = r' from Fin.ext rfl,
+        show (⟨r'.1, hlt⟩ : Fin 5).succ = r from Fin.ext (by simpa using hr)] at hadj
+    · have hb' : b' = !b := by cases b <;> cases b' <;> simp_all
+      subst hb'
+      rcases hr with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · exact hlow b
+      · have hadj := (hlow (!b)).symm; rwa [Bool.not_not] at hadj
+      · exact hhigh b
+      · have hadj := (hhigh (!b)).symm; rwa [Bool.not_not] at hadj
+
+/-- The entries of the two chain families meet a component only at its ports. -/
+theorem port_of_mem_endSlots {v : V} {p : (Fin es.length × Bool) × Fin 6}
+    (h : p ∈ endSlots es v) : p.2 = 0 ∨ p.2 = 5 := by
+  rcases hoc : occ es v with _ | ⟨a, t⟩
+  · rw [endSlots, hoc] at h; simp at h
+  · rw [endSlots, hoc] at h
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+    rcases h with hp | hp <;> simp [hp]
+
+/-- **Interiority**: away from its ports, a component node's adjacencies in the
+gadget are exactly its adjacencies in its own component. The whole backward
+analysis of a component rests on this line. -/
+theorem adj_hcGraph_interior {j : Fin es.length} {b : Bool} {r : Fin 6}
+    (hr0 : r ≠ 0) (hr5 : r ≠ 5) (x : HCNode k es.length) :
+    (hcGraph k es vs).Adj (covNode j b r) x ↔
+      (ofEdgeList (compEdges k es.length)).Adj (covNode j b r) x := by
+  have hlink : s(covNode j b r, x) ∉ edgeSyms (linkFam k es vs).list := by
+    rw [EdgeFamily.edgeSyms_list]
+    intro hmem
+    obtain ⟨⟨a, c⟩, -, h⟩ := List.mem_map.mp hmem
+    simp only [EdgeFamily.sym, linkFam, slotNode] at h
+    rcases Sym2.eq_iff.mp h with ⟨h₁, -⟩ | ⟨-, h₂⟩
+    · exact hr5 (covNode_inj.mp h₁).2.2.symm
+    · exact hr0 (covNode_inj.mp h₂).2.2.symm
+  have hsel : s(covNode j b r, x) ∉ edgeSyms (selFam k es vs).list := by
+    rw [EdgeFamily.edgeSyms_list]
+    intro hmem
+    obtain ⟨⟨i, a, r'⟩, hidx, h⟩ := List.mem_map.mp hmem
+    have hr' : r' = 0 ∨ r' = 5 := by
+      obtain ⟨-, hidx⟩ := List.mem_product.mp hidx
+      obtain ⟨v, -, hv⟩ := List.mem_flatMap.mp hidx
+      exact port_of_mem_endSlots hv
+    simp only [EdgeFamily.sym, selFam, slotNode] at h
+    rcases Sym2.eq_iff.mp h with ⟨h₁, -⟩ | ⟨-, h₂⟩
+    · exact absurd h₁ (by simp)
+    · rcases hr' with rfl | rfl
+      · exact hr0 (covNode_inj.mp h₂).2.2.symm
+      · exact hr5 (covNode_inj.mp h₂).2.2.symm
+  rw [hcGraph, adj_ofEdgeList_iff, adj_ofEdgeList_iff, hcEdges, edgeSyms_append,
+    edgeSyms_append, List.mem_append, List.mem_append]
+  tauto
+
+/-- Interiority and the table, composed: the form the component analysis reads.
+At an interior rung the neighbours are named by `CompAdj`, which is decidable,
+so each concrete rung's neighbourhood is a `decide` away. -/
+theorem adj_hcGraph_interior_iff {j : Fin es.length} {b : Bool} {r : Fin 6}
+    (hr0 : r ≠ 0) (hr5 : r ≠ 5) (x : HCNode k es.length) :
+    (hcGraph k es vs).Adj (covNode j b r) x ↔
+      ∃ b' r', x = covNode j b' r' ∧ CompAdj b r b' r' :=
+  (adj_hcGraph_interior hr0 hr5 x).trans (adj_compEdges_iff j b r x)
+
+/-- **The forcing anchors.** The two nodes `covNode j b 1` and `covNode j b 4`
+have degree exactly two, so a Hamiltonian circuit is obliged to use both of
+their edges — the fact the whole component analysis is levered on. -/
+theorem neighborFinset_covNode_one (k : ℕ) (es : List (V × V)) (vs : List V)
+    (j : Fin es.length) (b : Bool) :
+    (hcGraph k es vs).neighborFinset (covNode j b 1) = {covNode j b 0, covNode j b 2} := by
+  ext x
+  rw [SimpleGraph.mem_neighborFinset, adj_hcGraph_interior_iff (by decide) (by decide)]
+  constructor
+  · rintro ⟨b', r', rfl, h⟩
+    revert h
+    cases b <;> cases b' <;> fin_cases r' <;> simp [CompAdj, Fin.ext_iff]
+  · intro hx
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+    rcases hx with rfl | rfl
+    · exact ⟨b, 0, rfl, Or.inl ⟨rfl, Or.inr (by decide)⟩⟩
+    · exact ⟨b, 2, rfl, Or.inl ⟨rfl, Or.inl (by decide)⟩⟩
+
+theorem neighborFinset_covNode_four (k : ℕ) (es : List (V × V)) (vs : List V)
+    (j : Fin es.length) (b : Bool) :
+    (hcGraph k es vs).neighborFinset (covNode j b 4) = {covNode j b 3, covNode j b 5} := by
+  ext x
+  rw [SimpleGraph.mem_neighborFinset, adj_hcGraph_interior_iff (by decide) (by decide)]
+  constructor
+  · rintro ⟨b', r', rfl, h⟩
+    revert h
+    cases b <;> cases b' <;> fin_cases r' <;> simp [CompAdj, Fin.ext_iff]
+  · intro hx
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+    rcases hx with rfl | rfl
+    · exact ⟨b, 3, rfl, Or.inl ⟨rfl, Or.inr (by decide)⟩⟩
+    · exact ⟨b, 5, rfl, Or.inl ⟨rfl, Or.inl (by decide)⟩⟩
+
+theorem degree_covNode_one (k : ℕ) (es : List (V × V)) (vs : List V)
+    (j : Fin es.length) (b : Bool) : (hcGraph k es vs).degree (covNode j b 1) = 2 := by
+  rw [← SimpleGraph.card_neighborFinset_eq_degree, neighborFinset_covNode_one]
+  exact Finset.card_pair (by simp)
+
+theorem degree_covNode_four (k : ℕ) (es : List (V × V)) (vs : List V)
+    (j : Fin es.length) (b : Bool) : (hcGraph k es vs).degree (covNode j b 4) = 2 := by
+  rw [← SimpleGraph.card_neighborFinset_eq_degree, neighborFinset_covNode_four]
+  exact Finset.card_pair (by simp)
 
 end Hardness
