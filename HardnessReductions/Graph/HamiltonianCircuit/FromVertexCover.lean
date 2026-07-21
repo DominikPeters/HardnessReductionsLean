@@ -2095,6 +2095,94 @@ theorem chosenGraph_ncard_neighborSet_five (hinj : Function.Injective w)
     rw [hset]
     exact Set.ncard_pair (by simp)
 
+/-! ### The selectors
+
+A selector's two chosen edges are the head of its own chain and the tail of its
+predecessor's — which is where the cyclic indexing of the cover enumeration is
+spent. Both exist because a cover member is non-isolated, and they are distinct
+because they land on different ports. -/
+
+theorem chosenGraph_adj_selNode (i : Fin k) (x : HCNode k es.length) :
+    (chosenGraph es w).Adj (selNode i) x ↔
+      (∃ a, (occ es (w i)).head? = some a ∧ x = slotNode a 0) ∨
+      (∃ (i' : Fin k) (a : Fin es.length × Bool), i' + 1 = i ∧
+        (occ es (w i')).getLast? = some a ∧ x = slotNode a 5) := by
+  rw [chosenGraph_adj]
+  constructor
+  · rintro ⟨-, h | h⟩
+    · rcases chosenAdj_inv h with
+        ⟨j', b', s, hs, he, hx⟩ | ⟨j', b', hu, he, hx⟩ | ⟨j', b', hu, he, hx⟩ |
+        ⟨j', b', hu, he, hx⟩ | ⟨a, c, -, he, hx⟩ | ⟨i₀, a, hh, he, hx⟩ | ⟨i₀, a, -, he, hx⟩
+      · exact absurd he (by simp)
+      · exact absurd he (by simp)
+      · exact absurd he (by simp)
+      · exact absurd he (by simp)
+      · exact absurd he (by simp [slotNode])
+      · exact Or.inl ⟨a, by rw [selNode_inj.mp he]; exact hh, hx⟩
+      · exact absurd he (by simp [slotNode])
+    · rcases chosenAdj_inv h with
+        ⟨j', b', s, hs, he, hx⟩ | ⟨j', b', hu, he, hx⟩ | ⟨j', b', hu, he, hx⟩ |
+        ⟨j', b', hu, he, hx⟩ | ⟨a, c, -, he, hx⟩ | ⟨i₀, a, -, he, hx⟩ | ⟨i₀, a, hl, he, hx⟩
+      · exact absurd hx (by simp)
+      · exact absurd hx (by simp)
+      · exact absurd hx (by simp)
+      · exact absurd hx (by simp)
+      · exact absurd hx (by simp [slotNode])
+      · exact absurd hx (by simp [slotNode])
+      · exact Or.inr ⟨i₀, a, (selNode_inj.mp hx).symm, hl, he⟩
+  · rintro (⟨a, hh, rfl⟩ | ⟨i', a, rfl, hl, rfl⟩)
+    · exact ⟨by simp [slotNode], Or.inl (ChosenAdj.selStart i hh)⟩
+    · exact ⟨by simp [slotNode], Or.inr (ChosenAdj.selEnd i' hl)⟩
+
+theorem chosenGraph_ncard_neighborSet_selNode (hne : ∀ i, occ es (w i) ≠ []) (i : Fin k) :
+    ((chosenGraph es w).neighborSet (selNode i)).ncard = 2 := by
+  obtain ⟨a, ha⟩ : ∃ a, (occ es (w i)).head? = some a := by
+    cases h : occ es (w i) with
+    | nil => exact absurd h (hne i)
+    | cons x t => exact ⟨x, rfl⟩
+  obtain ⟨c, hc⟩ : ∃ c, (occ es (w (i - 1))).getLast? = some c := by
+    cases h : occ es (w (i - 1)) with
+    | nil => exact absurd h (hne _)
+    | cons x t => exact ⟨_, @List.getLast?_eq_some_getLast _ _ (List.cons_ne_nil x t)⟩
+  have hpred : ∀ i' : Fin k, i' + 1 = i ↔ i' = i - 1 := by
+    intro i'
+    constructor
+    · rintro rfl; simp
+    · rintro rfl; simp
+  have hset : (chosenGraph es w).neighborSet (selNode i) = {slotNode a 0, slotNode c 5} := by
+    ext x
+    rw [SimpleGraph.mem_neighborSet, chosenGraph_adj_selNode]
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+    constructor
+    · rintro (⟨a', ha', rfl⟩ | ⟨i', c', hi', hc', rfl⟩)
+      · exact Or.inl (by rw [Option.some_injective _ (ha'.symm.trans ha)])
+      · rw [(hpred i').mp hi'] at hc'
+        exact Or.inr (by rw [Option.some_injective _ (hc'.symm.trans hc)])
+    · rintro (rfl | rfl)
+      · exact Or.inl ⟨a, ha, rfl⟩
+      · exact Or.inr ⟨i - 1, c, (hpred _).mpr rfl, hc, rfl⟩
+  rw [hset]
+  exact Set.ncard_pair (by simp [slotNode])
+
+/-- **Every node has exactly two chosen neighbours.** The three inventories —
+interior rung, port, selector — exhaust the node type. -/
+theorem chosenGraph_ncard_neighborSet (hinj : Function.Injective w)
+    (hne : ∀ i, occ es (w i) ≠ []) (u : HCNode k es.length) :
+    ((chosenGraph es w).neighborSet u).ncard = 2 := by
+  obtain i | ⟨j, b, r⟩ := u
+  · exact chosenGraph_ncard_neighborSet_selNode hne i
+  · rcases eq_or_ne r 0 with rfl | hr0
+    · exact chosenGraph_ncard_neighborSet_zero hinj j b
+    · rcases eq_or_ne r 5 with rfl | hr5
+      · exact chosenGraph_ncard_neighborSet_five hinj j b
+      · exact chosenGraph_ncard_neighborSet_interior hr0 hr5
+
+/-- **The witness graph is a 2-factor.** Half of what
+`exists_isHamiltonianCycle_of_isCycles` asks for; connectivity is the other. -/
+theorem chosenGraph_isCycles (hinj : Function.Injective w) (hne : ∀ i, occ es (w i) ≠ []) :
+    (chosenGraph es w).IsCycles :=
+  fun {_} _ ↦ chosenGraph_ncard_neighborSet hinj hne _
+
 end Forward
 
 end Hardness
