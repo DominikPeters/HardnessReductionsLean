@@ -152,6 +152,18 @@ theorem exists_mem_of_mem_touched {l : List (W × W)} {v : W} (h : v ∈ touched
   · exact Or.inl hj
   · exact Or.inr hj
 
+/-- Being mentioned, as a statement about entries rather than slots. The slot
+form (`mem_touched`) is what proofs about occurrence lists want; this one is
+what a *program* can test, since a program iterates over entries and has no
+notion of a slot. -/
+theorem mem_touched_iff_exists_mem {l : List (W × W)} {v : W} :
+    v ∈ touched l ↔ ∃ p ∈ l, p.1 = v ∨ p.2 = v := by
+  refine ⟨exists_mem_of_mem_touched, ?_⟩
+  rintro ⟨⟨a, b⟩, hp, hor⟩
+  obtain ⟨j, h₁, h₂⟩ := exists_endpt_of_mem hp
+  exact mem_touched.mpr (hor.elim (fun h ↦ ⟨(j, false), h₁.trans h⟩)
+    (fun h ↦ ⟨(j, true), h₂.trans h⟩))
+
 /-- A mentioned vertex means there is an entry to mention it. -/
 theorem length_pos_of_mem_touched {l : List (W × W)} {v : W} (h : v ∈ touched l) :
     0 < l.length := by
