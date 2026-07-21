@@ -580,6 +580,47 @@ theorem mem_crossFam_idx (i : Fin m × Bool × Bool) : i ∈ (crossFam k m).idx 
   refine List.mem_product.mpr ⟨List.mem_finRange j, List.mem_product.mpr ⟨?_, ?_⟩⟩ <;>
     [cases b; cases t] <;> simp
 
+/-! ## Construction adjacencies
+
+The cheap direction of the inventory: the edges the construction *puts* into the
+graph, one lemma per family. The forward direction's witness graph is a subgraph
+of this one, and these are what it is checked against. -/
+
+theorem adj_hcGraph_rung (k : ℕ) (es : List (V × V)) (vs : List V)
+    (j : Fin es.length) (b : Bool) (s : Fin 5) :
+    (hcGraph k es vs).Adj (covNode j b s.castSucc) (covNode j b s.succ) :=
+  adj_of_mem_ofEdgeList (by simp [Fin.ext_iff])
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map_of_mem (mem_rungFam_idx (j, b, s))))))
+
+theorem adj_hcGraph_crossLow (k : ℕ) (es : List (V × V)) (vs : List V)
+    (j : Fin es.length) (b : Bool) :
+    (hcGraph k es vs).Adj (covNode j b 0) (covNode j (!b) 2) :=
+  adj_of_mem_ofEdgeList (by simp)
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+      (List.mem_map_of_mem (mem_crossFam_idx (j, b, false))))))
+
+theorem adj_hcGraph_crossHigh (k : ℕ) (es : List (V × V)) (vs : List V)
+    (j : Fin es.length) (b : Bool) :
+    (hcGraph k es vs).Adj (covNode j b 3) (covNode j (!b) 5) :=
+  adj_of_mem_ofEdgeList (by simp)
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+      (List.mem_map_of_mem (mem_crossFam_idx (j, b, true))))))
+
+theorem adj_hcGraph_link (k : ℕ) {a c : Fin es.length × Bool}
+    (h : (a, c) ∈ chainIdx es vs) :
+    (hcGraph k es vs).Adj (slotNode a 5) (slotNode c 0) :=
+  adj_of_mem_ofEdgeList (by simp [slotNode])
+    (List.mem_append_left _ (List.mem_append_right _
+      (List.mem_map_of_mem (h : (a, c) ∈ (linkFam k es vs).idx))))
+
+theorem adj_hcGraph_sel {k : ℕ} (i : Fin k) {a : Fin es.length × Bool} {r : Fin 6}
+    (h : (a, r) ∈ endIdx es vs) :
+    (hcGraph k es vs).Adj (selNode i) (slotNode a r) :=
+  adj_of_mem_ofEdgeList (by simp [slotNode])
+    (List.mem_append_right _ (List.mem_map_of_mem
+      (List.mem_product.mpr ⟨List.mem_finRange i, h⟩ : (i, a, r) ∈ (selFam k es vs).idx)))
+
 /-- **The component table.** Both directions: a component node's neighbours in
 the component graph are the ones `CompAdj` lists, all in its own component. -/
 theorem adj_compEdges_iff (j : Fin m) (b : Bool) (r : Fin 6) (x : HCNode k m) :
@@ -1425,5 +1466,91 @@ theorem exists_cover_of_isHamiltonianCycle {o : HCNode k es.length}
   · exact Or.inl (by simpa using hmemW)
 
 end Propagation
+
+/-! ## The forward direction
+
+Given `k` cover vertices, each carrying at least one occurrence, the witness
+circuit is Garey–Johnson's: `a₀ → chain (w 0) → a₁ → chain (w 1) → ⋯ → a₀`,
+traversing each component in the mode its covered sides dictate. **The walk is
+never built.** The *chosen* edges are named outright as a graph, and
+`exists_isHamiltonianCycle_of_isCycles` turns "every vertex has exactly two
+chosen neighbours, and the chosen graph is connected" into the circuit.
+
+The chosen graph is a plain relation rather than an edge list, and deliberately
+so: nothing about it is ever emitted, counted or certified, so it owes none of
+the size-model and faithfulness obligations `hcEdges` does. Only the
+*construction* has to be a list.
+
+The seven clauses are one orientation each; `fromRel` symmetrizes. Which of
+them fire in a component is governed by the two bits `usedSide j false`,
+`usedSide j true`, exactly as in the backward direction's mode lemma — a side's
+middle rung is chosen iff the *other* side is used, and its two crosses iff it
+is not. -/
+
+section Forward
+
+variable [NeZero k] {w : Fin k → V}
+
+/-- The side of a component whose endpoint was chosen for the cover. -/
+def usedSide (es : List (V × V)) (w : Fin k → V) (j : Fin es.length) (b : Bool) : Bool :=
+  decide (∃ i, w i = endpt es (j, b))
+
+/-- **The chosen edges**, one orientation each: the eight outer rungs of every
+component, the middle rung of a side whose opposite side is used, the two
+crosses off the middle of a side whose opposite side is not, the links of the
+`k` chosen chains, and the `2k` selector edges closing the circuit. -/
+inductive ChosenAdj (es : List (V × V)) (w : Fin k → V) :
+    HCNode k es.length → HCNode k es.length → Prop
+  | rung (j : Fin es.length) (b : Bool) (s : Fin 5) (h : s ≠ 2) :
+      ChosenAdj es w (covNode j b s.castSucc) (covNode j b s.succ)
+  | mid (j : Fin es.length) (b : Bool) (h : usedSide es w j (!b)) :
+      ChosenAdj es w (covNode j b 2) (covNode j b 3)
+  | crossLow (j : Fin es.length) (b : Bool) (h : ¬ usedSide es w j (!b)) :
+      ChosenAdj es w (covNode j (!b) 0) (covNode j b 2)
+  | crossHigh (j : Fin es.length) (b : Bool) (h : ¬ usedSide es w j (!b)) :
+      ChosenAdj es w (covNode j b 3) (covNode j (!b) 5)
+  | link {a c : Fin es.length × Bool} (h : (a, c) ∈ chainIdx es (List.ofFn w)) :
+      ChosenAdj es w (slotNode a 5) (slotNode c 0)
+  | selStart (i : Fin k) {a : Fin es.length × Bool} (h : (occ es (w i)).head? = some a) :
+      ChosenAdj es w (selNode i) (slotNode a 0)
+  | selEnd (i : Fin k) {a : Fin es.length × Bool} (h : (occ es (w i)).getLast? = some a) :
+      ChosenAdj es w (slotNode a 5) (selNode (i + 1))
+
+/-- The witness graph: the chosen edges, symmetrized. -/
+def chosenGraph (es : List (V × V)) (w : Fin k → V) : SimpleGraph (HCNode k es.length) :=
+  SimpleGraph.fromRel (ChosenAdj es w)
+
+theorem chosenGraph_adj {u x : HCNode k es.length} :
+    (chosenGraph es w).Adj u x ↔ u ≠ x ∧ (ChosenAdj es w u x ∨ ChosenAdj es w x u) :=
+  SimpleGraph.fromRel_adj ..
+
+/-- A chain of a chosen vertex is a chain of the gadget. -/
+theorem mem_chainIdx_of_ofFn (hw : ∀ i, w i ∈ vs)
+    {ac : (Fin es.length × Bool) × (Fin es.length × Bool)}
+    (h : ac ∈ chainIdx es (List.ofFn w)) : ac ∈ chainIdx es vs := by
+  obtain ⟨v, hv, h⟩ := mem_chainIdx.mp h
+  obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hv
+  exact mem_chainIdx.mpr ⟨w i, hw i, h⟩
+
+/-- **The chosen edges are construction edges.** -/
+theorem chosenGraph_le (hw : ∀ i, w i ∈ vs) : chosenGraph es w ≤ hcGraph k es vs := by
+  have key : ∀ u x, ChosenAdj es w u x → (hcGraph k es vs).Adj u x := by
+    intro u x hux
+    cases hux with
+    | rung j b s _ => exact adj_hcGraph_rung k es vs j b s
+    | mid j b _ => simpa using adj_hcGraph_rung k es vs j b 2
+    | crossLow j b _ => simpa using adj_hcGraph_crossLow k es vs j (!b)
+    | crossHigh j b _ => exact adj_hcGraph_crossHigh k es vs j b
+    | link h => exact adj_hcGraph_link k (mem_chainIdx_of_ofFn hw h)
+    | selStart i h =>
+        exact adj_hcGraph_sel i (mem_endIdx.mpr ⟨w i, hw i, mem_endSlots_zero_iff.mpr h⟩)
+    | selEnd i h =>
+        exact (adj_hcGraph_sel (i + 1)
+          (mem_endIdx.mpr ⟨w i, hw i, mem_endSlots_five_iff.mpr h⟩)).symm
+  intro u x h
+  rcases chosenGraph_adj.mp h with ⟨-, hor | hor⟩
+  exacts [key _ _ hor, (key _ _ hor).symm]
+
+end Forward
 
 end Hardness
