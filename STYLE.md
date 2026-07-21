@@ -454,6 +454,35 @@ If the families cannot be put in that form — because the program's list is
 built by a `filter` or a `branch` that has no counterpart in the gadget — fall
 back to the disjunction, and then the bookkeeping below is the cost.
 
+**Third shape: membership at the level of *numbered nodes*.** When the program
+iterates positions and the gadget concatenates product-indexed families, the
+two lists are equal only up to permutation, so list equality is out; but the
+raw-pair disjunction is also the wrong statement, because its forward direction
+has to *reconstruct a node from its number*. State it instead as
+
+```lean
+theorem mem_famCode_iff (a b : Node …) :
+    (hcNum k a, hcNum k b) ∈ famCode.eval y ↔ (a, b) ∈ fam …
+```
+
+— quantified over nodes, not over number pairs. The forward direction then ends
+in `hcNum_inj`, which does the inversion for free: you exhibit the node the
+arithmetic names, and injectivity says it was the only one. The whole HAMILTONIAN
+CIRCUIT annex is in this shape, and the three families' proofs are each about
+fifteen lines because of it.
+
+Two corollaries of choosing membership: the program may emit the families in any
+order, and duplicates cost nothing. Do not spend effort matching the gadget's
+concatenation order when the graph is read through `ofEdgeList`.
+
+**But watch for the one list whose order *is* load-bearing.** In HAMILTONIAN
+CIRCUIT the edges are membership-level, yet the *occurrence lists* are not: a
+chain threads a vertex's components in occurrence order, so a program emitting
+the same occurrences in a different order would build a different graph.
+`occCode_eval` is consequently a list equality while everything downstream of it
+is a membership. When a gadget has an ordered ingredient, find it before writing
+the specs and state that one at the stronger level.
+
 #### When the two layers iterate at different granularities
 
 The map-equality still holds when the program iterates *source* objects and the
@@ -517,6 +546,37 @@ with a dozen or more families, and the cost is all in the bookkeeping.
   and let `subst` do the rest; `simp`/`tauto` on the whole disjunction is what
   times out (precedent: `mem_edgesCode_eval`).
 
+### Branching certificates
+
+An instance map that branches (`hcInstance`, `isToVcCode`) becomes a program
+that branches, and the adequacy proof splits the same way. Three rules keep it
+from turning into a swamp.
+
+**Give each branch its own `eval` lemma.** `hcCode_eval_triangle`,
+`hcCode_eval_point`, `hcCode_eval_main`, each with the branch condition as a
+hypothesis and each proved by `rw [show … from rfl, if_pos/if_neg]`. The main
+correctness proof is then three `rw`s and three appeals to the branch's own
+correctness — no `if` ever appears in it. Without this the `Bool`-vs-`Prop`
+juggling of `.branch`'s `if … = true` is repeated in every case.
+
+**Recompute the branch condition, do not reproduce it.** The mathematical layer
+is free to branch on something a program cannot cheaply build. HAMILTONIAN
+CIRCUIT branches on the length of the *deduplicated* list of mentioned vertices;
+the program instead counts the positions incident to a sanitized edge, because
+under the decoding vertices are positions and positions are already distinct.
+The obligation this creates — that the two counts agree — is a real lemma
+(`numTouched_eval`: two duplicate-free lists with the same members), and it
+should be *stated and proved before the program that branches on it*. It is
+exactly the kind of step that, left implicit inside a transport, is where a
+certificate silently stops certifying the reduction it claims to.
+
+**The degenerate branches carry the hypotheses the gadget needs.** The point of
+branching is that the main branch may assume what Garey–Johnson assumes. Check
+that the assumptions the short branches buy (`1 ≤ k < n₁`) are the ones the
+gadget's two directions actually take, and that the short branches' own
+correctness is provable — a fixed yes-instance needs the *source* to be a yes,
+which for `k ≥ n₁` is the cover of all non-isolated vertices.
+
 ### Sanitizing
 
 **Sanitize when the tag space is smaller than the position space.** Junk input
@@ -550,6 +610,15 @@ fails in the backward direction.
   is the whole program — `listNth`'s result already **is** a clause, so
   `slotClause` reads a slot and `Code.append` builds the two-literal clauses of
   the MAX 2SAT gadget with nothing unwrapped anywhere.
+- **Consecutive pairs are `listNth` at the next position.** A chain over a
+  computed list — the links joining a vertex's components in occurrence order —
+  needs each element paired with its successor. The idiom: enumerate, put the
+  element in the environment, and look up position `i + 1`; `listNth` returns the
+  empty list at the end of the list, so the last element contributes nothing and
+  the result is a *chain*, not a cycle (`consecOne` / `consecCode`, spec
+  `mem_consecCode_eval`). `linkPass` in the degree-bounded VERTEX COVER annex is
+  the cyclic cousin, closing the loop with `finRotate` instead. No primitive is
+  needed for either; do not add one.
 - **`listSum` is the missing `head`.** The language has no way to project a
   scalar out of a list, and `listNth` hands back a one-or-zero element list. For
   a *numeric* field that is not a problem: a singleton list of numbers is its

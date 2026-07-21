@@ -4,16 +4,16 @@ The prioritized work queue. When an item lands, delete it here; distilled
 style rules go to `STYLE.md`, outward-facing summaries to `README.md`.
 Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
-are GJ appendix numbers. Last revised 2026-07-20.
+are GJ appendix numbers. Last revised 2026-07-21.
 
-Current state: twenty-two problems and thirty-eight reductions,
+Current state: twenty-three problems and thirty-nine reductions,
 **all certified end to end** — the correctness catalog and the certified
 catalog coincide. Every problem carries its representation pair
 (one `Representation.lean` per domain): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
 the abstract problems by composition, across domains as well as within one.
 The standing milestone is that the correctness catalog and the certified
-catalog coincide; restore it, then keep it. A new entry lands with its
+catalog coincide; keep it. A new entry lands with its
 certificate and its representation pair in the same batch — the pair is one
 line per problem once the domain's encoding exists.
 
@@ -37,27 +37,11 @@ line per problem once the domain's encoding exists.
 
 ## P1 — the big constructions
 
-1. **The HAMILTONIAN CIRCUIT certificate.** The correctness half landed
-   2026-07-21 (`Graph/HamiltonianCircuit/FromVertexCover.lean`,
-   Garey–Johnson Thm 3.4): the twelve-node cover-testing components, the
-   chains, the `k` selectors, both directions, and the three-way instance
-   map. What is outstanding is its annex — `FromVertexCover/Code.lean` (the
-   program) and `Adequacy.lean` (the `CertifiedReduction`). **This is the
-   library's only gap between the correctness catalog and the certified
-   catalog, and by the rule above it closes before the next entry starts.**
-   It is also the first *non-straight-line* certificate: the instance map
-   branches three ways, so the program needs `Code.branch` over a computed
-   comparison, and the two degenerate branches emit fixed instances. Plan and
-   layout: `materials/hc-design-2026-07-21.md` §7. Note that the
-   mathematical layer's edge list is noncomputable (it orients each edge by
-   choice); the certificate builds its own concrete list from the encoded
-   instance, as SubsetSum ← VERTEX COVER already does.
-2. **HAMILTONIAN PATH** [GT39] and **TSP** [ND22] ← HC (unit weights): both
-   cheap once the HC entry is complete; the correctness half they build on is
-   already in place.
-3. **STEINER TREE** [ND12] ← X3C: needs edge weights and
+1. **HAMILTONIAN PATH** [GT39] and **TSP** [ND22] ← HC (unit weights): both
+   cheap now that the HC entry is complete, certificate included.
+2. **STEINER TREE** [ND12] ← X3C: needs edge weights and
    subtree/connectivity predicates (`SimpleGraph.Connected` exists).
-4. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
+3. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
    degree-3 graphs, `= 3` rather than the `≤ 3` now in the catalog. A separate
    padding reduction with its own source: Garey–Johnson–Stockmeyer's Theorem
    2.6 delivers the bound, not the regularity (half its circuit vertices have
@@ -65,7 +49,7 @@ line per problem once the domain's encoding exists.
    citation cluster ([GJS 1976] + [GJ 1977a] + [Maier–Storer 1977]) that the
    primary construction does not support by itself. Land it when a descendant
    needs regularity, and settle the citation question then.
-5. **3-PARTITION** [SP15] ← 3DM via 4-PARTITION (GJ §4.2). The numbers in
+4. **3-PARTITION** [SP15] ← 3DM via 4-PARTITION (GJ §4.2). The numbers in
    the construction are polynomially bounded, so the reduction is honest in
    the bit-charged size model. The *strong* NP-hardness statement (hardness
    under unary encoding) is a theorem about a different encoding; the design
@@ -80,11 +64,11 @@ line per problem once the domain's encoding exists.
    statement follows by composing with the certified unary → binary program,
    and the case-study artifact is `no_binary_to_unary`: the blanket theorem
    as a lower bound, proving binary → unary is not a `Code` program.
-6. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
+5. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
    the signed-number decision (a `Ty` extension vs. an inequality normal
    form avoiding negatives). Defer until a second client for signed weights
    appears.
-7. **The digraph domain: FEEDBACK VERTEX SET and FEEDBACK ARC SET**
+6. **The digraph domain: FEEDBACK VERTEX SET and FEEDBACK ARC SET**
    [GT7, GT8] ← VERTEX COVER (Karp), and **DIRECTED HAMILTONIAN CIRCUIT**
    [GT38]. A separate project, and *not* a prerequisite for HC: the
    constructions themselves are small, but mathlib's `Digraph/` is a

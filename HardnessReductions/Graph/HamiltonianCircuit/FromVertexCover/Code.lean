@@ -88,20 +88,26 @@ theorem nodup_touchedPositions_eval (y : GraphTy.denote) :
   rw [h, positions_eval]
   exact (List.nodup_range).filter _
 
-/-- **The branch condition is honest**: the position count the program computes
-is the length of the deduplicated mention list the reduction branches on. Both
-lists are duplicate-free — one because positions are distinct, the other by
-`dedup` — and they have the same members, since a sanitized edge is in range. -/
-theorem numTouched_eval (y : GraphTy.denote) :
-    numTouched.eval y = (touched (goodEdges.eval y)).length := by
-  have h : numTouched.eval y = (touchedPositions.eval y).length := rfl
-  rw [h]
-  refine List.Perm.length_eq ((List.perm_ext_iff_of_nodup (nodup_touchedPositions_eval y)
-    (nodup_touched _)).mpr fun i ↦ ?_)
+/-- The positions the program calls non-isolated are exactly the vertices the
+gadget calls mentioned: a sanitized edge is in range, so its endpoints are
+positions. -/
+theorem mem_touchedPositions_iff_mem_touched (y : GraphTy.denote) (i : ℕ) :
+    i ∈ touchedPositions.eval y ↔ i ∈ touched (goodEdges.eval y) := by
   rw [mem_touchedPositions_eval, mem_touched_iff_exists_mem]
   refine ⟨fun h ↦ h.2, fun ⟨q, hq, hor⟩ ↦ ⟨?_, q, hq, hor⟩⟩
   obtain ⟨-, h1, h2, -⟩ := goodEdges_spec y hq
   exact hor.elim (fun h ↦ h ▸ h1) (fun h ↦ h ▸ h2)
+
+/-- **The branch condition is honest**: the position count the program computes
+is the length of the deduplicated mention list the reduction branches on. Both
+lists are duplicate-free — one because positions are distinct, the other by
+`dedup` — and they have the same members. -/
+theorem numTouched_eval (y : GraphTy.denote) :
+    numTouched.eval y = (touched (goodEdges.eval y)).length := by
+  have h : numTouched.eval y = (touchedPositions.eval y).length := rfl
+  rw [h]
+  exact List.Perm.length_eq ((List.perm_ext_iff_of_nodup (nodup_touchedPositions_eval y)
+    (nodup_touched _)).mpr (mem_touchedPositions_iff_mem_touched y))
 
 /-! ## The numbering
 

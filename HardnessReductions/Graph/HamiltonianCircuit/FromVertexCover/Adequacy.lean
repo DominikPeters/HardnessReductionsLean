@@ -442,5 +442,251 @@ theorem mem_selEdges_iff {y : GraphTy.denote} (hk : y.2.2 ≤ y.1.length)
       (slotNum ar.1, ar.2.val), mem_endIdxCode_eval.mpr ⟨ar, har, rfl⟩,
       by rw [hcNum_selNode, hcNum_slotNode]⟩
 
+/-! ## The instance, assembled
+
+The vertex list carries no information — its entries are labels — but its
+*length* is the domain size of the decoded graph, so it is the count that
+upgrades the numbering from an injection to a bijection. -/
+
+theorem card_hcNode (k m : ℕ) : Fintype.card (HCNode k m) = k + 12 * m := by
+  simp only [HCNode, Fintype.card_sum, Fintype.card_prod, Fintype.card_fin, Fintype.card_bool]
+  omega
+
+private theorem length_flatten_replicate (l : List (ℕ × ℕ)) :
+    ((l.map fun _ ↦ List.replicate 12 (0 : ℕ)).flatten).length = 12 * l.length := by
+  induction l with
+  | nil => rfl
+  | cons a t ih =>
+    rw [List.map_cons, List.flatten_cons, List.length_append, ih, List.length_replicate,
+      List.length_cons]
+    omega
+
+theorem length_hcVerts (y : GraphTy.denote) :
+    (hcVerts.eval y).length = min y.2.2 y.1.length + 12 * (goodEdges.eval y).length := by
+  have h : hcVerts.eval y = (selIdx.eval y).map (fun _ ↦ 0) ++
+      ((goodEdges.eval y).map fun _ ↦ List.replicate 12 (0 : ℕ)).flatten := rfl
+  rw [h, List.length_append, List.length_map, length_selIdx_eval,
+    length_flatten_replicate]
+
+/-- The vertex list has exactly as many positions as the gadget has nodes. -/
+theorem length_hcVerts_of_le {y : GraphTy.denote} (hk : y.2.2 ≤ y.1.length) :
+    (hcMain.eval y).1.length = y.2.2 + 12 * (goodEdges.eval y).length := by
+  rw [show (hcMain.eval y).1 = hcVerts.eval y from rfl, length_hcVerts, Nat.min_eq_left hk]
+
+/-- The numbering, as a bijection onto the positions of the vertex list.
+Noncomputable only because `Equiv.ofBijective` is: proof-layer apparatus, not
+part of the certified program. -/
+noncomputable def hcEquivFin {y : GraphTy.denote} (hk : y.2.2 ≤ y.1.length) :
+    HCNode y.2.2 (goodEdges.eval y).length ≃ Fin (hcMain.eval y).1.length :=
+  Equiv.ofBijective
+    (fun u ↦ ⟨hcNum y.2.2 u, by rw [length_hcVerts_of_le hk]; exact hcNum_lt u⟩)
+    ((Fintype.bijective_iff_injective_and_card _).mpr
+      ⟨fun _ _ h ↦ hcNum_inj (congrArg Fin.val h), by
+        rw [card_hcNode, Fintype.card_fin, length_hcVerts_of_le hk]⟩)
+
+theorem hcEquivFin_val {y : GraphTy.denote} (hk : y.2.2 ≤ y.1.length)
+    (u : HCNode y.2.2 (goodEdges.eval y).length) :
+    ((hcEquivFin hk u : Fin (hcMain.eval y).1.length) : ℕ) = hcNum y.2.2 u := rfl
+
+/-- **The master edge lemma**: the program emits exactly the gadget's edge
+list, numbered. -/
+theorem mem_hcEdgesCode_iff {y : GraphTy.denote} (hk : y.2.2 ≤ y.1.length)
+    (a b : HCNode y.2.2 (goodEdges.eval y).length) :
+    (hcNum y.2.2 a, hcNum y.2.2 b) ∈ (hcMain.eval y).2.1 ↔
+      (a, b) ∈ hcEdges y.2.2 (goodEdges.eval y) (touchedPositions.eval y) := by
+  have h : (hcMain.eval y).2.1
+      = compEdgesCode.eval y ++ (linkEdges.eval y ++ selEdges.eval y) := rfl
+  rw [h, hcEdges, List.mem_append, List.mem_append, List.mem_append, List.mem_append,
+    mem_compEdgesCode_iff, mem_linkEdges_iff, mem_selEdges_iff hk, or_assoc]
+
+/-- The gadget graph and the decoded output graph have the same adjacencies,
+along the numbering. -/
+theorem hcGraph_adj_iff_decode {y : GraphTy.denote} (hk : y.2.2 ≤ y.1.length)
+    (a b : HCNode y.2.2 (goodEdges.eval y).length) :
+    (hcGraph y.2.2 (goodEdges.eval y) (touchedPositions.eval y)).Adj a b ↔
+      (decodeGraph (hcMain.eval y)).G.Adj (hcEquivFin hk a) (hcEquivFin hk b) := by
+  rw [hcGraph, ofEdgeList_adj, decodeGraph_adj, hcEquivFin_val, hcEquivFin_val]
+  constructor
+  · rintro ⟨hne, hor⟩
+    refine ⟨fun hc ↦ hne ((hcEquivFin hk).injective hc), ?_⟩
+    exact hor.imp (fun hm ↦ (mem_hcEdgesCode_iff hk a b).mpr hm)
+      (fun hm ↦ (mem_hcEdgesCode_iff hk b a).mpr hm)
+  · rintro ⟨hne, hor⟩
+    refine ⟨fun hc ↦ hne (by rw [hc]), ?_⟩
+    exact hor.imp (fun hm ↦ (mem_hcEdgesCode_iff hk a b).mp hm)
+      (fun hm ↦ (mem_hcEdgesCode_iff hk b a).mp hm)
+
+/-! ## The two short branches -/
+
+theorem decodeGraph_triangleConcrete : (decodeGraph triangleConcrete).G = ⊤ := by
+  ext a b
+  rw [decodeGraph_adj]
+  revert a b
+  decide
+
+theorem hamiltonianCircuit_triangleConcrete : Concrete.HAMILTONIAN_CIRCUIT triangleConcrete := by
+  change ∃ (a : Fin 3) (p : (decodeGraph triangleConcrete).G.Walk a a), p.IsHamiltonianCycle
+  rw [decodeGraph_triangleConcrete]
+  exact hamiltonianCircuit_triangleInstance
+
+theorem not_hamiltonianCircuit_pointConcrete : ¬ Concrete.HAMILTONIAN_CIRCUIT pointConcrete :=
+  not_hamiltonianCircuit_of_card_lt_three (x := (decodeGraph pointConcrete).forgetThreshold)
+    (by simp [GraphThresholdInstance.forgetThreshold, decodeGraph, pointConcrete])
+
+/-! ## The cover, moved between positions and numbers
+
+A concrete cover is a `Finset` of positions; the gadget's two directions speak
+of covers of the sanitized edge list, which is a list of numbers. The passage
+either way is the injection `Fin.val`, and the only thing to check is that a
+sanitized edge has both endpoints in range. -/
+
+theorem isVertexCover_image {y : GraphTy.denote} {s : Finset (decodeGraph y).V}
+    (hs : (decodeGraph y).G.IsVertexCover ↑s) :
+    (ofEdgeList (goodEdges.eval y)).IsVertexCover ↑(s.image Fin.val) := by
+  refine isVertexCover_ofEdgeList fun q hq ↦ ?_
+  obtain ⟨-, h1, h2, hne⟩ := goodEdges_spec y hq
+  have hadj : (decodeGraph y).G.Adj ⟨q.1, h1⟩ ⟨q.2, h2⟩ := adj_of_mem_goodEdges y hq h1 h2
+  rcases hs hadj with h | h
+  · exact Or.inl (by simpa using ⟨_, h, rfl⟩)
+  · exact Or.inr (by simpa using ⟨_, h, rfl⟩)
+
+/-- The positions named by a set of numbers. -/
+def positionsOf (y : GraphTy.denote) (s : Finset ℕ) : Finset (Fin y.1.length) :=
+  Finset.univ.filter fun v ↦ (v : ℕ) ∈ s
+
+theorem mem_positionsOf {y : GraphTy.denote} {s : Finset ℕ} {v : Fin y.1.length} :
+    v ∈ positionsOf y s ↔ (v : ℕ) ∈ s :=
+  Finset.mem_filter_univ v
+
+theorem card_positionsOf_le (y : GraphTy.denote) (s : Finset ℕ) :
+    (positionsOf y s).card ≤ s.card := by
+  rw [← Finset.card_image_of_injective (positionsOf y s) Fin.val_injective]
+  exact Finset.card_le_card fun i hi ↦ by
+    obtain ⟨v, hv, rfl⟩ := Finset.mem_image.mp hi
+    exact mem_positionsOf.mp hv
+
+/-! ## The main branch -/
+
+variable {y : GraphTy.denote}
+
+/-- The gadget's Hamiltonicity, transported to the decoded output graph. -/
+theorem hamiltonianCircuit_hcMain_iff (hk : y.2.2 ≤ y.1.length) :
+    Concrete.HAMILTONIAN_CIRCUIT (hcMain.eval y) ↔
+      ∃ (a : HCNode y.2.2 (goodEdges.eval y).length)
+        (p : (hcGraph y.2.2 (goodEdges.eval y) (touchedPositions.eval y)).Walk a a),
+        p.IsHamiltonianCycle :=
+  (exists_isHamiltonianCycle_iff_of_equiv (hcEquivFin hk) (hcGraph_adj_iff_decode hk)).symm
+
+/-- **The main branch is correct.** With `1 ≤ k < n₁` the gadget's two
+directions apply verbatim, against the sanitized edge list and the non-isolated
+positions. -/
+theorem hcMain_correct (hk0 : y.2.2 ≠ 0) (hkn : y.2.2 < (touched (goodEdges.eval y)).length) :
+    Concrete.HAMILTONIAN_CIRCUIT (hcMain.eval y) ↔ Concrete.VERTEX_COVER y := by
+  have hlen : ∀ i ∈ touched (goodEdges.eval y), i < y.1.length := fun i hi ↦
+    ((mem_touchedPositions_eval y i).mp ((mem_touchedPositions_iff_mem_touched y i).mpr hi)).1
+  have hk : y.2.2 ≤ y.1.length := by
+    have hnd : (touched (goodEdges.eval y)).Nodup := nodup_touched _
+    have hsub : ∀ i ∈ touched (goodEdges.eval y), i ∈ List.range y.1.length :=
+      fun i hi ↦ List.mem_range.mpr (hlen i hi)
+    have hle := (List.subperm_of_subset hnd hsub).length_le
+    rw [List.length_range] at hle
+    exact le_trans (le_of_lt hkn) hle
+  have hloop : ∀ q ∈ goodEdges.eval y, q.1 ≠ q.2 := fun q hq ↦ (goodEdges_spec y hq).2.2.2
+  haveI : NeZero y.2.2 := ⟨hk0⟩
+  rw [hamiltonianCircuit_hcMain_iff hk]
+  constructor
+  · rintro ⟨a, p, hp⟩
+    obtain ⟨c, hcard, hmeet⟩ :=
+      exists_cover_of_isHamiltonianCycle hp ⟨0, Nat.pos_of_ne_zero hk0⟩
+        (fun jb ↦ (mem_touchedPositions_iff_mem_touched y _).mpr (mem_touched.mpr ⟨jb, rfl⟩))
+    refine ⟨positionsOf y c, ?_, le_trans (card_positionsOf_le y c) hcard⟩
+    rw [isVertexCover_iff_goodEdges]
+    intro q hq h1 h2
+    obtain ⟨j, e1, e2⟩ := exists_endpt_of_mem (u := q.1) (w := q.2) (by simpa using hq)
+    rcases hmeet j with h | h
+    · exact Or.inl (mem_positionsOf.mpr (by change q.1 ∈ c; rw [← e1]; exact h))
+    · exact Or.inr (mem_positionsOf.mpr (by change q.2 ∈ c; rw [← e2]; exact h))
+  · rintro ⟨s, hs, hcard⟩
+    obtain ⟨w, hinj, hw, hcov⟩ :=
+      exists_injective_cover_enumeration (isVertexCover_image hs)
+        (le_trans Finset.card_image_le hcard) (le_of_lt hkn) hloop
+    obtain ⟨v, hv⟩ := List.exists_mem_of_length_pos (Nat.lt_of_le_of_lt (Nat.zero_le _) hkn)
+    exact exists_isHamiltonianCycle_hcGraph hinj
+      (fun i ↦ mem_touched_iff_occ_ne_nil.mp (hw i)) hcov
+      (fun i ↦ (mem_touchedPositions_iff_mem_touched y _).mpr (hw i))
+      (length_pos_of_mem_touched hv)
+
+/-! ## The certificate -/
+
+theorem hcCode_eval_triangle (h : (touched (goodEdges.eval y)).length ≤ y.2.2) :
+    hcCode.eval y = triangleConcrete := by
+  have hb : (numTouched.eval y ≤ y.2.2 : Bool) = true := by
+    rw [numTouched_eval]; exact decide_eq_true h
+  rw [show hcCode.eval y = if (numTouched.eval y ≤ y.2.2 : Bool) = true then triangleConcrete
+    else (if (y.2.2 = 0 : Bool) = true then pointConcrete else hcMain.eval y) from rfl, if_pos hb]
+
+theorem hcCode_eval_point (h : ¬ (touched (goodEdges.eval y)).length ≤ y.2.2) (h0 : y.2.2 = 0) :
+    hcCode.eval y = pointConcrete := by
+  have hb : ¬ ((numTouched.eval y ≤ y.2.2 : Bool) = true) := by
+    rw [numTouched_eval]; simpa using h
+  rw [show hcCode.eval y = if (numTouched.eval y ≤ y.2.2 : Bool) = true then triangleConcrete
+    else (if (y.2.2 = 0 : Bool) = true then pointConcrete else hcMain.eval y) from rfl,
+    if_neg hb, if_pos (by simpa using h0)]
+
+theorem hcCode_eval_main (h : ¬ (touched (goodEdges.eval y)).length ≤ y.2.2) (h0 : y.2.2 ≠ 0) :
+    hcCode.eval y = hcMain.eval y := by
+  have hb : ¬ ((numTouched.eval y ≤ y.2.2 : Bool) = true) := by
+    rw [numTouched_eval]; simpa using h
+  rw [show hcCode.eval y = if (numTouched.eval y ≤ y.2.2 : Bool) = true then triangleConcrete
+    else (if (y.2.2 = 0 : Bool) = true then pointConcrete else hcMain.eval y) from rfl,
+    if_neg hb, if_neg (by simpa using h0)]
+
+/-- Every non-isolated position, as a cover. -/
+theorem vertexCover_of_numTouched_le (h : (touched (goodEdges.eval y)).length ≤ y.2.2) :
+    Concrete.VERTEX_COVER y := by
+  refine ⟨positionsOf y (touched (goodEdges.eval y)).toFinset, ?_, ?_⟩
+  · rw [isVertexCover_iff_goodEdges]
+    intro q hq h1 h2
+    obtain ⟨j, e1, -⟩ := exists_endpt_of_mem (u := q.1) (w := q.2) (by simpa using hq)
+    refine Or.inl (mem_positionsOf.mpr (List.mem_toFinset.mpr ?_))
+    change q.1 ∈ touched (goodEdges.eval y)
+    rw [← e1]
+    exact mem_touched.mpr ⟨(j, false), rfl⟩
+  · refine le_trans (card_positionsOf_le y _) ?_
+    rw [List.toFinset_card_of_nodup (nodup_touched _)]
+    exact h
+
+/-- With an edge to cover and nothing to spend, there is no cover. -/
+theorem not_vertexCover_of_zero (h : ¬ (touched (goodEdges.eval y)).length ≤ y.2.2)
+    (h0 : y.2.2 = 0) : ¬ Concrete.VERTEX_COVER y := by
+  rintro ⟨s, hs, hcard⟩
+  have hcard' : s.card ≤ y.2.2 := hcard
+  rw [h0, Nat.le_zero, Finset.card_eq_zero] at hcard'
+  have hpos : 0 < (touched (goodEdges.eval y)).length :=
+    Nat.pos_of_ne_zero fun hc ↦ h (by rw [hc]; exact Nat.zero_le _)
+  obtain ⟨i, hi⟩ := List.exists_mem_of_length_pos hpos
+  obtain ⟨q, hq, -⟩ := exists_mem_of_mem_touched hi
+  obtain ⟨-, hq1, hq2, -⟩ := goodEdges_spec y hq
+  rcases (isVertexCover_iff_goodEdges y s).mp hs q hq hq1 hq2 with hm | hm <;>
+    rw [hcard'] at hm <;> exact absurd hm (Finset.notMem_empty _)
+
+/-- **VERTEX COVER reduces to HAMILTONIAN CIRCUIT, certifiedly.** The first
+branching certificate in the library: the program decides `n₁ ≤ k` and then
+`k = 0`, and the adequacy proof splits the same three ways. The two short
+branches answer with fixed instances, and only the third runs the gadget —
+which is exactly the case in which the gadget's `1 ≤ k < n₁` hypotheses hold. -/
+def vertexCoverToHamiltonianCircuitCertified :
+    CertifiedReduction Concrete.VERTEX_COVER Concrete.HAMILTONIAN_CIRCUIT where
+  code := hcCode
+  correct y := by
+    by_cases h₁ : (touched (goodEdges.eval y)).length ≤ y.2.2
+    · rw [hcCode_eval_triangle h₁]
+      exact iff_of_true (vertexCover_of_numTouched_le h₁) hamiltonianCircuit_triangleConcrete
+    · by_cases h₂ : y.2.2 = 0
+      · rw [hcCode_eval_point h₁ h₂]
+        exact iff_of_false (not_vertexCover_of_zero h₁ h₂) not_hamiltonianCircuit_pointConcrete
+      · rw [hcCode_eval_main h₁ h₂]
+        exact (hcMain_correct h₂ (Nat.lt_of_not_le h₁)).symm
+
 end Cert
 end Hardness
