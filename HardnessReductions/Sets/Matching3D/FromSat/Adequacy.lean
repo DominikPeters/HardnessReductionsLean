@@ -1,4 +1,5 @@
 import HardnessReductions.Cert.Bridge
+import HardnessReductions.Cert.Numbering
 import HardnessReductions.Logic.Sat.Encoding
 import HardnessReductions.Sets.Matching3D.FromSat
 import HardnessReductions.Sets.Matching3D.FromSat.Code
@@ -24,8 +25,10 @@ positions of the element lists the program emits; 3DM is invariant under such
 renamings (`matching3D_iff_of_equiv`), and that is the whole bridge.
 
 This is the 3DM analogue of the "up to injective relabelling" discipline the
-SAT gadget certificates use: only *injectivity* of the realization is ever
-needed, plus the count, which upgrades it to a bijection for free.
+SAT gadget certificates use. The numberings are instances of the block layer
+(`Cert/Numbering.lean`) — the external elements one rectangle, the internal
+elements three blocks laid end to end — and the bound, the injectivity and the
+bijections are read off it.
 -/
 
 namespace Hardness
@@ -89,11 +92,6 @@ layer's tagged element types. -/
 /-- The bit a polarity contributes to an external element's position. -/
 def bitOf (b : Bool) : ℕ := if b then 1 else 0
 
-theorem bitOf_le_one (b : Bool) : bitOf b ≤ 1 := by cases b <;> simp [bitOf]
-
-theorem bitOf_inj {b₁ b₂ : Bool} (h : bitOf b₁ = bitOf b₂) : b₁ = b₂ := by
-  revert h; cases b₁ <;> cases b₂ <;> simp [bitOf]
-
 /-- The position of the external element `(i, j, b)`. -/
 def extIdxN (m i j b : ℕ) : ℕ := 2 * (m * i + j) + b
 
@@ -119,104 +117,52 @@ def slotIdx {n m : ℕ} : Slot n m → ℕ
 def tripIdx {n m : ℕ} (t : Trip n m) : ℕ × ℕ × ℕ :=
   (extIdx t.1, slotIdx t.2.1, slotIdx t.2.2)
 
-theorem extIdx_lt {n m : ℕ} (e : Ext n m) : extIdx e < (n + 1) * (m * 2) := by
+/-! The two numberings are block layouts (`Cert/Numbering.lean`): the external
+elements one rectangle, the internal elements three blocks laid end to end.
+The definitions above stay arithmetic — the annex matches them against the
+program's output *definitionally* — and one bridge lemma per numbering hands
+the bound, the injectivity and the bijection to the layer. -/
+
+/-- The block layout behind `extIdx`: a `(slot, bit)` rectangle. -/
+def extNumbering (n m : ℕ) : Numbering (Ext n m) :=
+  (Numbering.fin (n + 1)).prod ((Numbering.fin m).prod .bool)
+
+/-- The block layout behind `slotIdx`: the ring rectangle, the test row, the
+junk rectangle. -/
+def slotNumbering (n m : ℕ) : Numbering (Slot n m) :=
+  ((Numbering.fin (n + 1)).prod (Numbering.fin m)).sum
+    ((Numbering.fin m).sum ((Numbering.fin m).prod (Numbering.fin n)))
+
+/-- The arithmetic is the layout. -/
+theorem extIdx_eq_num {n m : ℕ} (e : Ext n m) : extIdx e = (extNumbering n m).num e := by
   obtain ⟨i, j, b⟩ := e
-  have hmi : m * i.1 ≤ m * n := Nat.mul_le_mul_left m (Nat.lt_succ_iff.mp i.isLt)
-  have hj := j.isLt
-  have hb := bitOf_le_one b
-  have hexp : (n + 1) * (m * 2) = 2 * (m * n + m) := by ring
-  have hval : extIdx ((i, j, b) : Ext n m) = 2 * (m * i.1 + j.1) + bitOf b := rfl
-  omega
+  simp only [extIdx, extIdxN, extNumbering, Numbering.prod_num, Numbering.fin_num,
+    Numbering.prod_size, Numbering.fin_size, Numbering.bool_size, Numbering.bool_num]
+  cases b <;> simp [bitOf] <;> ring
 
-theorem extIdx_inj {n m : ℕ} : Function.Injective (extIdx (n := n) (m := m)) := by
-  rintro ⟨i₁, j₁, b₁⟩ ⟨i₂, j₂, b₂⟩ h
-  have h' : 2 * (m * i₁.1 + j₁.1) + bitOf b₁ = 2 * (m * i₂.1 + j₂.1) + bitOf b₂ := h
-  have hb₁ := bitOf_le_one b₁
-  have hb₂ := bitOf_le_one b₂
-  have hbit : bitOf b₁ = bitOf b₂ := by omega
-  have hA : m * i₁.1 + j₁.1 = m * i₂.1 + j₂.1 := by omega
-  obtain ⟨hi, hj⟩ := mulAdd_inj j₁.isLt j₂.isLt hA
-  exact Prod.ext (Fin.ext hi) (Prod.ext (Fin.ext hj) (bitOf_inj hbit))
+/-- The arithmetic is the layout. -/
+theorem slotIdx_eq_num {n m : ℕ} (s : Slot n m) : slotIdx s = (slotNumbering n m).num s := by
+  rcases s with ⟨i, j⟩ | (j | ⟨jq, iq⟩) <;>
+    simp only [slotIdx, ringIdxN, testIdxN, junkIdxN, slotNumbering,
+      Numbering.sum_num_inl, Numbering.sum_num_inr,
+      Numbering.prod_num, Numbering.prod_size, Numbering.fin_num, Numbering.fin_size] <;>
+    ring
 
-/-! The three components occupy consecutive blocks of positions; that is what
-makes `slotIdx` injective across components, and it is proved once as three
-range facts. -/
+theorem extIdx_lt {n m : ℕ} (e : Ext n m) : extIdx e < (n + 1) * (m * 2) := by
+  rw [extIdx_eq_num]
+  exact (extNumbering n m).num_lt e
 
-theorem slotIdx_inl_lt {n m : ℕ} (i : Fin (n + 1)) (j : Fin m) :
-    slotIdx (Sum.inl (i, j) : Slot n m) < (n + 1) * m := by
-  have hmi : m * i.1 ≤ m * n := Nat.mul_le_mul_left m (Nat.lt_succ_iff.mp i.isLt)
-  have hj := j.isLt
-  have hexp : (n + 1) * m = m * n + m := by ring
-  have hval : slotIdx (Sum.inl (i, j) : Slot n m) = m * i.1 + j.1 := rfl
-  omega
-
-theorem slotIdx_test_mem {n m : ℕ} (j : Fin m) :
-    (n + 1) * m ≤ slotIdx (Sum.inr (Sum.inl j) : Slot n m) ∧
-      slotIdx (Sum.inr (Sum.inl j) : Slot n m) < (n + 1) * m + m := by
-  have hj := j.isLt
-  have hval : slotIdx (Sum.inr (Sum.inl j) : Slot n m) = (n + 1) * m + j.1 := rfl
-  omega
-
-theorem slotIdx_junk_ge {n m : ℕ} (q : Fin m × Fin n) :
-    (n + 1) * m + m ≤ slotIdx (Sum.inr (Sum.inr q) : Slot n m) := by
-  have hval : slotIdx (Sum.inr (Sum.inr q) : Slot n m)
-      = (n + 1) * m + m + (n * q.1.1 + q.2.1) := rfl
-  omega
-
-theorem slotIdx_junk_lt {n m : ℕ} (q : Fin m × Fin n) :
-    slotIdx (Sum.inr (Sum.inr q) : Slot n m) < (n + 1) * m + (m + m * n) := by
-  have hj := q.1.isLt
-  have hi := q.2.isLt
-  have hnj : n * q.1.1 + n ≤ n * m := by
-    have h := Nat.mul_le_mul_left n (show q.1.1 + 1 ≤ m from hj)
-    rw [Nat.mul_add, Nat.mul_one] at h
-    omega
-  have hcomm : m * n = n * m := Nat.mul_comm m n
-  have hval : slotIdx (Sum.inr (Sum.inr q) : Slot n m)
-      = (n + 1) * m + m + (n * q.1.1 + q.2.1) := rfl
-  omega
+theorem extIdx_inj {n m : ℕ} : Function.Injective (extIdx (n := n) (m := m)) :=
+  fun _ _ h ↦ (extNumbering n m).num_inj
+    (by rw [← extIdx_eq_num, ← extIdx_eq_num]; exact h)
 
 theorem slotIdx_lt {n m : ℕ} (s : Slot n m) : slotIdx s < (n + 1) * m + (m + m * n) := by
-  rcases s with ⟨i, j⟩ | (j | q)
-  · have := slotIdx_inl_lt i j
-    omega
-  · have := (slotIdx_test_mem (n := n) j).2
-    omega
-  · exact slotIdx_junk_lt q
+  rw [slotIdx_eq_num]
+  exact (slotNumbering n m).num_lt s
 
-theorem slotIdx_inj {n m : ℕ} : Function.Injective (slotIdx (n := n) (m := m)) := by
-  rintro (⟨i₁, j₁⟩ | (j₁ | q₁)) (⟨i₂, j₂⟩ | (j₂ | q₂)) h
-  -- ring / ring: the mixed-radix digits agree
-  · obtain ⟨hi, hj⟩ := mulAdd_inj j₁.isLt j₂.isLt (show m * i₁.1 + j₁.1 = m * i₂.1 + j₂.1 from h)
-    rw [Fin.ext hi, Fin.ext hj]
-  -- the remaining off-diagonal cases contradict the block ranges
-  · exact absurd h (by have := slotIdx_inl_lt i₁ j₁
-                       have := (slotIdx_test_mem (n := n) j₂).1
-                       omega)
-  · exact absurd h (by have := slotIdx_inl_lt i₁ j₁
-                       have := slotIdx_junk_ge q₂
-                       omega)
-  · exact absurd h (by have := slotIdx_inl_lt i₂ j₂
-                       have := (slotIdx_test_mem (n := n) j₁).1
-                       omega)
-  · rw [Fin.ext (show j₁.1 = j₂.1 by
-      have h' : (n + 1) * m + j₁.1 = (n + 1) * m + j₂.1 := h
-      omega)]
-  · exact absurd h (by have := (slotIdx_test_mem (n := n) j₁).2
-                       have := slotIdx_junk_ge q₂
-                       omega)
-  · exact absurd h (by have := slotIdx_inl_lt i₂ j₂
-                       have := slotIdx_junk_ge q₁
-                       omega)
-  · exact absurd h (by have := (slotIdx_test_mem (n := n) j₂).2
-                       have := slotIdx_junk_ge q₁
-                       omega)
-  -- garbage / garbage: again mixed radix, now in base `n`
-  · have h' : (n + 1) * m + m + (n * q₁.1.1 + q₁.2.1)
-        = (n + 1) * m + m + (n * q₂.1.1 + q₂.2.1) := h
-    obtain ⟨hj, hi⟩ := mulAdd_inj q₁.2.isLt q₂.2.isLt
-      (show n * q₁.1.1 + q₁.2.1 = n * q₂.1.1 + q₂.2.1 by omega)
-    rw [Prod.ext (Fin.ext hj) (Fin.ext hi)]
+theorem slotIdx_inj {n m : ℕ} : Function.Injective (slotIdx (n := n) (m := m)) :=
+  fun _ _ h ↦ (slotNumbering n m).num_inj
+    (by rw [← slotIdx_eq_num, ← slotIdx_eq_num]; exact h)
 
 theorem tripIdx_inj {n m : ℕ} : Function.Injective (tripIdx (n := n) (m := m)) := by
   intro t₁ t₂ h
@@ -371,35 +317,25 @@ theorem mem_junkList_eval (x : SatTy.denote) (t : ℕ × ℕ × ℕ) :
 
 /-! ## The coordinate bijections
 
-The numberings are injective, and the element lists have exactly as many
-positions as there are tags, so injectivity upgrades to a bijection for free.
-This is what `matching3D_iff_of_equiv` consumes. -/
-
-theorem card_ext (n m : ℕ) : Fintype.card (Ext n m) = (n + 1) * (m * 2) := by simp
-
-theorem card_slot (n m : ℕ) : Fintype.card (Slot n m) = (n + 1) * m + (m + m * n) := by simp
+Read off the block layouts. This is what `matching3D_iff_of_equiv` consumes. -/
 
 /-- The external numbering, as a bijection onto the positions of the external
-element list. Noncomputable only because `Equiv.ofBijective` is: this is
+element list. Noncomputable only because `Numbering.equivFin` is: this is
 proof-layer apparatus, not part of the certified program. -/
 noncomputable def extEquivFin (n m : ℕ) : Ext n m ≃ Fin ((n + 1) * (m * 2)) :=
-  Equiv.ofBijective (fun e ↦ (⟨extIdx e, extIdx_lt e⟩ : Fin ((n + 1) * (m * 2))))
-    ((Fintype.bijective_iff_injective_and_card _).mpr
-      ⟨fun _ _ h ↦ extIdx_inj (congrArg Fin.val h), by rw [card_ext, Fintype.card_fin]⟩)
+  (extNumbering n m).equivFin
 
 theorem extEquivFin_val (n m : ℕ) (e : Ext n m) : ((extEquivFin n m e : Fin _) : ℕ) = extIdx e :=
-  rfl
+  (extIdx_eq_num e).symm
 
 /-- The internal numbering, as a bijection onto the positions of the internal
 element list. -/
 noncomputable def slotEquivFin (n m : ℕ) : Slot n m ≃ Fin ((n + 1) * m + (m + m * n)) :=
-  Equiv.ofBijective
-    (fun s ↦ (⟨slotIdx s, slotIdx_lt s⟩ : Fin ((n + 1) * m + (m + m * n))))
-    ((Fintype.bijective_iff_injective_and_card _).mpr
-      ⟨fun _ _ h ↦ slotIdx_inj (congrArg Fin.val h), by rw [card_slot, Fintype.card_fin]⟩)
+  (slotNumbering n m).equivFin
 
 theorem slotEquivFin_val (n m : ℕ) (s : Slot n m) :
-    ((slotEquivFin n m s : Fin _) : ℕ) = slotIdx s := rfl
+    ((slotEquivFin n m s : Fin _) : ℕ) = slotIdx s :=
+  (slotIdx_eq_num s).symm
 
 /-! ## The triple list is the triple set, numbered -/
 
@@ -499,8 +435,16 @@ def satToMatching3DCertified :
           ((slotEquivFin _ _).trans (finCongr hS))
           ((slotEquivFin _ _).trans (finCongr hS)) fun T ↦ ?_))
     refine Iff.trans ?_ (mem_decodeMatching3D_triples (satToMatching3DCode.eval x) _).symm
-    refine Iff.trans ?_ (mem_triplesCode_eval x (tripIdx T)).symm
-    exact ⟨fun h ↦ ⟨T, h, rfl⟩, fun ⟨T', hT', heq⟩ ↦ tripIdx_inj heq ▸ hT'⟩
+    -- the numbered triple in the goal is `tripIdx T` only up to the bridge lemmas,
+    -- so the two are lined up propositionally (and by `exact`, not `rw`: the
+    -- goal's equivs are typed at the decoded instance's coordinate types)
+    refine Iff.trans ?_ (iff_of_eq (congrArg
+      (fun u ↦ u ∈ (satToMatching3DCode.eval x).2.2.2) (?_ : tripIdx T = _)))
+    · exact Iff.trans
+        ⟨fun h ↦ ⟨T, h, rfl⟩, fun ⟨T', hT', heq⟩ ↦ tripIdx_inj heq ▸ hT'⟩
+        (mem_triplesCode_eval x (tripIdx T)).symm
+    · exact Prod.ext (extIdx_eq_num T.1)
+        (Prod.ext (slotIdx_eq_num T.2.1) (slotIdx_eq_num T.2.2))
 
 /-- Sanity check: the certified reduction projects to a plain reduction. -/
 example : Concrete.SAT ⟶ᵣ Concrete.MATCHING_3D := satToMatching3DCertified.toReduction

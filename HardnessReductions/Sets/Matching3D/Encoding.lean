@@ -27,8 +27,8 @@ Decoding must be **total**:
 
 The element types of a gadget are products and sums of index ranges
 (`Ext`, `Slot` in `Matching3D/FromSat.lean`), while a concrete instance can
-only name elements by positions. The passage is a mixed-radix numbering, and
-`mulAdd_inj` is the one arithmetic fact its injectivity ever needs.
+only name elements by positions. The passage is a mixed-radix numbering — an
+instance of the block layer of `Cert/Numbering.lean`.
 -/
 
 namespace Hardness
@@ -61,20 +61,6 @@ theorem mem_decodeMatching3D_triples (x : Matching3DTy.denote)
   -- term mode: the decoded field's `DecidablePred` instance is not reachable
   -- by `simp`, which skips instance arguments
   Finset.mem_filter_univ t
-
-/-- **Mixed-radix injectivity**: a two-digit numeral in base `m` determines its
-digits. This is what makes a positional numbering of a product-shaped element
-type faithful. -/
-theorem mulAdd_inj {m i₁ j₁ i₂ j₂ : ℕ} (h₁ : j₁ < m) (h₂ : j₂ < m)
-    (h : m * i₁ + j₁ = m * i₂ + j₂) : i₁ = i₂ ∧ j₁ = j₂ := by
-  have hm : 0 < m := Nat.lt_of_le_of_lt (Nat.zero_le _) h₁
-  have e₁ : (m * i₁ + j₁) / m = i₁ := by
-    rw [Nat.mul_add_div hm, Nat.div_eq_of_lt h₁, Nat.add_zero]
-  have e₂ : (m * i₂ + j₂) / m = i₂ := by
-    rw [Nat.mul_add_div hm, Nat.div_eq_of_lt h₂, Nat.add_zero]
-  have hi : i₁ = i₂ := by rw [← e₁, ← e₂, h]
-  subst hi
-  exact ⟨rfl, by omega⟩
 
 namespace Concrete
 
