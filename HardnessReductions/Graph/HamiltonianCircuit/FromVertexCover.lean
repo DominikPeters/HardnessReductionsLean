@@ -188,6 +188,22 @@ theorem forall_of_head_of_consecPairs {P : α → Prop} :
         obtain rfl : a' = c := by simpa using ha'.symm
         exact hstep (a, a') List.mem_cons_self ha
 
+/-- Consecutive pairs commute with a relabelling. The certificate reads a
+chain through a numbering of the slots, so it needs to know that numbering the
+occurrences and then pairing them gives the same chain as pairing and then
+numbering. -/
+theorem consecPairs_map {β : Type*} (f : α → β) : ∀ l : List α,
+    consecPairs (l.map f) = (consecPairs l).map fun p ↦ (f p.1, f p.2) := by
+  intro l
+  induction l with
+  | nil => rfl
+  | cons a t ih =>
+    cases t with
+    | nil => rfl
+    | cons b t' =>
+      rw [List.map_cons, List.map_cons, consecPairs_cons_cons, consecPairs_cons_cons,
+        List.map_cons, ← List.map_cons (f := f) (a := b) (l := t'), ih]
+
 theorem nodup_consecPairs : ∀ {l : List α}, l.Nodup → (consecPairs l).Nodup := by
   intro l
   induction l with

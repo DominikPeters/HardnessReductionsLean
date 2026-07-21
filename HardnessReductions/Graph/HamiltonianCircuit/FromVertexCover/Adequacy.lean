@@ -287,5 +287,160 @@ theorem mem_compEdgesCode_iff {y : GraphTy.denote}
         mem_compSpec.mpr (Or.inr (by cases b' <;> simp [boolNum])), ?_⟩
       exact Prod.ext (compNum_eq_hcNum _ j b' 3) (compNum_eq_hcNum _ j (!b') 5)
 
+/-! ## The chain links -/
+
+theorem hcNum_slotNode (k : ℕ) {m : ℕ} (jb : Fin m × Bool) (r : Fin 6) :
+    hcNum k (slotNode jb r) = k + 6 * slotNum jb + r.val := rfl
+
+theorem linkOne_eval (k : ℕ) (es : List (ℕ × ℕ)) (p : ℕ) :
+    linkOne.eval ((k, es), p)
+      = ((consecCode .nat).eval (occCode.eval (p, es))).map
+          fun ss ↦ (k + 6 * ss.1 + 5, k + 6 * ss.2) := rfl
+
+theorem mem_linkEdges_eval {y : GraphTy.denote} {q : ℕ × ℕ} :
+    q ∈ linkEdges.eval y ↔
+      ∃ p ∈ touchedPositions.eval y, ∃ ss ∈ consecPairs (occ (goodEdges.eval y) p),
+        q = (y.2.2 + 6 * slotNum ss.1 + 5, y.2.2 + 6 * slotNum ss.2) := by
+  have hL : linkEdges.eval y
+      = ((touchedPositions.eval y).map fun p ↦
+          linkOne.eval ((y.2.2, goodEdges.eval y), p)).flatten := rfl
+  rw [hL, ← List.flatMap_def, List.mem_flatMap]
+  refine exists_congr fun p ↦ and_congr_right fun _ ↦ ?_
+  rw [linkOne_eval, occCode_eval, List.mem_map]
+  constructor
+  · rintro ⟨x, hx, rfl⟩
+    rw [mem_consecCode_eval, consecPairs_map, List.mem_map] at hx
+    obtain ⟨ss, hss, rfl⟩ := hx
+    exact ⟨ss, hss, rfl⟩
+  · rintro ⟨ss, hss, rfl⟩
+    refine ⟨(slotNum ss.1, slotNum ss.2), ?_, rfl⟩
+    rw [mem_consecCode_eval, consecPairs_map]
+    exact List.mem_map.mpr ⟨ss, hss, rfl⟩
+
+/-- **The links are the links, numbered.** -/
+theorem mem_linkEdges_iff {y : GraphTy.denote}
+    (a b : HCNode y.2.2 (goodEdges.eval y).length) :
+    (hcNum y.2.2 a, hcNum y.2.2 b) ∈ linkEdges.eval y ↔
+      (a, b) ∈ (linkFam y.2.2 (goodEdges.eval y) (touchedPositions.eval y)).list := by
+  rw [mem_linkEdges_eval]
+  constructor
+  · rintro ⟨p, hp, ss, hss, hq⟩
+    have h1 : a = slotNode ss.1 5 :=
+      hcNum_inj ((congrArg Prod.fst hq).trans (hcNum_slotNode _ ss.1 5).symm)
+    have h2 : b = slotNode ss.2 0 :=
+      hcNum_inj ((congrArg Prod.snd hq).trans (by rw [hcNum_slotNode]; simp))
+    exact List.mem_map.mpr ⟨ss, mem_chainIdx.mpr ⟨p, hp, hss⟩, by rw [h1, h2]; rfl⟩
+  · intro h
+    obtain ⟨ss, hss, hab⟩ := List.mem_map.mp h
+    obtain ⟨p, hp, hss'⟩ := mem_chainIdx.mp hss
+    obtain ⟨rfl, rfl⟩ : a = slotNode ss.1 5 ∧ b = slotNode ss.2 0 := by
+      simp only [linkFam, Prod.mk.injEq, eq_comm] at hab
+      exact hab
+    exact ⟨p, hp, ss, hss', by simp [hcNum_slotNode]⟩
+
+/-! ## The selector edges
+
+The selectors are the positions below the threshold, so there are exactly `k`
+of them whenever `k ≤ n` — which the main branch guarantees. This is where the
+"no length-`k` list from a binary `k`" discipline is discharged: the selectors
+are *filtered out of the positions*, never counted up to. -/
+
+theorem hcNum_selNode (k : ℕ) {m : ℕ} (i : Fin k) : hcNum k (selNode i : HCNode k m) = i.val :=
+  rfl
+
+theorem selIdx_eval (y : GraphTy.denote) :
+    selIdx.eval y = (List.range y.1.length).filter fun i ↦ decide (i < y.2.2) := by
+  rw [show selIdx.eval y
+      = (Code.filterEnv (.comp (.pair .snd .fst) Code.natLt)).eval (y.2.2, positions.eval y)
+    from rfl, filterEnv_eval, positions_eval]
+  exact List.filter_congr fun i _ ↦ natLt_eval i y.2.2
+
+theorem mem_selIdx_eval {y : GraphTy.denote} {i : ℕ} :
+    i ∈ selIdx.eval y ↔ i < y.1.length ∧ i < y.2.2 := by
+  rw [selIdx_eval, List.mem_filter, List.mem_range, decide_eq_true_eq]
+
+theorem length_selIdx_eval (y : GraphTy.denote) :
+    (selIdx.eval y).length = min y.2.2 y.1.length := by
+  rw [selIdx_eval, ← List.countP_eq_length_filter]
+  exact countP_range_lt y.2.2 y.1.length
+
+/-- The terminal slots of a chain, numbered. -/
+theorem endSlotsCode_eval_map (es : List (ℕ × ℕ)) (p : ℕ) :
+    endSlotsCode.eval ((occ es p).map slotNum)
+      = (endSlots es p).map fun ar ↦ (slotNum ar.1, ar.2.val) := by
+  rcases hoc : occ es p with _ | ⟨c, t⟩
+  · rw [endSlots, hoc]
+    exact endSlotsCode_eval_nil
+  · rw [endSlots, hoc, List.map_cons, endSlotsCode_eval_cons]
+    have hlast : (slotNum c :: t.map slotNum).getLast (List.cons_ne_nil _ _)
+        = slotNum ((c :: t).getLast (List.cons_ne_nil c t)) :=
+      List.getLast_map (f := slotNum) (l := c :: t) (List.cons_ne_nil _ _)
+    simp [hlast]
+
+theorem mem_endIdxCode_eval {y : GraphTy.denote} {sr : ℕ × ℕ} :
+    sr ∈ endIdxCode.eval y ↔
+      ∃ ar ∈ endIdx (goodEdges.eval y) (touchedPositions.eval y),
+        (slotNum ar.1, ar.2.val) = sr := by
+  have hL : endIdxCode.eval y
+      = (touchedPositions.eval y).flatMap fun p ↦
+          endSlotsCode.eval (occCode.eval (p, goodEdges.eval y)) := by
+    rw [show endIdxCode.eval y
+        = (((touchedPositions.eval y).map fun p ↦ occCode.eval (p, goodEdges.eval y)).map
+            fun l ↦ endSlotsCode.eval l).flatten from rfl, List.map_map, ← List.flatMap_def]
+    rfl
+  rw [hL, List.mem_flatMap]
+  constructor
+  · rintro ⟨p, hp, hsr⟩
+    rw [occCode_eval, endSlotsCode_eval_map, List.mem_map] at hsr
+    obtain ⟨ar, har, rfl⟩ := hsr
+    exact ⟨ar, mem_endIdx.mpr ⟨p, hp, har⟩, rfl⟩
+  · rintro ⟨ar, har, rfl⟩
+    obtain ⟨p, hp, har'⟩ := mem_endIdx.mp har
+    refine ⟨p, hp, ?_⟩
+    rw [occCode_eval, endSlotsCode_eval_map]
+    exact List.mem_map.mpr ⟨ar, har', rfl⟩
+
+theorem mem_selEdges_eval {y : GraphTy.denote} {q : ℕ × ℕ} :
+    q ∈ selEdges.eval y ↔
+      ∃ i ∈ selIdx.eval y, ∃ sr ∈ endIdxCode.eval y, q = (i, y.2.2 + 6 * sr.1 + sr.2) := by
+  have hL : selEdges.eval y
+      = ((Code.cross (σ := .nat) (τ := .pair .nat .nat)).eval
+          (selIdx.eval y, endIdxCode.eval y)).map
+          fun x ↦ (x.1, y.2.2 + 6 * x.2.1 + x.2.2) := rfl
+  rw [hL, List.mem_map]
+  constructor
+  · rintro ⟨x, hx, rfl⟩
+    obtain ⟨h1, h2⟩ := (mem_cross_eval _ _ x).mp hx
+    exact ⟨x.1, h1, x.2, h2, rfl⟩
+  · rintro ⟨i, hi, sr, hsr, rfl⟩
+    exact ⟨(i, sr), (mem_cross_eval _ _ _).mpr ⟨hi, hsr⟩, rfl⟩
+
+/-- **The selector edges are the selector edges, numbered.** -/
+theorem mem_selEdges_iff {y : GraphTy.denote} (hk : y.2.2 ≤ y.1.length)
+    (a b : HCNode y.2.2 (goodEdges.eval y).length) :
+    (hcNum y.2.2 a, hcNum y.2.2 b) ∈ selEdges.eval y ↔
+      (a, b) ∈ (selFam y.2.2 (goodEdges.eval y) (touchedPositions.eval y)).list := by
+  rw [mem_selEdges_eval]
+  constructor
+  · rintro ⟨i, hi, sr, hsr, hq⟩
+    obtain ⟨ar, har, rfl⟩ := mem_endIdxCode_eval.mp hsr
+    obtain ⟨-, hik⟩ := mem_selIdx_eval.mp hi
+    have h1 : a = selNode ⟨i, hik⟩ :=
+      hcNum_inj ((congrArg Prod.fst hq).trans (hcNum_selNode _ ⟨i, hik⟩).symm)
+    have h2 : b = slotNode ar.1 ar.2 :=
+      hcNum_inj ((congrArg Prod.snd hq).trans (hcNum_slotNode _ ar.1 ar.2).symm)
+    exact List.mem_map.mpr ⟨(⟨i, hik⟩, ar), by simp [selFam, har], by rw [h1, h2]; rfl⟩
+  · intro h
+    obtain ⟨⟨i, ar⟩, hmem, hab⟩ := List.mem_map.mp h
+    obtain ⟨-, har⟩ : (i ∈ List.finRange y.2.2) ∧
+        ar ∈ endIdx (goodEdges.eval y) (touchedPositions.eval y) := by
+      simpa [selFam] using hmem
+    obtain ⟨rfl, rfl⟩ : a = selNode i ∧ b = slotNode ar.1 ar.2 := by
+      simp only [selFam, Prod.mk.injEq, eq_comm] at hab
+      exact hab
+    exact ⟨i.val, mem_selIdx_eval.mpr ⟨Nat.lt_of_lt_of_le i.isLt hk, i.isLt⟩,
+      (slotNum ar.1, ar.2.val), mem_endIdxCode_eval.mpr ⟨ar, har, rfl⟩,
+      by rw [hcNum_selNode, hcNum_slotNode]⟩
+
 end Cert
 end Hardness
