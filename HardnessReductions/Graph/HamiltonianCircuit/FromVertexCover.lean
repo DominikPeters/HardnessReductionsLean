@@ -204,6 +204,29 @@ theorem mem_of_mem_consecPairs {p : α × α} :
       · exact ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self⟩
       · exact ⟨List.mem_cons_of_mem _ (ih hp).1, List.mem_cons_of_mem _ (ih hp).2⟩
 
+/-- **Propagation along a list.** A property carried by every consecutive pair
+and holding at the head holds throughout. This is what walks a chain: the
+forward direction reaches the head of a chain from its selector, then every
+later component by one link at a time. -/
+theorem forall_of_head_of_consecPairs {P : α → Prop} :
+    ∀ {l : List α}, (∀ p ∈ consecPairs l, P p.1 → P p.2) →
+      (∀ a, l.head? = some a → P a) → ∀ x ∈ l, P x := by
+  intro l
+  induction l with
+  | nil => intro _ _ x hx; simp at hx
+  | cons a t ih =>
+    intro hstep hhead x hx
+    have ha : P a := hhead a rfl
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ha
+    · cases t with
+      | nil => simp at hx
+      | cons c t' =>
+        refine ih (fun p hp ↦ hstep p (List.mem_cons_of_mem _ hp)) ?_ x hx
+        intro a' ha'
+        obtain rfl : a' = c := by simpa using ha'.symm
+        exact hstep (a, a') List.mem_cons_self ha
+
 theorem nodup_consecPairs : ∀ {l : List α}, l.Nodup → (consecPairs l).Nodup := by
   intro l
   induction l with
@@ -2182,6 +2205,218 @@ theorem chosenGraph_ncard_neighborSet (hinj : Function.Injective w)
 theorem chosenGraph_isCycles (hinj : Function.Injective w) (hne : ∀ i, occ es (w i) ≠ []) :
     (chosenGraph es w).IsCycles :=
   fun {_} _ ↦ chosenGraph_ncard_neighborSet hinj hne _
+
+/-! ### Connectivity
+
+The chosen edges of one component are named directly, then walked: a used side
+is a path from port to port, and when the *other* side is unused that path
+detours through all twelve nodes. Chains are walked by propagation along the
+occurrence list, and the selectors close the circuit. -/
+
+theorem chosenGraph_adj_rung' (j : Fin es.length) (b : Bool) {s t : Fin 6}
+    (hst : s.1 + 1 = t.1) (hs : s ≠ 2) :
+    (chosenGraph es w).Adj (covNode j b s) (covNode j b t) :=
+  chosenGraph_adj.mpr
+    ⟨by intro hcon; obtain ⟨-, -, rfl⟩ := covNode_inj.mp hcon; omega,
+      Or.inl (chosenAdj_rung b hst hs)⟩
+
+theorem chosenGraph_adj_mid {j : Fin es.length} {b : Bool}
+    (h : usedSide es w j (!b) = true) :
+    (chosenGraph es w).Adj (covNode j b 2) (covNode j b 3) :=
+  chosenGraph_adj.mpr ⟨by simp, Or.inl (ChosenAdj.mid j b h)⟩
+
+theorem chosenGraph_adj_crossLow {j : Fin es.length} {b : Bool}
+    (h : usedSide es w j (!b) = false) :
+    (chosenGraph es w).Adj (covNode j (!b) 0) (covNode j b 2) :=
+  chosenGraph_adj.mpr ⟨by simp, Or.inl (ChosenAdj.crossLow j b (by simp [h]))⟩
+
+theorem chosenGraph_adj_crossHigh {j : Fin es.length} {b : Bool}
+    (h : usedSide es w j (!b) = false) :
+    (chosenGraph es w).Adj (covNode j b 3) (covNode j (!b) 5) :=
+  chosenGraph_adj.mpr ⟨by simp, Or.inl (ChosenAdj.crossHigh j b (by simp [h]))⟩
+
+theorem chosenGraph_adj_link {a c : Fin es.length × Bool}
+    (h : (a, c) ∈ chainIdx es (List.ofFn w)) :
+    (chosenGraph es w).Adj (slotNode a 5) (slotNode c 0) :=
+  chosenGraph_adj.mpr ⟨by simp [slotNode], Or.inl (ChosenAdj.link h)⟩
+
+/-- **Mode (a): a used side is a path.** When the other side is used too, the
+middle rung is chosen and the side runs `0 — 1 — 2 — 3 — 4 — 5`. -/
+theorem reachable_covNode_of_mid {j : Fin es.length} {b : Bool}
+    (hmid : usedSide es w j (!b) = true) (r : Fin 6) :
+    (chosenGraph es w).Reachable (covNode j b 0) (covNode j b r) := by
+  have e01 : (chosenGraph es w).Adj (covNode j b 0) (covNode j b 1) :=
+    chosenGraph_adj_rung' j b (by decide) (by decide)
+  have e12 : (chosenGraph es w).Adj (covNode j b 1) (covNode j b 2) :=
+    chosenGraph_adj_rung' j b (by decide) (by decide)
+  have e23 : (chosenGraph es w).Adj (covNode j b 2) (covNode j b 3) := chosenGraph_adj_mid hmid
+  have e34 : (chosenGraph es w).Adj (covNode j b 3) (covNode j b 4) :=
+    chosenGraph_adj_rung' j b (by decide) (by decide)
+  have e45 : (chosenGraph es w).Adj (covNode j b 4) (covNode j b 5) :=
+    chosenGraph_adj_rung' j b (by decide) (by decide)
+  have r1 := e01.reachable
+  have r2 := r1.trans e12.reachable
+  have r3 := r2.trans e23.reachable
+  have r4 := r3.trans e34.reachable
+  have r5 := r4.trans e45.reachable
+  have hr : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 := by fin_cases r <;> simp
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
+  exacts [.refl _, r1, r2, r3, r4, r5]
+
+/-- **Modes (b) and (c): the used side's path detours through the whole
+component.** When the other side is unused, the two crosses are chosen and the
+middle rung of the used side is not, so the twelve nodes form a single path from
+port `0` to port `5` of the used side. -/
+theorem reachable_covNode_of_not_mid {j : Fin es.length} {b : Bool}
+    (hu : usedSide es w j b = true) (hnb : usedSide es w j (!b) = false)
+    (b' : Bool) (r : Fin 6) :
+    (chosenGraph es w).Reachable (covNode j b 0) (covNode j b' r) := by
+  have e01 : (chosenGraph es w).Adj (covNode j b 0) (covNode j b 1) :=
+    chosenGraph_adj_rung' j b (by decide) (by decide)
+  have e12 : (chosenGraph es w).Adj (covNode j b 1) (covNode j b 2) :=
+    chosenGraph_adj_rung' j b (by decide) (by decide)
+  have e34 : (chosenGraph es w).Adj (covNode j b 3) (covNode j b 4) :=
+    chosenGraph_adj_rung' j b (by decide) (by decide)
+  have e45 : (chosenGraph es w).Adj (covNode j b 4) (covNode j b 5) :=
+    chosenGraph_adj_rung' j b (by decide) (by decide)
+  have f01 : (chosenGraph es w).Adj (covNode j (!b) 0) (covNode j (!b) 1) :=
+    chosenGraph_adj_rung' j (!b) (by decide) (by decide)
+  have f12 : (chosenGraph es w).Adj (covNode j (!b) 1) (covNode j (!b) 2) :=
+    chosenGraph_adj_rung' j (!b) (by decide) (by decide)
+  have f23 : (chosenGraph es w).Adj (covNode j (!b) 2) (covNode j (!b) 3) :=
+    chosenGraph_adj_mid (by simpa using hu)
+  have f34 : (chosenGraph es w).Adj (covNode j (!b) 3) (covNode j (!b) 4) :=
+    chosenGraph_adj_rung' j (!b) (by decide) (by decide)
+  have f45 : (chosenGraph es w).Adj (covNode j (!b) 4) (covNode j (!b) 5) :=
+    chosenGraph_adj_rung' j (!b) (by decide) (by decide)
+  have ecl : (chosenGraph es w).Adj (covNode j (!b) 0) (covNode j b 2) :=
+    chosenGraph_adj_crossLow hnb
+  have ech : (chosenGraph es w).Adj (covNode j b 3) (covNode j (!b) 5) :=
+    chosenGraph_adj_crossHigh hnb
+  have r1 := e01.reachable
+  have r2 := r1.trans e12.reachable
+  have s0 := r2.trans ecl.symm.reachable
+  have s1 := s0.trans f01.reachable
+  have s2 := s1.trans f12.reachable
+  have s3 := s2.trans f23.reachable
+  have s4 := s3.trans f34.reachable
+  have s5 := s4.trans f45.reachable
+  have r3 := s5.trans ech.symm.reachable
+  have r4 := r3.trans e34.reachable
+  have r5 := r4.trans e45.reachable
+  have hb' : b' = b ∨ b' = !b := by cases b <;> cases b' <;> simp
+  have hr : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 := by fin_cases r <;> simp
+  rcases hb' with rfl | rfl <;> rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
+  exacts [.refl _, r1, r2, r3, r4, r5, s0, s1, s2, s3, s4, s5]
+
+/-- The port of a used side reaches every node it is allowed to: its own side
+always, and the other side when that one is unused. -/
+theorem reachable_covNode_of_usedSide {j : Fin es.length} {b b' : Bool}
+    (hu : usedSide es w j b = true) (hb' : b' = b ∨ usedSide es w j b' = false) (r : Fin 6) :
+    (chosenGraph es w).Reachable (covNode j b 0) (covNode j b' r) := by
+  by_cases h : usedSide es w j (!b) = true
+  · obtain rfl : b' = b := by
+      rcases hb' with h' | h'
+      · exact h'
+      · cases b <;> cases b' <;> simp_all
+    exact reachable_covNode_of_mid h r
+  · simp only [Bool.not_eq_true] at h
+    exact reachable_covNode_of_not_mid hu h b' r
+
+omit [NeZero k] in
+/-- A slot occurring on a chosen chain names a used side. -/
+theorem usedSide_of_mem_occ {i : Fin k} {j : Fin es.length} {b : Bool}
+    (ha : (j, b) ∈ occ es (w i)) : usedSide es w j b = true := by
+  simp only [usedSide, decide_eq_true_eq]
+  exact ⟨i, (mem_occ.mp ha).symm⟩
+
+/-- **Walking a chain.** Every component of a cover member's chain is reachable
+from that member's selector: the head by the selector edge, each further
+component by crossing the previous one and taking its link. -/
+theorem reachable_selNode_slotNode (i : Fin k) {a : Fin es.length × Bool}
+    (ha : a ∈ occ es (w i)) :
+    (chosenGraph es w).Reachable (selNode i) (slotNode a 0) := by
+  refine forall_of_head_of_consecPairs
+    (P := fun x ↦ (chosenGraph es w).Reachable (selNode i) (slotNode x 0)) ?_ ?_ a ha
+  · rintro ⟨x, y⟩ hp hx
+    refine hx.trans ((reachable_covNode_of_usedSide
+      (usedSide_of_mem_occ (mem_of_mem_consecPairs hp).1) (Or.inl rfl) 5).trans ?_)
+    exact (chosenGraph_adj_link (mem_chainIdx_ofFn_iff.mpr ⟨i, hp⟩)).reachable
+  · intro a₀ h₀
+    exact ((chosenGraph_adj_selNode i _).mpr (Or.inl ⟨a₀, h₀, rfl⟩)).reachable
+
+/-- Consecutive selectors are joined through the chain between them. -/
+theorem reachable_selNode_succ (hne : ∀ i, occ es (w i) ≠ []) (i : Fin k) :
+    (chosenGraph es w).Reachable (selNode i) (selNode (i + 1)) := by
+  obtain ⟨a, ha⟩ : ∃ a, (occ es (w i)).getLast? = some a := by
+    cases h : occ es (w i) with
+    | nil => exact absurd h (hne i)
+    | cons x t => exact ⟨_, @List.getLast?_eq_some_getLast _ _ (List.cons_ne_nil x t)⟩
+  have hmem : a ∈ occ es (w i) := List.mem_of_mem_getLast? ha
+  refine (reachable_selNode_slotNode i hmem).trans ?_
+  refine (reachable_covNode_of_usedSide (usedSide_of_mem_occ hmem) (Or.inl rfl) 5).trans ?_
+  exact (chosenGraph_adj.mpr
+    ⟨by simp [slotNode], Or.inl (ChosenAdj.selEnd i ha)⟩).reachable
+
+theorem reachable_selNode_ofNat (hne : ∀ i, occ es (w i) ≠ []) :
+    ∀ n : ℕ, (chosenGraph es w).Reachable (selNode (0 : Fin k)) (selNode (Fin.ofNat k n))
+  | 0 => by
+      have h : Fin.ofNat k 0 = (0 : Fin k) := Fin.ext (by simp [Fin.ofNat])
+      rw [h]
+  | n + 1 => by
+      have h := (reachable_selNode_ofNat hne n).trans (reachable_selNode_succ hne (Fin.ofNat k n))
+      have hc : Fin.ofNat k n + 1 = Fin.ofNat k (n + 1) :=
+        Fin.ext (by simp [Fin.ofNat, Fin.val_add])
+      rwa [hc] at h
+
+/-- All selectors lie on one chosen circuit. -/
+theorem reachable_selNode (hne : ∀ i, occ es (w i) ≠ []) (i : Fin k) :
+    (chosenGraph es w).Reachable (selNode (0 : Fin k)) (selNode i) := by
+  have h := reachable_selNode_ofNat hne i.val
+  rwa [show Fin.ofNat k i.val = i from Fin.ext (Nat.mod_eq_of_lt i.isLt)] at h
+
+/-- **The witness graph is connected.** Everything hangs off selector `0`. -/
+theorem chosenGraph_connected (hne : ∀ i, occ es (w i) ≠ [])
+    (hcov : ∀ j : Fin es.length, usedSide es w j false = true ∨ usedSide es w j true = true) :
+    (chosenGraph es w).Connected := by
+  rw [SimpleGraph.connected_iff_exists_forall_reachable]
+  refine ⟨selNode 0, fun u ↦ ?_⟩
+  obtain i | ⟨j, b', r⟩ := u
+  · exact reachable_selNode hne i
+  · obtain ⟨b, hu, hb'⟩ : ∃ b, usedSide es w j b = true ∧
+        (b' = b ∨ usedSide es w j b' = false) := by
+      by_cases h : usedSide es w j b' = true
+      · exact ⟨b', h, Or.inl rfl⟩
+      · simp only [Bool.not_eq_true] at h
+        refine ⟨!b', ?_, Or.inr h⟩
+        rcases hcov j with hc | hc <;> cases b' <;> simp_all
+    obtain ⟨i, hi⟩ : ∃ i, (j, b) ∈ occ es (w i) := exists_mem_occ_of_usedSide hu
+    exact (reachable_selNode hne i).trans
+      ((reachable_selNode_slotNode i hi).trans (reachable_covNode_of_usedSide hu hb' r))
+
+/-! ### The forward direction
+
+A cover of exactly `k` non-isolated vertices, enumerated without repetition,
+makes the witness graph a connected 2-factor — hence a Hamiltonian cycle, which
+transfers to the gadget because every chosen edge is a construction edge. The
+cycle itself is never written down. -/
+
+theorem exists_isHamiltonianCycle_hcGraph (hinj : Function.Injective w)
+    (hne : ∀ i, occ es (w i) ≠ [])
+    (hcov : ∀ j : Fin es.length, ∃ i, w i = endpt es (j, false) ∨ w i = endpt es (j, true))
+    (hw : ∀ i, w i ∈ vs) (hpos : 0 < es.length) :
+    ∃ (a : HCNode k es.length) (p : (hcGraph k es vs).Walk a a), p.IsHamiltonianCycle := by
+  have hcov' : ∀ j : Fin es.length,
+      usedSide es w j false = true ∨ usedSide es w j true = true := by
+    intro j
+    obtain ⟨i, hi | hi⟩ := hcov j
+    exacts [Or.inl (by simp only [usedSide, decide_eq_true_eq]; exact ⟨i, hi⟩),
+      Or.inr (by simp only [usedSide, decide_eq_true_eq]; exact ⟨i, hi⟩)]
+  haveI : Nontrivial (HCNode k es.length) :=
+    ⟨⟨covNode ⟨0, hpos⟩ false 0, covNode ⟨0, hpos⟩ false 1, by simp⟩⟩
+  exact exists_isHamiltonianCycle_mono (chosenGraph_le hw)
+    (exists_isHamiltonianCycle_of_isCycles (chosenGraph_isCycles hinj hne)
+      (chosenGraph_connected hne hcov'))
 
 end Forward
 
