@@ -1915,6 +1915,186 @@ theorem chosenGraph_adj_five (j : Fin es.length) (b : Bool) (x : HCNode k es.len
     · exact ⟨by simp [slotNode, covNode], Or.inl (ChosenAdj.link hch)⟩
     · exact ⟨by simp [selNode, covNode], Or.inl (ChosenAdj.selEnd i hl)⟩
 
+omit [NeZero k] in
+/-- The chosen chains, indexed by the cover rather than by the vertex list. -/
+theorem mem_chainIdx_ofFn_iff {a c : Fin es.length × Bool} :
+    (a, c) ∈ chainIdx es (List.ofFn w) ↔ ∃ i, (a, c) ∈ consecPairs (occ es (w i)) := by
+  rw [mem_chainIdx]
+  constructor
+  · rintro ⟨v, hv, h⟩
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hv
+    exact ⟨i, h⟩
+  · rintro ⟨i, h⟩
+    exact ⟨w i, List.mem_ofFn.mpr ⟨i, rfl⟩, h⟩
+
+omit [NeZero k] in
+/-- A slot of an unused side occurs in no chosen chain. -/
+theorem not_mem_occ_of_usedSide_eq_false {j : Fin es.length} {b : Bool}
+    (hu : usedSide es w j b = false) (i : Fin k) : (j, b) ∉ occ es (w i) := by
+  simp only [usedSide, decide_eq_false_iff_not, not_exists] at hu
+  exact fun h ↦ hu i (mem_occ.mp h).symm
+
+omit [NeZero k] in
+/-- A slot of a used side occurs in a chosen chain. -/
+theorem exists_mem_occ_of_usedSide {j : Fin es.length} {b : Bool}
+    (hu : usedSide es w j b = true) : ∃ i, (j, b) ∈ occ es (w i) := by
+  simp only [usedSide, decide_eq_true_eq] at hu
+  obtain ⟨i, hwi⟩ := hu
+  exact ⟨i, mem_occ.mpr hwi.symm⟩
+
+omit [NeZero k] in
+/-- **The chain of a slot is unique as a list.** Two cover members whose chains
+both contain the slot name the same vertex, hence the same occurrence list — so
+the link neighbour of a port never depends on which index was picked. Only the
+*selector* neighbour needs `w` injective. -/
+theorem occ_eq_of_mem_occ {j : Fin es.length} {b : Bool} {i i' : Fin k}
+    (hi : (j, b) ∈ occ es (w i)) (hi' : (j, b) ∈ occ es (w i')) :
+    occ es (w i') = occ es (w i) := by
+  rw [(mem_occ.mp hi').symm.trans (mem_occ.mp hi)]
+
+/-! Each port has exactly two chosen neighbours. Away from the cover the cross
+supplies the second; on a cover chain the slot either heads the chain, and the
+second neighbour is the chain's selector, or it does not, and the second
+neighbour is its unique predecessor. -/
+
+theorem chosenGraph_ncard_neighborSet_zero (hinj : Function.Injective w)
+    (j : Fin es.length) (b : Bool) :
+    ((chosenGraph es w).neighborSet (covNode j b 0)).ncard = 2 := by
+  by_cases hu : usedSide es w j b = true
+  · obtain ⟨i, hi⟩ := exists_mem_occ_of_usedSide hu
+    by_cases hhead : (occ es (w i)).head? = some (j, b)
+    · have hset : (chosenGraph es w).neighborSet (covNode j b 0) =
+          {covNode j b 1, selNode i} := by
+        ext x
+        rw [SimpleGraph.mem_neighborSet, chosenGraph_adj_zero]
+        simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+        constructor
+        · rintro (rfl | ⟨hcon, -⟩ | ⟨a, hch, rfl⟩ | ⟨i', hh, rfl⟩)
+          · exact Or.inl rfl
+          · exact absurd hcon (by simp [hu])
+          · obtain ⟨i', h⟩ := mem_chainIdx_ofFn_iff.mp hch
+            rw [occ_eq_of_mem_occ hi (mem_of_mem_consecPairs h).2] at h
+            exact absurd hhead
+              ((exists_mem_consecPairs_right_iff (nodup_occ es (w i)) hi).mp ⟨a, h⟩)
+          · refine Or.inr (congrArg selNode (hinj ?_))
+            have hmem : (j, b) ∈ occ es (w i') := List.mem_of_mem_head? hh
+            exact (mem_occ.mp hmem).symm.trans (mem_occ.mp hi)
+        · rintro (rfl | rfl)
+          · exact Or.inl rfl
+          · exact Or.inr (Or.inr (Or.inr ⟨i, hhead, rfl⟩))
+      rw [hset]
+      exact Set.ncard_pair (by simp)
+    · obtain ⟨a, ha⟩ : ∃ a, (a, (j, b)) ∈ consecPairs (occ es (w i)) :=
+        (exists_mem_consecPairs_right_iff (nodup_occ es (w i)) hi).mpr hhead
+      have hset : (chosenGraph es w).neighborSet (covNode j b 0) =
+          {covNode j b 1, slotNode a 5} := by
+        ext x
+        rw [SimpleGraph.mem_neighborSet, chosenGraph_adj_zero]
+        simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+        constructor
+        · rintro (rfl | ⟨hcon, -⟩ | ⟨a', hch, rfl⟩ | ⟨i', hh, rfl⟩)
+          · exact Or.inl rfl
+          · exact absurd hcon (by simp [hu])
+          · obtain ⟨i', h⟩ := mem_chainIdx_ofFn_iff.mp hch
+            rw [occ_eq_of_mem_occ hi (mem_of_mem_consecPairs h).2] at h
+            exact Or.inr
+              (congrArg (slotNode · 5) (eq_of_mem_consecPairs_right (nodup_occ es (w i)) h ha))
+          · have hmem : (j, b) ∈ occ es (w i') := List.mem_of_mem_head? hh
+            rw [occ_eq_of_mem_occ hi hmem] at hh
+            exact absurd hh hhead
+        · rintro (rfl | rfl)
+          · exact Or.inl rfl
+          · exact Or.inr (Or.inr (Or.inl ⟨a, mem_chainIdx_ofFn_iff.mpr ⟨i, ha⟩, rfl⟩))
+      rw [hset]
+      exact Set.ncard_pair (by simp [slotNode])
+  · simp only [Bool.not_eq_true] at hu
+    have hset : (chosenGraph es w).neighborSet (covNode j b 0) =
+        {covNode j b 1, covNode j (!b) 2} := by
+      ext x
+      rw [SimpleGraph.mem_neighborSet, chosenGraph_adj_zero]
+      simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+      constructor
+      · rintro (rfl | ⟨-, rfl⟩ | ⟨a, hch, rfl⟩ | ⟨i', hh, rfl⟩)
+        · exact Or.inl rfl
+        · exact Or.inr rfl
+        · obtain ⟨i', h⟩ := mem_chainIdx_ofFn_iff.mp hch
+          exact absurd (mem_of_mem_consecPairs h).2 (not_mem_occ_of_usedSide_eq_false hu i')
+        · exact absurd (List.mem_of_mem_head? hh) (not_mem_occ_of_usedSide_eq_false hu i')
+      · rintro (rfl | rfl)
+        · exact Or.inl rfl
+        · exact Or.inr (Or.inl ⟨hu, rfl⟩)
+    rw [hset]
+    exact Set.ncard_pair (by simp)
+
+theorem chosenGraph_ncard_neighborSet_five (hinj : Function.Injective w)
+    (j : Fin es.length) (b : Bool) :
+    ((chosenGraph es w).neighborSet (covNode j b 5)).ncard = 2 := by
+  by_cases hu : usedSide es w j b = true
+  · obtain ⟨i, hi⟩ := exists_mem_occ_of_usedSide hu
+    by_cases hlast : (occ es (w i)).getLast? = some (j, b)
+    · have hset : (chosenGraph es w).neighborSet (covNode j b 5) =
+          {covNode j b 4, selNode (i + 1)} := by
+        ext x
+        rw [SimpleGraph.mem_neighborSet, chosenGraph_adj_five]
+        simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+        constructor
+        · rintro (rfl | ⟨hcon, -⟩ | ⟨c, hch, rfl⟩ | ⟨i', hl, rfl⟩)
+          · exact Or.inl rfl
+          · exact absurd hcon (by simp [hu])
+          · obtain ⟨i', h⟩ := mem_chainIdx_ofFn_iff.mp hch
+            rw [occ_eq_of_mem_occ hi (mem_of_mem_consecPairs h).1] at h
+            exact absurd hlast
+              ((exists_mem_consecPairs_left_iff (nodup_occ es (w i)) hi).mp ⟨c, h⟩)
+          · refine Or.inr (congrArg (fun i ↦ selNode (i + 1)) (hinj ?_))
+            have hmem : (j, b) ∈ occ es (w i') := List.mem_of_mem_getLast? hl
+            exact (mem_occ.mp hmem).symm.trans (mem_occ.mp hi)
+        · rintro (rfl | rfl)
+          · exact Or.inl rfl
+          · exact Or.inr (Or.inr (Or.inr ⟨i, hlast, rfl⟩))
+      rw [hset]
+      exact Set.ncard_pair (by simp)
+    · obtain ⟨c, hc⟩ : ∃ c, ((j, b), c) ∈ consecPairs (occ es (w i)) :=
+        (exists_mem_consecPairs_left_iff (nodup_occ es (w i)) hi).mpr hlast
+      have hset : (chosenGraph es w).neighborSet (covNode j b 5) =
+          {covNode j b 4, slotNode c 0} := by
+        ext x
+        rw [SimpleGraph.mem_neighborSet, chosenGraph_adj_five]
+        simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+        constructor
+        · rintro (rfl | ⟨hcon, -⟩ | ⟨c', hch, rfl⟩ | ⟨i', hl, rfl⟩)
+          · exact Or.inl rfl
+          · exact absurd hcon (by simp [hu])
+          · obtain ⟨i', h⟩ := mem_chainIdx_ofFn_iff.mp hch
+            rw [occ_eq_of_mem_occ hi (mem_of_mem_consecPairs h).1] at h
+            exact Or.inr
+              (congrArg (slotNode · 0) (eq_of_mem_consecPairs_left (nodup_occ es (w i)) h hc))
+          · have hmem : (j, b) ∈ occ es (w i') := List.mem_of_mem_getLast? hl
+            rw [occ_eq_of_mem_occ hi hmem] at hl
+            exact absurd hl hlast
+        · rintro (rfl | rfl)
+          · exact Or.inl rfl
+          · exact Or.inr (Or.inr (Or.inl ⟨c, mem_chainIdx_ofFn_iff.mpr ⟨i, hc⟩, rfl⟩))
+      rw [hset]
+      exact Set.ncard_pair (by simp [slotNode])
+  · simp only [Bool.not_eq_true] at hu
+    have hset : (chosenGraph es w).neighborSet (covNode j b 5) =
+        {covNode j b 4, covNode j (!b) 3} := by
+      ext x
+      rw [SimpleGraph.mem_neighborSet, chosenGraph_adj_five]
+      simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+      constructor
+      · rintro (rfl | ⟨-, rfl⟩ | ⟨c, hch, rfl⟩ | ⟨i', hl, rfl⟩)
+        · exact Or.inl rfl
+        · exact Or.inr rfl
+        · obtain ⟨i', h⟩ := mem_chainIdx_ofFn_iff.mp hch
+          exact absurd (mem_of_mem_consecPairs h).1 (not_mem_occ_of_usedSide_eq_false hu i')
+        · exact absurd (List.mem_of_mem_getLast? hl) (not_mem_occ_of_usedSide_eq_false hu i')
+      · rintro (rfl | rfl)
+        · exact Or.inl rfl
+        · exact Or.inr (Or.inl ⟨hu, rfl⟩)
+    rw [hset]
+    exact Set.ncard_pair (by simp)
+
 end Forward
 
 end Hardness
