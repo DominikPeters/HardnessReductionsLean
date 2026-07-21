@@ -245,6 +245,73 @@ theorem mem_consecPairs_iff_getElem? {a d : α} : ∀ {l : List α},
           exact Or.inl (by rw [h1, h2])
         | succ m => exact Or.inr ⟨m, by simpa using h1, by simpa using h2⟩
 
+/-- A duplicate-free list is at each of its elements only once. -/
+theorem getElem?_inj_of_nodup {l : List α} (hnd : l.Nodup) {n n' : ℕ} {a : α}
+    (h : l[n]? = some a) (h' : l[n']? = some a) : n = n' := by
+  obtain ⟨hn, rfl⟩ := List.getElem?_eq_some_iff.mp h
+  obtain ⟨hn', he⟩ := List.getElem?_eq_some_iff.mp h'
+  exact (hnd.getElem_inj_iff.mp he).symm
+
+/-- A slot has at most one predecessor along a duplicate-free chain. -/
+theorem eq_of_mem_consecPairs_right {l : List α} (hnd : l.Nodup) {a a' d : α}
+    (h : (a, d) ∈ consecPairs l) (h' : (a', d) ∈ consecPairs l) : a = a' := by
+  obtain ⟨n, hn, hn1⟩ := mem_consecPairs_iff_getElem?.mp h
+  obtain ⟨n', hn', hn1'⟩ := mem_consecPairs_iff_getElem?.mp h'
+  have hne : n = n' := by
+    have := getElem?_inj_of_nodup hnd hn1 hn1'
+    omega
+  subst hne
+  exact Option.some_injective _ (hn.symm.trans hn')
+
+/-- And at most one successor. -/
+theorem eq_of_mem_consecPairs_left {l : List α} (hnd : l.Nodup) {a d d' : α}
+    (h : (a, d) ∈ consecPairs l) (h' : (a, d') ∈ consecPairs l) : d = d' := by
+  obtain ⟨n, hn, hn1⟩ := mem_consecPairs_iff_getElem?.mp h
+  obtain ⟨n', hn', hn1'⟩ := mem_consecPairs_iff_getElem?.mp h'
+  obtain rfl : n = n' := getElem?_inj_of_nodup hnd hn hn'
+  exact Option.some_injective _ (hn1.symm.trans hn1')
+
+/-- **A slot has a predecessor exactly when it does not head its chain.** The
+dichotomy the forward direction's port count turns on: at port `0` the chosen
+edge going out of the component is the link back to the predecessor, or, for the
+first occurrence, the edge to a selector. -/
+theorem exists_mem_consecPairs_right_iff {l : List α} (hnd : l.Nodup) {d : α} (hd : d ∈ l) :
+    (∃ a, (a, d) ∈ consecPairs l) ↔ l.head? ≠ some d := by
+  constructor
+  · rintro ⟨a, h⟩ hhead
+    obtain ⟨n, -, hn1⟩ := mem_consecPairs_iff_getElem?.mp h
+    rw [List.head?_eq_getElem?] at hhead
+    have := getElem?_inj_of_nodup hnd hhead hn1
+    omega
+  · intro hhead
+    obtain ⟨n, hn⟩ := List.mem_iff_getElem?.mp hd
+    obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.mp hn
+    cases n with
+    | zero => exact absurd (by rw [List.head?_eq_getElem?]; exact hn) hhead
+    | succ p =>
+      exact ⟨l[p], mem_consecPairs_iff_getElem?.mpr
+        ⟨p, List.getElem?_eq_getElem (by omega), hn⟩⟩
+
+/-- Dually: a slot has a successor exactly when it does not end its chain. -/
+theorem exists_mem_consecPairs_left_iff {l : List α} (hnd : l.Nodup) {a : α} (ha : a ∈ l) :
+    (∃ d, (a, d) ∈ consecPairs l) ↔ l.getLast? ≠ some a := by
+  constructor
+  · rintro ⟨d, h⟩ hlast
+    obtain ⟨n, hn, hn1⟩ := mem_consecPairs_iff_getElem?.mp h
+    obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.mp hn1
+    rw [List.getLast?_eq_getElem?] at hlast
+    have := getElem?_inj_of_nodup hnd hlast hn
+    omega
+  · intro hlast
+    obtain ⟨n, hn⟩ := List.mem_iff_getElem?.mp ha
+    obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.mp hn
+    have hne : n + 1 ≠ l.length := by
+      rintro heq
+      rw [List.getLast?_eq_getElem?, show l.length - 1 = n by omega] at hlast
+      exact hlast hn
+    exact ⟨l[n + 1], mem_consecPairs_iff_getElem?.mpr
+      ⟨n, hn, List.getElem?_eq_getElem (by omega)⟩⟩
+
 /-! ## The chain families
 
 The two families that leave a component. A chain runs through the occurrence
@@ -315,6 +382,35 @@ theorem nodup_endSlots (es : List (V × V)) (v : V) : (endSlots es v).Nodup := b
   rcases hoc : occ es v with _ | ⟨a, t⟩
   · rw [endSlots, hoc]; simp
   · rw [endSlots, hoc]; simp
+
+/-- The terminal slot at port `0` is the head of the chain. -/
+theorem mem_endSlots_zero_iff {v : V} {a : Fin es.length × Bool} :
+    (a, (0 : Fin 6)) ∈ endSlots es v ↔ (occ es v).head? = some a := by
+  rcases hoc : occ es v with _ | ⟨x, t⟩
+  · rw [endSlots, hoc]; simp
+  · rw [endSlots, hoc]
+    simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq, List.head?_cons,
+      Option.some.injEq]
+    constructor
+    · rintro (⟨rfl, -⟩ | ⟨-, h⟩)
+      · rfl
+      · exact absurd h (by decide)
+    · rintro rfl
+      exact Or.inl ⟨rfl, trivial⟩
+
+/-- The terminal slot at port `5` is the last of the chain. -/
+theorem mem_endSlots_five_iff {v : V} {a : Fin es.length × Bool} :
+    (a, (5 : Fin 6)) ∈ endSlots es v ↔ (occ es v).getLast? = some a := by
+  rcases hoc : occ es v with _ | ⟨x, t⟩
+  · rw [endSlots, hoc]; simp
+  · rw [endSlots, hoc, @List.getLast?_eq_some_getLast _ _ (List.cons_ne_nil x t)]
+    simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq, Option.some.injEq]
+    constructor
+    · rintro (⟨-, h⟩ | ⟨rfl, -⟩)
+      · exact absurd h (by decide)
+      · rfl
+    · rintro rfl
+      exact Or.inr ⟨rfl, trivial⟩
 
 /-- The two chain families are indexed by slots, and a slot names its vertex, so
 `Nodup` across the vertex list is free. -/
