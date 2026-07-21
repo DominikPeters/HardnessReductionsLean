@@ -71,6 +71,7 @@ import HardnessReductions.Graph.MaxCut.FromMaxSat2.Adequacy
 import HardnessReductions.Graph.HamiltonianCircuit
 import HardnessReductions.Graph.HamiltonianCircuit.FromVertexCover
 import HardnessReductions.Graph.HamiltonianCircuit.FromVertexCover.Code
+import HardnessReductions.Graph.HamiltonianCircuit.FromVertexCover.Adequacy
 import HardnessReductions.Graph.Representation
 import HardnessReductions.Sets.Defs
 import HardnessReductions.Sets.Encoding

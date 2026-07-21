@@ -68,8 +68,18 @@ line per problem once the domain's encoding exists.
 5. **3-PARTITION** [SP15] ← 3DM via 4-PARTITION (GJ §4.2). The numbers in
    the construction are polynomially bounded, so the reduction is honest in
    the bit-charged size model. The *strong* NP-hardness statement (hardness
-   under unary encoding) is a theorem about a different encoding — treat as
-   a deliberate size-model case study and record the design decision.
+   under unary encoding) is a theorem about a different encoding; the design
+   is fixed (`materials/unary-design-2026-07-21.md`): unary `n` is a list of
+   length `n` (`Ty.unary := .list .bool` abbrev, decoder `List.length`) — no
+   engine change, since `Ty.size` already charges lists by length. Derived
+   `unary*` combinators with `unaryVal`-phrased eval lemmas land in a
+   domain-level gadget pair `Numbers/Unary.lean` + `Numbers/Unary/Code.lean`
+   (strict rule: annexes build unary values only through the sugar, so the
+   eval simp set stays complete; override needs a recorded reason). The
+   certified reduction targets the unary concrete problem; the binary
+   statement follows by composing with the certified unary → binary program,
+   and the case-study artifact is `no_binary_to_unary`: the blanket theorem
+   as a lower bound, proving binary → unary is not a `Code` program.
 6. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
    the signed-number decision (a `Ty` extension vs. an inequality normal
    form avoiding negatives). Defer until a second client for signed weights
