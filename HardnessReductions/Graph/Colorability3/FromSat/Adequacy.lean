@@ -1,4 +1,5 @@
 import HardnessReductions.Cert.Bridge
+import HardnessReductions.Cert.Numbering
 import HardnessReductions.Graph.Colorability3.FromSat
 import HardnessReductions.Graph.Colorability3.FromSat.Code
 
@@ -59,12 +60,6 @@ list, which is what mathlib's canonical bijection out of a sigma of `Fin`s
 computes. -/
 def occNum {φ : CNF ℕ} (o : φ.Occ) : ℕ := (finSigmaFinEquiv o : ℕ)
 
-theorem occNum_lt {φ : CNF ℕ} (o : φ.Occ) : occNum o < occCount φ :=
-  (finSigmaFinEquiv o).isLt
-
-theorem occNum_inj {φ : CNF ℕ} : Function.Injective (occNum (φ := φ)) :=
-  fun _ _ h ↦ finSigmaFinEquiv.injective (Fin.ext h)
-
 /-- Within a clause the occurrence numbering steps by one — occurrences are
 laid out clause by clause, position by position. This is what lets the chain
 edge name the previous occurrence as the previous *number*, with no prefix-sum
@@ -91,10 +86,13 @@ def colIdx {φ : CNF ℕ} {vs : List ℕ} : ColVtx φ vs → ℕ
 @[simp] theorem colIdx_gadVtx {φ : CNF ℕ} {vs : List ℕ} (o : φ.Occ) (r : Fin 3) :
     colIdx (gadVtx φ vs o r) = gadN vs.length (occNum o) r.val := rfl
 
-/-! ### Block bounds
+/-! ### The block layout
 
-The three blocks occupy `[0, 4)`, `[4, 4 + 2(nv+1))` and the rest. Every
-injectivity case below is one `omega` away from these. -/
+The three blocks occupy `[0, 4)`, `[4, 4 + 2(nv+1))` and the rest — an
+instance of the block layer (`Cert/Numbering.lean`), with the occurrence
+block riding on `finSigmaFinEquiv` through `Numbering.ofEquiv`. The numbering
+keeps its arithmetic definition; the bridge lemma hands the bound, the
+injectivity and the bijection to the layer. -/
 
 @[simp] theorem varN_true (k : ℕ) : varN k true = 4 + 2 * k + 1 := rfl
 
@@ -102,69 +100,44 @@ injectivity case below is one `omega` away from these. -/
 
 theorem gadN_eq (nv g r : ℕ) : gadN nv g r = 4 + 2 * (nv + 1) + 3 * g + r := rfl
 
-theorem varN_bounds (k : ℕ) (b : Bool) :
-    4 + 2 * k ≤ varN k b ∧ varN k b < 4 + 2 * k + 2 := by
-  cases b <;> simp
+/-- The block layout behind `colIdx`: palette, variable slots, OR components. -/
+def colNumbering (φ : CNF ℕ) (vs : List ℕ) : Numbering (ColVtx φ vs) :=
+  (Numbering.fin 4).sum
+    (((Numbering.fin (vs.length + 1)).prod .bool).sum
+      ((Numbering.ofEquiv finSigmaFinEquiv).prod (Numbering.fin 3)))
 
-theorem varN_ge (k : ℕ) (b : Bool) : 4 ≤ varN k b := by
-  have := (varN_bounds k b).1; omega
+/-- The arithmetic is the layout. -/
+theorem colIdx_eq_num {φ : CNF ℕ} {vs : List ℕ} (u : ColVtx φ vs) :
+    colIdx u = (colNumbering φ vs).num u := by
+  rcases u with i | ⟨k, b⟩ | ⟨o, r⟩
+  · rfl
+  · cases b <;>
+      simp only [colIdx, colNumbering, Numbering.sum_num_inr, Numbering.sum_num_inl,
+        Numbering.prod_num, Numbering.fin_num, Numbering.fin_size,
+        Numbering.bool_num, Numbering.bool_size, varN_true, varN_false, Bool.toNat_true,
+        Bool.toNat_false] <;> omega
+  · simp only [colIdx, colNumbering, occNum, Numbering.sum_num_inr, Numbering.prod_num,
+      Numbering.prod_size, Numbering.fin_num, Numbering.fin_size, Numbering.bool_size,
+      Numbering.ofEquiv_num, gadN_eq]
+    omega
 
-theorem varN_lt {k n : ℕ} (h : k < n) (b : Bool) : varN k b < 4 + 2 * n := by
-  have := (varN_bounds k b).2; omega
-
-theorem varN_inj {k₁ k₂ : ℕ} {b₁ b₂ : Bool} (h : varN k₁ b₁ = varN k₂ b₂) :
-    k₁ = k₂ ∧ b₁ = b₂ := by
-  cases b₁ <;> cases b₂ <;> simp at h ⊢ <;> omega
-
-theorem gadN_ge (nv g r : ℕ) : 4 + 2 * (nv + 1) ≤ gadN nv g r := by
-  rw [gadN_eq]; omega
-
-theorem gadN_lt (nv : ℕ) {g r ne : ℕ} (hg : g < ne) (hr : r < 3) :
-    gadN nv g r < 4 + 2 * (nv + 1) + 3 * ne := by
-  rw [gadN_eq]; omega
-
-theorem gadN_inj {nv g₁ g₂ r₁ r₂ : ℕ} (hr₁ : r₁ < 3) (hr₂ : r₂ < 3)
-    (h : gadN nv g₁ r₁ = gadN nv g₂ r₂) : g₁ = g₂ ∧ r₁ = r₂ := by
-  rw [gadN_eq, gadN_eq] at h
-  omega
+theorem colNumbering_size {φ : CNF ℕ} {vs : List ℕ} :
+    (colNumbering φ vs).size = vertCount φ vs := by
+  simp only [colNumbering, Numbering.sum_size, Numbering.prod_size, Numbering.fin_size,
+    Numbering.bool_size, Numbering.ofEquiv_size, vertCount, occCount]
+  ring
 
 /-- Every vertex numbers below the vertex count. -/
 theorem colIdx_lt {φ : CNF ℕ} {vs : List ℕ} (u : ColVtx φ vs) :
     colIdx u < vertCount φ vs := by
-  have hv : vertCount φ vs = 4 + 2 * (vs.length + 1) + 3 * occCount φ := rfl
-  rcases u with i | ⟨k, b⟩ | ⟨o, r⟩
-  · have h : colIdx (Sum.inl i : ColVtx φ vs) = i.val := rfl
-    have := i.isLt
-    omega
-  · have h : colIdx (Sum.inr (Sum.inl (k, b)) : ColVtx φ vs) = varN k.val b := rfl
-    have hlt := varN_lt k.isLt b
-    omega
-  · have h : colIdx (Sum.inr (Sum.inr (o, r)) : ColVtx φ vs)
-        = gadN vs.length (occNum o) r.val := rfl
-    have hlt := gadN_lt vs.length (occNum_lt o) r.isLt
-    omega
+  rw [colIdx_eq_num, ← colNumbering_size]
+  exact (colNumbering φ vs).num_lt u
 
-/-- **The numbering is injective.** Distinct blocks are separated by the block
-bounds; within a block the arithmetic has a bounded last digit. -/
+/-- **The numbering is injective** — read off the layout. -/
 theorem colIdx_inj {φ : CNF ℕ} {vs : List ℕ} :
-    Function.Injective (colIdx (φ := φ) (vs := vs)) := by
-  rintro (i₁ | ⟨k₁, b₁⟩ | ⟨o₁, r₁⟩) (i₂ | ⟨k₂, b₂⟩ | ⟨o₂, r₂⟩) h <;>
-    simp only [colIdx] at h
-  · exact congrArg Sum.inl (Fin.ext h)
-  · exact absurd h (by have := i₁.isLt; have := varN_ge k₂.val b₂; omega)
-  · exact absurd h (by have := i₁.isLt; have := gadN_ge vs.length (occNum o₂) r₂.val; omega)
-  · exact absurd h (by have := i₂.isLt; have := varN_ge k₁.val b₁; omega)
-  · obtain ⟨hk, hb⟩ := varN_inj h
-    subst hb
-    exact congrArg (fun k ↦ Sum.inr (Sum.inl (k, b₁))) (Fin.ext hk)
-  · exact absurd h
-      (by have := varN_lt k₁.isLt b₁; have := gadN_ge vs.length (occNum o₂) r₂.val; omega)
-  · exact absurd h (by have := i₂.isLt; have := gadN_ge vs.length (occNum o₁) r₁.val; omega)
-  · exact absurd h
-      (by have := varN_lt k₂.isLt b₂; have := gadN_ge vs.length (occNum o₁) r₁.val; omega)
-  · obtain ⟨hg, hr⟩ := gadN_inj r₁.isLt r₂.isLt h
-    rw [occNum_inj hg]
-    exact congrArg (fun r ↦ Sum.inr (Sum.inr (o₂, r))) (Fin.ext hr)
+    Function.Injective (colIdx (φ := φ) (vs := vs)) :=
+  fun _ _ h ↦ (colNumbering φ vs).num_inj
+    (by rw [← colIdx_eq_num, ← colIdx_eq_num]; exact h)
 
 
 /-! ## What the program computes
@@ -603,27 +576,16 @@ theorem mem_edgesCode_eval (x : SatTy.denote) (u w : ColVtx (decodeCNF x) (vsOf 
 
 /-! ## The coordinate bijection -/
 
-theorem card_colVtx (φ : CNF ℕ) (vs : List ℕ) :
-    Fintype.card (ColVtx φ vs) = vertCount φ vs := by
-  have hocc : Fintype.card φ.Occ = occCount φ := by
-    rw [Fintype.card_congr finSigmaFinEquiv, Fintype.card_fin]
-    rfl
-  have hv : vertCount φ vs = 4 + 2 * (vs.length + 1) + 3 * occCount φ := rfl
-  rw [hv, ← hocc]
-  simp only [ColVtx, Fintype.card_sum, Fintype.card_prod, Fintype.card_fin, Fintype.card_bool]
-  omega
-
 /-- The numbering, as a bijection onto the positions of the vertex list.
-Noncomputable only because `Equiv.ofBijective` is: proof-layer apparatus, not
+Noncomputable only because `Numbering.equivFin` is: proof-layer apparatus, not
 part of the certified program. -/
 noncomputable def colEquivFin (φ : CNF ℕ) (vs : List ℕ) :
     ColVtx φ vs ≃ Fin (vertCount φ vs) :=
-  Equiv.ofBijective (fun u ↦ (⟨colIdx u, colIdx_lt u⟩ : Fin (vertCount φ vs)))
-    ((Fintype.bijective_iff_injective_and_card _).mpr
-      ⟨fun _ _ h ↦ colIdx_inj (congrArg Fin.val h), by rw [card_colVtx, Fintype.card_fin]⟩)
+  (colNumbering φ vs).equivFin.trans (finCongr colNumbering_size)
 
 theorem colEquivFin_val (φ : CNF ℕ) (vs : List ℕ) (u : ColVtx φ vs) :
-    ((colEquivFin φ vs u : Fin (vertCount φ vs)) : ℕ) = colIdx u := rfl
+    ((colEquivFin φ vs u : Fin (vertCount φ vs)) : ℕ) = colIdx u :=
+  (colIdx_eq_num u).symm
 
 
 /-! ## Correctness -/
@@ -673,7 +635,7 @@ def satToColorCertified :
     rw [Concrete.sat_iff, hgoal]
     refine (satisfiable_iff_colorable (decodeCNF x) (vsOf x) (mem_vsOf x)).trans ?_
     exact colorable_iff_of_equiv ((colEquivFin _ _).trans (finCongr hN))
-      (satColorGraph_adj_iff_decode x _ fun _ ↦ rfl) 3
+      (satColorGraph_adj_iff_decode x _ fun u ↦ colEquivFin_val _ _ u) 3
 
 /-- Sanity check: the certified reduction projects to a plain reduction. -/
 example : Concrete.SAT ⟶ᵣ Concrete.GRAPH_3_COLORABILITY := satToColorCertified.toReduction
