@@ -162,5 +162,130 @@ theorem endSlotsCode_eval_cons (a : ℕ) (t : List ℕ) :
     listNth_eval (τ := .nat) (l := a :: t) (k := (a :: t).length - 1) (by simp)]
   simp [List.getLast_eq_getElem]
 
+/-! ## The component edges
+
+Each family is specified at the level of *numbered nodes*: the program emits
+`(hcNum a, hcNum b)` exactly when the gadget lists `(a, b)`. Stating it this way
+rather than as an equality of raw number pairs lets `hcNum_inj` do the
+inversion, so no case ever has to reconstruct a node from its number. -/
+
+/-- The offset arithmetic of `compNode`: the node at rung `r` of side `b` of the
+`j`-th component sits at `k + 12j + 6b + r`. -/
+def compNum (k j : ℕ) (br : ℕ × ℕ) : ℕ := k + 12 * j + (6 * br.1 + br.2)
+
+/-- A side, as a digit. -/
+def boolNum (b : Bool) : ℕ := cond b 1 0
+
+theorem boolNum_lt (b : Bool) : boolNum b < 2 := by cases b <;> simp [boolNum]
+
+/-- Reading a side back off its digit. -/
+theorem decide_boolNum {b : ℕ} (h : b < 2) : boolNum (decide (b = 1)) = b := by
+  rcases (by omega : b = 0 ∨ b = 1) with rfl | rfl <;> simp [boolNum]
+
+/-- The component offsets are the node numbering. -/
+theorem compNum_eq_hcNum (k : ℕ) {m : ℕ} (j : Fin m) (b : Bool) (r : Fin 6) :
+    compNum k j.val (boolNum b, r.val) = hcNum k (covNode j b r) := by
+  cases b <;> simp only [compNum, hcNum, covNode, slotNum, boolNum, cond_true, cond_false] <;> omega
+
+theorem compOne_eval (k j : ℕ) :
+    compOne.eval (k, j) = compSpec.map fun e ↦ (compNum k j e.1, compNum k j e.2) := rfl
+
+/-- The fourteen offsets, as two shapes: a rung and a cross. -/
+theorem mem_compSpec {e : (ℕ × ℕ) × (ℕ × ℕ)} :
+    e ∈ compSpec ↔
+      (∃ b < 2, ∃ r < 5, e = ((b, r), (b, r + 1))) ∨
+        (e = ((0, 0), (1, 2)) ∨ e = ((1, 0), (0, 2)) ∨
+          e = ((0, 3), (1, 5)) ∨ e = ((1, 3), (0, 5))) := by
+  simp only [compSpec, List.mem_append, List.mem_flatMap, List.mem_map, List.mem_cons,
+    List.not_mem_nil, or_false]
+  constructor
+  · rintro (⟨b, hb, r, hr, rfl⟩ | h)
+    · refine Or.inl ⟨b, ?_, r, ?_, rfl⟩
+      · rcases hb with rfl | rfl <;> norm_num
+      · rcases hr with rfl | rfl | rfl | rfl | rfl <;> norm_num
+    · exact Or.inr h
+  · rintro (⟨b, hb, r, hr, rfl⟩ | h)
+    · exact Or.inl ⟨b, by omega, r, by omega, rfl⟩
+    · exact Or.inr h
+
+/-- The gadget's component edges, as an existential over the family indices. -/
+theorem mem_compEdges_iff {q : HCNode k m × HCNode k m} :
+    q ∈ compEdges k m ↔
+      (∃ (j : Fin m) (b : Bool) (r : Fin 5),
+          q = (covNode j b r.castSucc, covNode j b r.succ)) ∨
+      (∃ (j : Fin m) (b : Bool),
+          q = (covNode j b 0, covNode j (!b) 2) ∨ q = (covNode j b 3, covNode j (!b) 5)) := by
+  rw [compEdges, List.mem_append]
+  constructor
+  · rintro (h | h)
+    · obtain ⟨⟨j, b, r⟩, -, rfl⟩ := List.mem_map.mp h
+      exact Or.inl ⟨j, b, r, rfl⟩
+    · obtain ⟨⟨j, b, t⟩, -, rfl⟩ := List.mem_map.mp h
+      cases t
+      · exact Or.inr ⟨j, b, Or.inl rfl⟩
+      · exact Or.inr ⟨j, b, Or.inr rfl⟩
+  · rintro (⟨j, b, r, rfl⟩ | ⟨j, b, hq | hq⟩)
+    · exact Or.inl (List.mem_map.mpr ⟨(j, b, r), by simp [rungFam], rfl⟩)
+    · exact Or.inr (List.mem_map.mpr ⟨(j, b, false), by simp [crossFam], by rw [hq]; rfl⟩)
+    · exact Or.inr (List.mem_map.mpr ⟨(j, b, true), by simp [crossFam], by rw [hq]; rfl⟩)
+
+theorem mem_compEdgesCode_eval {y : GraphTy.denote} {p : ℕ × ℕ} :
+    p ∈ compEdgesCode.eval y ↔
+      ∃ j < (goodEdges.eval y).length, ∃ e ∈ compSpec,
+        (compNum y.2.2 j e.1, compNum y.2.2 j e.2) = p := by
+  have hL : compEdgesCode.eval y
+      = (List.range (goodEdges.eval y).length).flatMap fun j ↦
+          compSpec.map fun e ↦ (compNum y.2.2 j e.1, compNum y.2.2 j e.2) := by
+    rw [show compEdgesCode.eval y
+        = ((Code.indices.eval (goodEdges.eval y)).map fun j ↦ compOne.eval (y.2.2, j)).flatten
+      from rfl, indices_eval, ← List.flatMap_def]
+    exact List.flatMap_congr fun j _ ↦ compOne_eval _ _
+  rw [hL, List.mem_flatMap]
+  simp only [List.mem_range, List.mem_map]
+
+/-- **The component edges are the component edges, numbered.** -/
+theorem mem_compEdgesCode_iff {y : GraphTy.denote}
+    (a b : HCNode y.2.2 (goodEdges.eval y).length) :
+    (hcNum y.2.2 a, hcNum y.2.2 b) ∈ compEdgesCode.eval y ↔ (a, b) ∈ compEdges _ _ := by
+  rw [mem_compEdgesCode_eval, mem_compEdges_iff]
+  constructor
+  · rintro ⟨j, hj, e, he, hp⟩
+    -- the two ends, read back off their numbers
+    have hab : ∀ (b₁ r₁ b₂ r₂ : ℕ), b₁ < 2 → b₂ < 2 → ∀ (hr₁ : r₁ < 6) (hr₂ : r₂ < 6),
+        e = ((b₁, r₁), (b₂, r₂)) →
+        a = covNode ⟨j, hj⟩ (decide (b₁ = 1)) ⟨r₁, hr₁⟩ ∧
+          b = covNode ⟨j, hj⟩ (decide (b₂ = 1)) ⟨r₂, hr₂⟩ := by
+      rintro b₁ r₁ b₂ r₂ hb₁ hb₂ hr₁ hr₂ rfl
+      have e₁ := compNum_eq_hcNum y.2.2 (⟨j, hj⟩ : Fin _) (decide (b₁ = 1)) (⟨r₁, hr₁⟩ : Fin 6)
+      have e₂ := compNum_eq_hcNum y.2.2 (⟨j, hj⟩ : Fin _) (decide (b₂ = 1)) (⟨r₂, hr₂⟩ : Fin 6)
+      rw [decide_boolNum hb₁] at e₁
+      rw [decide_boolNum hb₂] at e₂
+      dsimp only at hp
+      rw [e₁, e₂] at hp
+      exact ⟨(hcNum_inj (congrArg Prod.fst hp)).symm, (hcNum_inj (congrArg Prod.snd hp)).symm⟩
+    rcases mem_compSpec.mp he with ⟨b', hb', r, hr, hE⟩ | (hE | hE | hE | hE)
+    · obtain ⟨rfl, rfl⟩ := hab b' r b' (r + 1) hb' hb' (by omega) (by omega) hE
+      exact Or.inl ⟨⟨j, hj⟩, decide (b' = 1), ⟨r, hr⟩, by simp [covNode]⟩
+    · obtain ⟨rfl, rfl⟩ := hab 0 0 1 2 (by norm_num) (by norm_num) (by norm_num) (by norm_num) hE
+      exact Or.inr ⟨⟨j, hj⟩, false, Or.inl (by simp [covNode])⟩
+    · obtain ⟨rfl, rfl⟩ := hab 1 0 0 2 (by norm_num) (by norm_num) (by norm_num) (by norm_num) hE
+      exact Or.inr ⟨⟨j, hj⟩, true, Or.inl (by simp [covNode])⟩
+    · obtain ⟨rfl, rfl⟩ := hab 0 3 1 5 (by norm_num) (by norm_num) (by norm_num) (by norm_num) hE
+      exact Or.inr ⟨⟨j, hj⟩, false, Or.inr (by simp [covNode])⟩
+    · obtain ⟨rfl, rfl⟩ := hab 1 3 0 5 (by norm_num) (by norm_num) (by norm_num) (by norm_num) hE
+      exact Or.inr ⟨⟨j, hj⟩, true, Or.inr (by simp [covNode])⟩
+  · rintro (⟨j, b', r, hq⟩ | ⟨j, b', hq | hq⟩) <;> simp only [Prod.mk.injEq] at hq <;>
+      obtain ⟨rfl, rfl⟩ := hq
+    · refine ⟨j.val, j.isLt, ((boolNum b', r.castSucc.val), (boolNum b', r.succ.val)),
+        mem_compSpec.mpr (Or.inl ⟨boolNum b', boolNum_lt b', r.val, r.isLt, ?_⟩), ?_⟩
+      · simp [Fin.val_succ]
+      · rw [compNum_eq_hcNum, compNum_eq_hcNum]
+    · refine ⟨j.val, j.isLt, ((boolNum b', 0), (boolNum (!b'), 2)),
+        mem_compSpec.mpr (Or.inr (by cases b' <;> simp [boolNum])), ?_⟩
+      exact Prod.ext (compNum_eq_hcNum _ j b' 0) (compNum_eq_hcNum _ j (!b') 2)
+    · refine ⟨j.val, j.isLt, ((boolNum b', 3), (boolNum (!b'), 5)),
+        mem_compSpec.mpr (Or.inr (by cases b' <;> simp [boolNum])), ?_⟩
+      exact Prod.ext (compNum_eq_hcNum _ j b' 3) (compNum_eq_hcNum _ j (!b') 5)
+
 end Cert
 end Hardness

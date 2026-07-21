@@ -125,9 +125,8 @@ def compNode (b r : ℕ) : Code (.pair .nat .nat) .nat :=
 rungs, then the four crosses. Kept as data so that the program and its
 specification are visibly the same list. -/
 def compSpec : List ((ℕ × ℕ) × (ℕ × ℕ)) :=
-  [((0, 0), (0, 1)), ((0, 1), (0, 2)), ((0, 2), (0, 3)), ((0, 3), (0, 4)), ((0, 4), (0, 5)),
-   ((1, 0), (1, 1)), ((1, 1), (1, 2)), ((1, 2), (1, 3)), ((1, 3), (1, 4)), ((1, 4), (1, 5)),
-   ((0, 0), (1, 2)), ((1, 0), (0, 2)), ((0, 3), (1, 5)), ((1, 3), (0, 5))]
+  ([0, 1].flatMap fun b ↦ [0, 1, 2, 3, 4].map fun r ↦ ((b, r), (b, r + 1))) ++
+    [((0, 0), (1, 2)), ((1, 0), (0, 2)), ((0, 3), (1, 5)), ((1, 3), (0, 5))]
 
 /-- The fourteen edges of the component at the index in the environment. -/
 def compOne : Code (.pair .nat .nat) (.list (.pair .nat .nat)) :=
