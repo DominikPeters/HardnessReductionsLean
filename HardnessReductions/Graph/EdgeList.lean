@@ -153,7 +153,65 @@ theorem mem_touched_of_adj {l : List (W × W)} {u w : W} (h : (ofEdgeList l).Adj
   · exact key hp
   · exact (key hp).symm
 
+/-- The mentioned vertices cover: every adjacency touches only them. -/
+theorem isVertexCover_touched (l : List (W × W)) :
+    (ofEdgeList l).IsVertexCover ↑(touched l).toFinset := fun _ _ hadj ↦
+  Or.inl (by simpa using (mem_touched_of_adj hadj).1)
+
 end Occurrences
+
+/-! ## Enumerating an abstract graph
+
+The other direction: an abstract finite graph *as* an explicit list, so that a
+reduction stated over lists can be applied to a bundled instance. Each edge is
+listed once, in an arbitrarily chosen orientation, and `ofEdgeList` inverts the
+enumeration exactly — which is the only fact clients need, since it transports
+every statement about the listed graph to the original one. -/
+
+section Enumerate
+
+variable [Fintype W] (G : SimpleGraph W)
+
+open scoped Classical in
+/-- A finite graph as an explicit list of ordered pairs. Noncomputable: choosing
+an orientation of an unordered edge uses choice. That costs nothing here — the
+mathematical layer only needs such a list to *exist*, and the certificate layer
+builds its own concrete one from the encoded instance. -/
+noncomputable def graphEdgeList : List (W × W) := G.edgeFinset.toList.map fun e ↦ e.out
+
+variable {G}
+
+/-- Membership, stated against `edgeSet` so that no `Finset` instance leaks into
+the statement. -/
+theorem mem_graphEdgeList {p : W × W} :
+    p ∈ graphEdgeList G ↔ ∃ e ∈ G.edgeSet, e.out = p := by
+  classical
+  simp [graphEdgeList]
+
+/-- Every listed pair is a genuine adjacency — in particular the list has no
+loop entries. -/
+theorem adj_of_mem_graphEdgeList {p : W × W} (h : p ∈ graphEdgeList G) : G.Adj p.1 p.2 := by
+  obtain ⟨e, he, rfl⟩ := mem_graphEdgeList.mp h
+  have hmk : s(e.out.1, e.out.2) = e := by rw [Sym2.mk, Quot.out_eq]
+  rwa [← hmk, SimpleGraph.mem_edgeSet] at he
+
+/-- **The enumeration is faithful**: reading the list back gives the graph. -/
+@[simp] theorem ofEdgeList_graphEdgeList : ofEdgeList (graphEdgeList G) = G := by
+  ext u w
+  rw [ofEdgeList_adj]
+  constructor
+  · rintro ⟨hne, hp | hp⟩
+    · exact adj_of_mem_graphEdgeList hp
+    · exact (adj_of_mem_graphEdgeList hp).symm
+  · intro hadj
+    refine ⟨hadj.ne, ?_⟩
+    have he : s(u, w) ∈ G.edgeSet := by rwa [SimpleGraph.mem_edgeSet]
+    have hmk : s(s(u, w).out.1, s(u, w).out.2) = s(u, w) := by rw [Sym2.mk, Quot.out_eq]
+    rcases Sym2.eq_iff.mp hmk with ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩
+    · exact Or.inl (mem_graphEdgeList.mpr ⟨_, he, Prod.ext h₁ h₂⟩)
+    · exact Or.inr (mem_graphEdgeList.mpr ⟨_, he, Prod.ext h₁ h₂⟩)
+
+end Enumerate
 
 /-! ## Vertex covers
 
