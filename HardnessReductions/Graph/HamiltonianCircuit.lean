@@ -10,7 +10,8 @@ Does the graph have a cycle visiting every vertex exactly once?
 Hardness proof (in `HamiltonianCircuit/`): from VERTEX COVER
 (`FromVertexCover.lean`, Garey–Johnson's Theorem 3.4 — a twelve-vertex
 cover-testing component per edge, threaded into one chain per vertex, plus `k`
-selector vertices).
+selector vertices; certified in `FromVertexCover/Code.lean` and
+`FromVertexCover/Adequacy.lean`, the catalog's first branching certificate).
 
 ## The predicate
 
