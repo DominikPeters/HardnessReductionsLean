@@ -1696,6 +1696,225 @@ theorem chosenGraph_adj_interior {j : Fin es.length} {b : Bool} {r : Fin 6}
         · exact Or.inr (ChosenAdj.crossLow j b (by simpa using hu))
         · exact Or.inl (ChosenAdj.crossHigh j b (by simpa using hu))
 
+/-! ### The interior neighbourhoods
+
+Every interior rung has exactly two chosen neighbours. On rungs `1` and `4` the
+pair does not depend on the used bits; on rungs `2` and `3` it does — the middle
+rung and the cross are exclusive alternatives, which is exactly why the degree
+is two in both modes. The four tables are `decide`d once, over all four bit
+combinations at once. -/
+
+theorem chosenCompAdj_one : ∀ (uf ut b b' : Bool) (r' : Fin 6),
+    ChosenCompAdj uf ut b 1 b' r' ↔ b' = b ∧ (r' = 0 ∨ r' = 2) := by decide
+
+theorem chosenCompAdj_four : ∀ (uf ut b b' : Bool) (r' : Fin 6),
+    ChosenCompAdj uf ut b 4 b' r' ↔ b' = b ∧ (r' = 3 ∨ r' = 5) := by decide
+
+theorem chosenCompAdj_two : ∀ (uf ut b b' : Bool) (r' : Fin 6),
+    ChosenCompAdj uf ut b 2 b' r' ↔
+      (b' = b ∧ r' = 1) ∨ (cond b uf ut = true ∧ b' = b ∧ r' = 3) ∨
+        (cond b uf ut = false ∧ b' = !b ∧ r' = 0) := by decide
+
+theorem chosenCompAdj_three : ∀ (uf ut b b' : Bool) (r' : Fin 6),
+    ChosenCompAdj uf ut b 3 b' r' ↔
+      (b' = b ∧ r' = 4) ∨ (cond b uf ut = true ∧ b' = b ∧ r' = 2) ∨
+        (cond b uf ut = false ∧ b' = !b ∧ r' = 5) := by decide
+
+theorem chosenGraph_neighborSet_one (j : Fin es.length) (b : Bool) :
+    (chosenGraph es w).neighborSet (covNode j b 1) = {covNode j b 0, covNode j b 2} := by
+  ext x
+  rw [SimpleGraph.mem_neighborSet, chosenGraph_adj_interior (by decide) (by decide)]
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨b', r', rfl, h⟩
+    rcases (chosenCompAdj_one _ _ _ _ _).mp h with ⟨rfl, rfl | rfl⟩
+    exacts [Or.inl rfl, Or.inr rfl]
+  · rintro (rfl | rfl)
+    exacts [⟨b, 0, rfl, (chosenCompAdj_one _ _ _ _ _).mpr ⟨rfl, Or.inl rfl⟩⟩,
+      ⟨b, 2, rfl, (chosenCompAdj_one _ _ _ _ _).mpr ⟨rfl, Or.inr rfl⟩⟩]
+
+theorem chosenGraph_neighborSet_four (j : Fin es.length) (b : Bool) :
+    (chosenGraph es w).neighborSet (covNode j b 4) = {covNode j b 3, covNode j b 5} := by
+  ext x
+  rw [SimpleGraph.mem_neighborSet, chosenGraph_adj_interior (by decide) (by decide)]
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨b', r', rfl, h⟩
+    rcases (chosenCompAdj_four _ _ _ _ _).mp h with ⟨rfl, rfl | rfl⟩
+    exacts [Or.inl rfl, Or.inr rfl]
+  · rintro (rfl | rfl)
+    exacts [⟨b, 3, rfl, (chosenCompAdj_four _ _ _ _ _).mpr ⟨rfl, Or.inl rfl⟩⟩,
+      ⟨b, 5, rfl, (chosenCompAdj_four _ _ _ _ _).mpr ⟨rfl, Or.inr rfl⟩⟩]
+
+/-- The middle rung of side `b` is chosen exactly when the *other* side is used;
+the low cross off it, exactly when it is not. So rung `2` always has the two
+neighbours `(b, 1)` and one of `(b, 3)` / `(!b, 0)`. -/
+theorem chosenGraph_neighborSet_two (j : Fin es.length) (b : Bool) :
+    (chosenGraph es w).neighborSet (covNode j b 2) =
+      {covNode j b 1,
+        if usedSide es w j (!b) then covNode j b 3 else covNode j (!b) 0} := by
+  ext x
+  rw [SimpleGraph.mem_neighborSet, chosenGraph_adj_interior (by decide) (by decide)]
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨b', r', rfl, h⟩
+    rcases (chosenCompAdj_two _ _ _ _ _).mp h with ⟨rfl, rfl⟩ | ⟨hu, rfl, rfl⟩ | ⟨hu, rfl, rfl⟩
+    · exact Or.inl rfl
+    · exact Or.inr (by simp only [cond_usedSide] at hu; simp [hu])
+    · exact Or.inr (by simp only [cond_usedSide] at hu; simp [hu])
+  · rintro (rfl | rfl)
+    · exact ⟨b, 1, rfl, (chosenCompAdj_two _ _ _ _ _).mpr (Or.inl ⟨rfl, rfl⟩)⟩
+    · by_cases hu : usedSide es w j (!b) = true
+      · refine ⟨b, 3, by simp [hu], (chosenCompAdj_two _ _ _ _ _).mpr (Or.inr (Or.inl ?_))⟩
+        exact ⟨by simpa using hu, rfl, rfl⟩
+      · simp only [Bool.not_eq_true] at hu
+        refine ⟨!b, 0, by simp [hu], (chosenCompAdj_two _ _ _ _ _).mpr (Or.inr (Or.inr ?_))⟩
+        exact ⟨by simpa using hu, rfl, rfl⟩
+
+theorem chosenGraph_neighborSet_three (j : Fin es.length) (b : Bool) :
+    (chosenGraph es w).neighborSet (covNode j b 3) =
+      {covNode j b 4,
+        if usedSide es w j (!b) then covNode j b 2 else covNode j (!b) 5} := by
+  ext x
+  rw [SimpleGraph.mem_neighborSet, chosenGraph_adj_interior (by decide) (by decide)]
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨b', r', rfl, h⟩
+    rcases (chosenCompAdj_three _ _ _ _ _).mp h with ⟨rfl, rfl⟩ | ⟨hu, rfl, rfl⟩ | ⟨hu, rfl, rfl⟩
+    · exact Or.inl rfl
+    · exact Or.inr (by simp only [cond_usedSide] at hu; simp [hu])
+    · exact Or.inr (by simp only [cond_usedSide] at hu; simp [hu])
+  · rintro (rfl | rfl)
+    · exact ⟨b, 4, rfl, (chosenCompAdj_three _ _ _ _ _).mpr (Or.inl ⟨rfl, rfl⟩)⟩
+    · by_cases hu : usedSide es w j (!b) = true
+      · refine ⟨b, 2, by simp [hu], (chosenCompAdj_three _ _ _ _ _).mpr (Or.inr (Or.inl ?_))⟩
+        exact ⟨by simpa using hu, rfl, rfl⟩
+      · simp only [Bool.not_eq_true] at hu
+        refine ⟨!b, 5, by simp [hu], (chosenCompAdj_three _ _ _ _ _).mpr (Or.inr (Or.inr ?_))⟩
+        exact ⟨by simpa using hu, rfl, rfl⟩
+
+/-- **Every interior rung has exactly two chosen neighbours.** -/
+theorem chosenGraph_ncard_neighborSet_interior {j : Fin es.length} {b : Bool} {r : Fin 6}
+    (hr0 : r ≠ 0) (hr5 : r ≠ 5) :
+    ((chosenGraph es w).neighborSet (covNode j b r)).ncard = 2 := by
+  have h1 : r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 := by
+    revert hr0 hr5; fin_cases r <;> simp
+  rcases h1 with rfl | rfl | rfl | rfl
+  · rw [chosenGraph_neighborSet_one]; exact Set.ncard_pair (by simp)
+  · rw [chosenGraph_neighborSet_two]
+    refine Set.ncard_pair ?_
+    by_cases hu : usedSide es w j (!b) = true <;> simp [hu]
+  · rw [chosenGraph_neighborSet_three]
+    refine Set.ncard_pair ?_
+    by_cases hu : usedSide es w j (!b) = true <;> simp [hu]
+  · rw [chosenGraph_neighborSet_four]; exact Set.ncard_pair (by simp)
+
+/-! ### The ports
+
+At a port three families reach in — the component's own cross, the chain's link,
+and a selector — and the count works out because they are *exclusive*: the cross
+fires exactly when the side is unused, and when the side is used its slot sits in
+exactly one chain, where it either heads the chain (selector) or has a unique
+predecessor (link). -/
+
+theorem rung_castSucc_eq_zero_iff : ∀ s : Fin 5, s.castSucc = (0 : Fin 6) ↔ s = 0 := by decide
+
+theorem rung_succ_eq_five_iff : ∀ s : Fin 5, s.succ = (5 : Fin 6) ↔ s = 4 := by decide
+
+theorem rung_castSucc_ne_five : ∀ s : Fin 5, s.castSucc ≠ (5 : Fin 6) := by decide
+
+theorem rung_succ_ne_zero : ∀ s : Fin 5, s.succ ≠ (0 : Fin 6) := by decide
+
+/-- The chosen neighbours of the low port, before the count. -/
+theorem chosenGraph_adj_zero (j : Fin es.length) (b : Bool) (x : HCNode k es.length) :
+    (chosenGraph es w).Adj (covNode j b 0) x ↔
+      x = covNode j b 1 ∨
+      (usedSide es w j b = false ∧ x = covNode j (!b) 2) ∨
+      (∃ a, (a, (j, b)) ∈ chainIdx es (List.ofFn w) ∧ x = slotNode a 5) ∨
+      (∃ i : Fin k, (occ es (w i)).head? = some (j, b) ∧ x = selNode i) := by
+  rw [chosenGraph_adj]
+  constructor
+  · rintro ⟨-, h | h⟩
+    · rcases chosenAdj_inv h with
+        ⟨j', b', s, hs, he, hx⟩ | ⟨j', b', hu, he, hx⟩ | ⟨j', b', hu, he, hx⟩ |
+        ⟨j', b', hu, he, hx⟩ | ⟨a, c, -, he, hx⟩ | ⟨i, a, -, he, hx⟩ | ⟨i, a, -, he, hx⟩
+      · obtain ⟨rfl, rfl, hs0⟩ := covNode_inj.mp he
+        obtain rfl : s = 0 := (rung_castSucc_eq_zero_iff s).mp hs0.symm
+        exact Or.inl (by simpa using hx)
+      · exact absurd (covNode_inj.mp he).2.2 (by decide)
+      · obtain ⟨rfl, hb, -⟩ := covNode_inj.mp he
+        subst hb
+        exact Or.inr (Or.inl ⟨by simpa using hu, by simpa using hx⟩)
+      · exact absurd (covNode_inj.mp he).2.2 (by decide)
+      · exact absurd (covNode_inj.mp he).2.2 (by decide)
+      · exact absurd he (by simp)
+      · exact absurd (covNode_inj.mp he).2.2 (by decide)
+    · rcases chosenAdj_inv h with
+        ⟨j', b', s, hs, he, hx⟩ | ⟨j', b', hu, he, hx⟩ | ⟨j', b', hu, he, hx⟩ |
+        ⟨j', b', hu, he, hx⟩ | ⟨⟨ja, ba⟩, ⟨jc, bc⟩, hch, he, hx⟩ |
+        ⟨i, ⟨ja, ba⟩, hh, he, hx⟩ | ⟨i, a, -, he, hx⟩
+      · exact absurd (covNode_inj.mp hx).2.2.symm (rung_succ_ne_zero s)
+      · exact absurd (covNode_inj.mp hx).2.2 (by decide)
+      · exact absurd (covNode_inj.mp hx).2.2 (by decide)
+      · exact absurd (covNode_inj.mp hx).2.2 (by decide)
+      · obtain ⟨rfl, rfl, -⟩ := covNode_inj.mp hx
+        exact Or.inr (Or.inr (Or.inl ⟨(ja, ba), hch, he⟩))
+      · obtain ⟨rfl, rfl, -⟩ := covNode_inj.mp hx
+        exact Or.inr (Or.inr (Or.inr ⟨i, hh, he⟩))
+      · exact absurd hx (by simp [selNode, covNode])
+  · rintro (rfl | ⟨hu, rfl⟩ | ⟨a, hch, rfl⟩ | ⟨i, hh, rfl⟩)
+    · exact ⟨by simp, Or.inl (chosenAdj_rung b (by decide) (by decide))⟩
+    · refine ⟨by simp, Or.inl ?_⟩
+      have := ChosenAdj.crossLow (es := es) (w := w) j (!b) (by simp [hu])
+      rwa [Bool.not_not] at this
+    · exact ⟨by simp [slotNode, covNode], Or.inr (ChosenAdj.link hch)⟩
+    · exact ⟨by simp [selNode, covNode], Or.inr (ChosenAdj.selStart i hh)⟩
+
+/-- The chosen neighbours of the high port, before the count. -/
+theorem chosenGraph_adj_five (j : Fin es.length) (b : Bool) (x : HCNode k es.length) :
+    (chosenGraph es w).Adj (covNode j b 5) x ↔
+      x = covNode j b 4 ∨
+      (usedSide es w j b = false ∧ x = covNode j (!b) 3) ∨
+      (∃ c, ((j, b), c) ∈ chainIdx es (List.ofFn w) ∧ x = slotNode c 0) ∨
+      (∃ i : Fin k, (occ es (w i)).getLast? = some (j, b) ∧ x = selNode (i + 1)) := by
+  rw [chosenGraph_adj]
+  constructor
+  · rintro ⟨-, h | h⟩
+    · rcases chosenAdj_inv h with
+        ⟨j', b', s, hs, he, hx⟩ | ⟨j', b', hu, he, hx⟩ | ⟨j', b', hu, he, hx⟩ |
+        ⟨j', b', hu, he, hx⟩ | ⟨⟨ja, ba⟩, ⟨jc, bc⟩, hch, he, hx⟩ |
+        ⟨i, a, -, he, hx⟩ | ⟨i, ⟨ja, ba⟩, hl, he, hx⟩
+      · exact absurd (covNode_inj.mp he).2.2.symm (rung_castSucc_ne_five s)
+      · exact absurd (covNode_inj.mp he).2.2 (by decide)
+      · exact absurd (covNode_inj.mp he).2.2 (by decide)
+      · exact absurd (covNode_inj.mp he).2.2 (by decide)
+      · obtain ⟨rfl, rfl, -⟩ := covNode_inj.mp he
+        exact Or.inr (Or.inr (Or.inl ⟨(jc, bc), hch, hx⟩))
+      · exact absurd he (by simp [selNode, covNode])
+      · obtain ⟨rfl, rfl, -⟩ := covNode_inj.mp he
+        exact Or.inr (Or.inr (Or.inr ⟨i, hl, hx⟩))
+    · rcases chosenAdj_inv h with
+        ⟨j', b', s, hs, he, hx⟩ | ⟨j', b', hu, he, hx⟩ | ⟨j', b', hu, he, hx⟩ |
+        ⟨j', b', hu, he, hx⟩ | ⟨a, c, -, he, hx⟩ | ⟨i, a, -, he, hx⟩ | ⟨i, a, -, he, hx⟩
+      · obtain ⟨rfl, rfl, hs5⟩ := covNode_inj.mp hx
+        obtain rfl : s = 4 := (rung_succ_eq_five_iff s).mp hs5.symm
+        exact Or.inl (by simpa using he)
+      · exact absurd (covNode_inj.mp hx).2.2 (by decide)
+      · exact absurd (covNode_inj.mp hx).2.2 (by decide)
+      · obtain ⟨rfl, hb, -⟩ := covNode_inj.mp hx
+        subst hb
+        exact Or.inr (Or.inl ⟨by simpa using hu, by simpa using he⟩)
+      · exact absurd (covNode_inj.mp hx).2.2 (by decide)
+      · exact absurd (covNode_inj.mp hx).2.2 (by decide)
+      · exact absurd hx (by simp [selNode, covNode])
+  · rintro (rfl | ⟨hu, rfl⟩ | ⟨c, hch, rfl⟩ | ⟨i, hl, rfl⟩)
+    · exact ⟨by simp, Or.inr (chosenAdj_rung b (by decide) (by decide))⟩
+    · refine ⟨by simp, Or.inr ?_⟩
+      have := ChosenAdj.crossHigh (es := es) (w := w) j (!b) (by simp [hu])
+      rwa [Bool.not_not] at this
+    · exact ⟨by simp [slotNode, covNode], Or.inl (ChosenAdj.link hch)⟩
+    · exact ⟨by simp [selNode, covNode], Or.inl (ChosenAdj.selEnd i hl)⟩
+
 end Forward
 
 end Hardness
