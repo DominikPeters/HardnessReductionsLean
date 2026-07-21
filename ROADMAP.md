@@ -44,10 +44,14 @@ line per problem once the domain's encoding exists.
    *not* Karp's route through DIRECTED HC: mathlib carries undirected
    Hamiltonicity in full (`Walk.IsHamiltonianCycle`; the 2-factor theory is
    `SimpleGraph.IsCycles`, hiding in `Matching.lean`) and directed graph
-   theory not at all. Survey — including the two graph lemmas to write first
-   and the size-model wrinkle (`k` arrives binary-encoded, so the program
-   needs a `k ≥ |V|` preprocessing branch, the first non-straight-line
-   certificate): `materials/mathlib-notes-hamiltonian-2026-07-19.md`.
+   theory not at all. The two prerequisite graph lemmas are done
+   (`Hamiltonicity.lean`: local degree-2 forcing, 2-factor packaging), and the
+   `EdgeFamily` kit is extracted with MaxCut as its first client. Survey:
+   `materials/mathlib-notes-hamiltonian-2026-07-19.md`. Design and plan —
+   statement, gadget, the `k ≥ n₁` / `k = 0` preprocessing branches (the
+   first non-straight-line certificate), both correctness directions (local
+   counting, no walk-slicing), certificate layout, risks:
+   `materials/hc-design-2026-07-21.md`.
 2. **HAMILTONIAN PATH** [GT39] and **TSP** [ND22] ← HC (unit weights): both
    cheap once (1) lands.
 3. **STEINER TREE** [ND12] ← X3C: needs edge weights and
@@ -103,17 +107,6 @@ Gadget-style infrastructure, sequenced against the HC batch (last revised
   binary-encoded `n` is exponential in the bit-charged size model, and
   `Code.indices` off a list built to the right length is the honest
   workaround.
-- **Faithful-family kit** — *extract from `Graph/MaxCut/Framework.lean` as
-  the opening commit of the HC batch, not before*: index list + entry
-  function + injectivity + orientation rank per edge family, with
-  once-and-for-all `Nodup`-of-`edgeSyms`, length, and `countP`-splitting
-  lemmas for the assembled list. Today the obligations are ~200 hand-written
-  lines per gadget, quadratic in the family count; HC's 12-vertex
-  cover-testing component per edge is the second client that should shape
-  the abstraction. HC's *component boundary* argument (a Hamiltonian path
-  traverses a component in one of exactly two port-respecting ways) is
-  deliberately **not** pre-built — write it inside the HC file, extract only
-  if HAMILTONIAN PATH / TSP reread it.
 - **New aggregates**, per the standing admission rule (output size bounded
   by input bit content; own case of the blanket theorem). Known-eligible
   candidate: `listProd` (product's bit length ≤ total bit content), whose

@@ -1,4 +1,7 @@
+import Mathlib.Data.Fin.VecNotation
+import Mathlib.Tactic.FinCases
 import HardnessReductions.Graph.MaxCut
+import HardnessReductions.Graph.EdgeFamily
 import HardnessReductions.Logic.Sat
 
 /-!
@@ -212,27 +215,80 @@ instance (m : ℕ) (cs : List (Literal (Fin m) × Literal (Fin m))) :
 def frameCount (m q : ℕ) : ℕ :=
   (3 * q + 1) * (3 * q + 1) + m * ((3 * q + 1) * 3)
 
+/-! ## The families, as views
+
+Each edge family re-read through the `EdgeFamily` kit: an index list and one
+edge per index. The flat definitions above stay canonical — the annex matches
+them literally, and the amplification proofs walk their column and path
+grouping — while the length and faithfulness obligations transport through the
+view equations and become kit instantiations. -/
+
+/-- The rail biclique as a family: one edge per (column, row). -/
+def railFam (m q : ℕ) :
+    EdgeFamily (Fin (3 * q + 1) × Fin (3 * q + 1)) (CutNode m q) where
+  idx := List.finRange (3 * q + 1) ×ˢ List.finRange (3 * q + 1)
+  edge := fun kj ↦ (railNode true kj.1, railNode false kj.2)
+
+theorem railEdges_eq (m q : ℕ) : railEdges m q = (railFam m q).list := by
+  rw [railEdges, railFam, EdgeFamily.list]
+  simp only [SProd.sprod, List.product, List.map_flatMap, List.map_map]
+  rfl
+
+/-- The ladders as a family: one edge per (variable, path index, slot). -/
+def ladFam (m q : ℕ) :
+    EdgeFamily (Fin m × Fin (3 * q + 1) × Fin 3) (CutNode m q) where
+  idx := List.finRange m ×ˢ (List.finRange (3 * q + 1) ×ˢ List.finRange 3)
+  edge := fun wjt ↦
+    ![(litNode true wjt.1, ladNode false wjt.1 wjt.2.1),
+      (ladNode false wjt.1 wjt.2.1, ladNode true wjt.1 wjt.2.1),
+      (litNode false wjt.1, ladNode true wjt.1 wjt.2.1)] wjt.2.2
+
+theorem ladderEdges_eq (m q : ℕ) : ladderEdges m q = (ladFam m q).list := by
+  change (List.finRange m).flatMap
+      (fun w ↦ (List.finRange (3 * q + 1)).flatMap fun j ↦ ladderPath m q w j)
+    = (List.finRange m ×ˢ (List.finRange (3 * q + 1) ×ˢ List.finRange 3)).map
+        (ladFam m q).edge
+  simp only [SProd.sprod, List.product, List.map_flatMap, ladderPath,
+    show List.finRange 3 = [0, 1, 2] by decide, List.map_cons, List.map_nil, ladFam,
+    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+    Matrix.head_cons, Matrix.tail_cons]
+
+/-- The clause blocks as a family: per pair, the (possibly guarded-away) pair
+edge and the two rail attachments — slots `0`, `1`, `2` of the block. -/
+def clauseFam (cs : List (Literal (Fin m) × Literal (Fin m))) :
+    EdgeFamily (Fin cs.length × Fin 3) (CutNode m cs.length) where
+  idx := (List.finRange cs.length).flatMap fun i ↦
+    (((if (litNodeOf (cs[i.1]'i.isLt).1 : CutNode m cs.length)
+          = litNodeOf (cs[i.1]'i.isLt).2 then ([] : List (Fin 3)) else [0])
+        ++ [1, 2]).map fun t ↦ (i, t))
+  edge := fun it ↦
+    ![(litNodeOf (cs[it.1.1]'it.1.isLt).1, litNodeOf (cs[it.1.1]'it.1.isLt).2),
+      (litNodeOf (cs[it.1.1]'it.1.isLt).1,
+        railNode false ⟨2 * it.1.1 + 1, by have := it.1.isLt; omega⟩),
+      (litNodeOf (cs[it.1.1]'it.1.isLt).2,
+        railNode false ⟨2 * it.1.1 + 2, by have := it.1.isLt; omega⟩)] it.2
+
+theorem clauseEdges_eq (cs : List (Literal (Fin m) × Literal (Fin m))) :
+    clauseEdges cs = (clauseFam cs).list := by
+  rw [clauseEdges, clauseFam, EdgeFamily.list, List.map_flatMap]
+  refine congrArg (List.flatMap · (List.finRange cs.length)) (funext fun i ↦ ?_)
+  rw [clauseBlock, List.map_map]
+  by_cases hg : (litNodeOf (cs[i.1]'i.isLt).1 : CutNode m cs.length)
+      = litNodeOf (cs[i.1]'i.isLt).2 <;>
+    simp [hg, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
+      Matrix.head_cons, Matrix.tail_cons]
+
 /-! ## Lengths -/
 
 theorem length_railEdges (m q : ℕ) :
     (railEdges m q).length = (3 * q + 1) * (3 * q + 1) := by
-  rw [railEdges, List.length_flatMap,
-    sum_map_const (g := fun k ↦ (railColumn m q k).length) (m := 3 * q + 1)
-      (fun k _ ↦ by rw [railColumn, List.length_map, List.length_finRange]),
-    List.length_finRange]
-
-theorem length_ladderBlock (m q : ℕ) (w : Fin m) :
-    (ladderBlock m q w).length = (3 * q + 1) * 3 := by
-  rw [ladderBlock, List.length_flatMap,
-    sum_map_const (g := fun j ↦ (ladderPath m q w j).length) (m := 3) (fun j _ ↦ rfl),
-    List.length_finRange]
+  rw [railEdges_eq, EdgeFamily.length_list]
+  simp [railFam, List.length_product]
 
 theorem length_ladderEdges (m q : ℕ) :
     (ladderEdges m q).length = m * ((3 * q + 1) * 3) := by
-  rw [ladderEdges, List.length_flatMap,
-    sum_map_const (g := fun w ↦ (ladderBlock m q w).length) (m := (3 * q + 1) * 3)
-      (fun w _ ↦ length_ladderBlock m q w),
-    List.length_finRange]
+  rw [ladderEdges_eq, EdgeFamily.length_list]
+  simp [ladFam, List.length_product]
 
 theorem length_clauseBlock_le (p : Literal (Fin m) × Literal (Fin m)) (i : Fin q) :
     (clauseBlock p i).length ≤ 3 := by
@@ -281,57 +337,47 @@ theorem loopless_cutEdges (cs : List (Literal (Fin m) × Literal (Fin m))) :
 /-! ## Faithfulness
 
 The `Nodup` of the symmetrized edge list — the counting half of what
-`cutSize_ofEdgeList` asks. Every family joins two vertex shapes no other
-family joins, so the obligations close by constructor discrimination under
-`Sym2.eq_iff` — except the pair edges, which spend the input's `Nodup`. -/
+`cutSize_ofEdgeList` asks. Through the family views, every obligation is a kit
+instantiation: the rail and ladder families discharge `SymInjOn` by the rank
+route (`cutRank` orients every emitted pair, so `Sym2` equality is constructor
+injectivity), and so do the clause blocks' rail attachments — but not the pair
+edges, which join two vertices of the *same* shape and spend the input's
+`Nodup` instead. -/
 
-theorem nodup_railSyms (m q : ℕ) :
-    ((railEdges m q).map fun e ↦ s(e.1, e.2)).Nodup := by
-  rw [railEdges, List.map_flatMap]
-  refine List.nodup_flatMap.mpr ⟨fun k _ ↦ ?_, ?_⟩
-  · rw [railColumn, List.map_map]
-    refine (List.nodup_finRange _).map fun j j' h ↦ ?_
-    simpa [Sym2.eq_iff] using h
-  · refine (List.nodup_finRange _).imp_of_mem fun _ _ hne ↦ ?_
-    simp only [Function.onFun, railColumn, List.map_map, List.disjoint_left,
-      List.mem_map, List.mem_finRange, true_and, Function.comp_apply]
-    rintro _ ⟨j, rfl⟩ ⟨j', hc⟩
-    simp only [Sym2.eq_iff, railNode_inj] at hc
-    rcases hc with ⟨⟨-, hk⟩, -⟩ | ⟨⟨h, -⟩, -⟩
-    · exact hne hk.symm
-    · exact absurd h (by simp)
+/-- The global orientation rank: `T`-rail, literal, `F`-rail, `f`-ladder,
+`t`-ladder. Every emitted pair of every family ascends it — except the pair
+edges, which join two literal nodes; no rank can orient those, and their
+distinctness is the input's `Nodup`. -/
+def cutRank : CutNode m q → ℕ
+  | Sum.inl (true, _) => 0
+  | Sum.inl (false, _) => 2
+  | Sum.inr (Sum.inl (false, _, _)) => 3
+  | Sum.inr (Sum.inl (true, _, _)) => 4
+  | Sum.inr (Sum.inr _) => 1
 
-theorem nodup_ladderBlockSyms (w : Fin m) :
-    ((ladderBlock m q w).map fun e ↦ s(e.1, e.2)).Nodup := by
-  rw [ladderBlock, List.map_flatMap]
-  refine List.nodup_flatMap.mpr ⟨fun j _ ↦ ?_, ?_⟩
-  · simp [ladderPath]
-  · refine (List.nodup_finRange _).imp_of_mem fun _ _ hne ↦ ?_
-    simp only [Function.onFun, ladderPath, List.map_cons, List.map_nil,
-      List.disjoint_left, List.mem_cons, List.not_mem_nil, or_false]
-    rintro s (rfl | rfl | rfl) (hc | hc | hc) <;>
-      simp only [Sym2.eq_iff, ladNode_inj, litNode_inj, litNode_ne_ladNode,
-        ladNode_ne_litNode, Bool.true_eq_false, Bool.false_eq_true, false_and,
-        and_false, or_false] at hc <;>
-      first
-        | exact hne hc.1.2.2
-        | exact hne hc.2.2.2
+theorem nodup_railSyms (m q : ℕ) : (edgeSyms (railEdges m q)).Nodup := by
+  rw [railEdges_eq]
+  refine (railFam m q).nodup_edgeSyms_list
+    ((List.nodup_finRange _).product (List.nodup_finRange _))
+    ((railFam m q).symInjOn_of_rank cutRank (fun i _ ↦ ?_) ?_)
+  · simp only [railFam, railNode, cutRank]
+    omega
+  · rintro ⟨k, j⟩ - ⟨k', j'⟩ - h
+    simpa [railFam, Prod.ext_iff] using h
 
-theorem nodup_ladderSyms (m q : ℕ) :
-    ((ladderEdges m q).map fun e ↦ s(e.1, e.2)).Nodup := by
-  rw [ladderEdges, List.map_flatMap]
-  refine List.nodup_flatMap.mpr ⟨fun w _ ↦ nodup_ladderBlockSyms w, ?_⟩
-  refine (List.nodup_finRange _).imp_of_mem fun _ _ hne ↦ ?_
-  simp only [Function.onFun, ladderBlock, ladderPath, List.map_flatMap,
-    List.map_cons, List.map_nil, List.disjoint_left, List.mem_flatMap,
-    List.mem_cons, List.not_mem_nil, or_false, List.mem_finRange, true_and]
-  rintro s ⟨j, rfl | rfl | rfl⟩ ⟨j', hc | hc | hc⟩ <;>
-    simp only [Sym2.eq_iff, ladNode_inj, litNode_inj, litNode_ne_ladNode,
-      ladNode_ne_litNode, Bool.true_eq_false, Bool.false_eq_true, false_and,
-      and_false, or_false] at hc <;>
-    first
-      | exact hne hc.1.2
-      | exact hne hc.2.2.1
+theorem nodup_ladderSyms (m q : ℕ) : (edgeSyms (ladderEdges m q)).Nodup := by
+  rw [ladderEdges_eq]
+  refine (ladFam m q).nodup_edgeSyms_list
+    ((List.nodup_finRange _).product
+      ((List.nodup_finRange _).product (List.nodup_finRange _)))
+    ((ladFam m q).symInjOn_of_rank cutRank ?_ ?_)
+  · rintro ⟨w, j, t⟩ -
+    fin_cases t
+    · exact (by decide : (1 : ℕ) < 3)
+    · exact (by decide : (3 : ℕ) < 4)
+    · exact (by decide : (1 : ℕ) < 4)
+  · rintro ⟨w, j, t⟩ - ⟨w', j', t'⟩ - h
+    fin_cases t <;> fin_cases t' <;> simp_all [ladFam, litNode, ladNode, Prod.ext_iff]
 
 /-- The `Sym2` of two rail attachments determines the literal and the rail
 index — the attachment's shape (literal node, `F`-rail node) never matches
@@ -363,129 +409,78 @@ theorem pairSym_inj {a b a' b' : Literal (Fin m)}
   · rw [litNodeOf_inj.mp h1, litNodeOf_inj.mp h2]
     exact Sym2.eq_swap
 
-/-- Everything a clause block's entry can be — the one-directional
-characterization the disjointness arguments consume. -/
-theorem mem_clauseBlock {p : Literal (Fin m) × Literal (Fin m)} {i : Fin q}
-    {e : CutNode m q × CutNode m q} (he : e ∈ clauseBlock p i) :
-    e = (litNodeOf p.1, litNodeOf p.2) ∨
-      e = (litNodeOf p.1, railNode false ⟨2 * i.1 + 1, by have := i.isLt; omega⟩) ∨
-      e = (litNodeOf p.2, railNode false ⟨2 * i.1 + 2, by have := i.isLt; omega⟩) := by
-  rw [clauseBlock, List.mem_append] at he
-  rcases he with he | he
-  · split at he
-    · exact absurd he List.not_mem_nil
-    · rw [List.mem_singleton] at he
-      exact Or.inl he
-  · rw [List.mem_cons, List.mem_singleton] at he
-    exact Or.inr he
-
-theorem nodup_clauseBlockSyms (p : Literal (Fin m) × Literal (Fin m)) (i : Fin q) :
-    ((clauseBlock p i).map fun e ↦ s(e.1, e.2)).Nodup := by
-  have hne : ∀ j j' : Fin (3 * q + 1), j ≠ j' →
-      s((litNodeOf p.1 : CutNode m q), railNode false j) ≠ s(litNodeOf p.2, railNode false j') :=
-    fun j j' hjj h ↦ hjj (attachSym_inj h).2
-  rw [clauseBlock]
-  split
-  · simp only [List.nil_append, List.map_cons, List.map_nil, List.nodup_cons,
-      List.mem_singleton, List.not_mem_nil, not_false_iff, List.nodup_nil, and_true]
-    exact hne _ _ (by simp [Fin.ext_iff])
-  · simp only [List.singleton_append, List.map_cons, List.map_nil, List.nodup_cons,
-      List.mem_cons, List.not_mem_nil, not_false_iff,
-      List.nodup_nil, and_true, not_or]
-    exact ⟨⟨pairSym_ne_attachSym, pairSym_ne_attachSym⟩,
-      hne _ _ (by simp [Fin.ext_iff])⟩
-
 theorem nodup_clauseSyms {cs : List (Literal (Fin m) × Literal (Fin m))}
     (hcs : (cs.map fun p ↦ s(p.1, p.2)).Nodup) :
-    ((clauseEdges cs).map fun e ↦ s(e.1, e.2)).Nodup := by
-  rw [clauseEdges, List.map_flatMap]
-  refine List.nodup_flatMap.mpr ⟨fun i _ ↦ nodup_clauseBlockSyms _ i, ?_⟩
-  refine (List.nodup_finRange _).imp_of_mem fun _ _ hne ↦ ?_
-  simp only [Function.onFun]
-  intro s hs hs'
-  rw [List.mem_map] at hs hs'
-  obtain ⟨e, he, rfl⟩ := hs
-  obtain ⟨e', he', hc⟩ := hs'
-  rename_i i i' _ _
-  have hii : i.1 ≠ i'.1 := fun h ↦ hne (Fin.ext h)
-  rcases mem_clauseBlock he with rfl | rfl | rfl <;>
-    rcases mem_clauseBlock he' with rfl | rfl | rfl <;>
-    simp only at hc
-  · -- pair vs pair: the input's `Nodup`, spent here
-    have hsym := pairSym_inj hc.symm
+    (edgeSyms (clauseEdges cs)).Nodup := by
+  rw [clauseEdges_eq]
+  refine (clauseFam cs).nodup_edgeSyms_list
+    (nodup_flatMap_tagged (List.nodup_finRange _) fun i _ ↦ by split <;> decide) ?_
+  -- distinct pairs name distinct indices: the input's `Nodup`, spent here
+  have hgi : ∀ i i' : Fin cs.length,
+      s((cs[i.1]'i.isLt).1, (cs[i.1]'i.isLt).2)
+        = s((cs[i'.1]'i'.isLt).1, (cs[i'.1]'i'.isLt).2) → i = i' := by
+    intro i i' hsym
     have hmap : (cs.map fun p ↦ s(p.1, p.2))[i.1]'(by rw [List.length_map]; exact i.isLt)
         = (cs.map fun p ↦ s(p.1, p.2))[i'.1]'(by rw [List.length_map]; exact i'.isLt) := by
       rw [List.getElem_map, List.getElem_map]
       exact hsym
-    exact hii (hcs.getElem_inj_iff.mp hmap)
-  · exact pairSym_ne_attachSym hc.symm
-  · exact pairSym_ne_attachSym hc.symm
-  · exact pairSym_ne_attachSym hc
-  · have := (attachSym_inj hc.symm).2
+    exact Fin.ext (hcs.getElem_inj_iff.mp hmap)
+  rintro ⟨i, t⟩ - ⟨i', t'⟩ - h
+  simp only [EdgeFamily.sym, clauseFam] at h
+  fin_cases t <;> fin_cases t' <;> simp only [] at h
+  · rw [hgi i i' (pairSym_inj h)]
+  · exact absurd h pairSym_ne_attachSym
+  · exact absurd h pairSym_ne_attachSym
+  · exact absurd h.symm pairSym_ne_attachSym
+  · have := (attachSym_inj h).2
     simp only [Fin.mk.injEq] at this
-    omega
-  · have := (attachSym_inj hc.symm).2
+    rw [show i = i' from Fin.ext (by omega)]
+  · have := (attachSym_inj h).2
     simp only [Fin.mk.injEq] at this
-    omega
-  · exact pairSym_ne_attachSym hc
-  · have := (attachSym_inj hc.symm).2
+    exact absurd this (by omega)
+  · exact absurd h.symm pairSym_ne_attachSym
+  · have := (attachSym_inj h).2
     simp only [Fin.mk.injEq] at this
-    omega
-  · have := (attachSym_inj hc.symm).2
+    exact absurd this (by omega)
+  · have := (attachSym_inj h).2
     simp only [Fin.mk.injEq] at this
-    omega
+    rw [show i = i' from Fin.ext (by omega)]
 
 /-- **Faithfulness of the whole list**: with distinct input pairs, the edge
-list names each edge of the graph exactly once. -/
+list names each edge of the graph exactly once. The cross-family obligations
+are kit disjointness, each closed by constructor discrimination. -/
 theorem nodup_cutEdgeSyms {cs : List (Literal (Fin m) × Literal (Fin m))}
     (hcs : (cs.map fun p ↦ s(p.1, p.2)).Nodup) :
     (edgeSyms (cutEdges m cs)).Nodup := by
-  have hrail_lad : ∀ s ∈ (railEdges m cs.length).map fun e ↦ s(e.1, e.2),
-      s ∉ (ladderEdges m cs.length).map fun e ↦ s(e.1, e.2) := by
-    intro s hs hs'
-    simp only [railEdges, railColumn, ladderEdges, ladderBlock, ladderPath,
-      List.map_flatMap, List.map_map, List.map_cons, List.map_nil,
-      List.mem_flatMap, List.mem_map, List.mem_cons, List.not_mem_nil, or_false,
-      List.mem_finRange, true_and, Function.comp_apply] at hs hs'
-    obtain ⟨k, j, rfl⟩ := hs
-    obtain ⟨w, j', hc | hc | hc⟩ := hs' <;>
-      rcases Sym2.eq_iff.mp hc with ⟨h1, -⟩ | ⟨-, h1⟩ <;> exact absurd h1 (by simp)
-  have hrail_clause : ∀ s ∈ (railEdges m cs.length).map fun e ↦ s(e.1, e.2),
-      s ∉ (clauseEdges cs).map fun e ↦ s(e.1, e.2) := by
-    intro s hs hs'
-    simp only [railEdges, railColumn, List.map_flatMap, List.map_map,
-      List.mem_flatMap, List.mem_map, List.mem_finRange, true_and,
-      Function.comp_apply] at hs
-    obtain ⟨k, j, rfl⟩ := hs
-    simp only [clauseEdges, List.map_flatMap, List.mem_flatMap, List.mem_map,
-      List.mem_finRange, true_and] at hs'
-    obtain ⟨i, e, he, hc⟩ := hs'
-    rcases mem_clauseBlock he with rfl | rfl | rfl <;>
-      rcases Sym2.eq_iff.mp hc with ⟨h1, -⟩ | ⟨-, h1⟩ <;>
-      exact absurd h1 (by simp [litNodeOf])
-  have hlad_clause : ∀ s ∈ (ladderEdges m cs.length).map fun e ↦ s(e.1, e.2),
-      s ∉ (clauseEdges cs).map fun e ↦ s(e.1, e.2) := by
-    intro s hs hs'
-    simp only [ladderEdges, ladderBlock, ladderPath, List.map_flatMap,
-      List.map_cons, List.map_nil, List.mem_flatMap, List.mem_cons,
-      List.not_mem_nil, or_false, List.mem_finRange, true_and] at hs
-    simp only [clauseEdges, List.map_flatMap, List.mem_flatMap, List.mem_map,
-      List.mem_finRange, true_and] at hs'
-    obtain ⟨i, e, he, hc⟩ := hs'
-    obtain ⟨w, j, rfl | rfl | rfl⟩ := hs <;>
-      rcases mem_clauseBlock he with rfl | rfl | rfl <;>
-      · rcases Sym2.eq_iff.mp hc with ⟨-, h2⟩ | ⟨h2, -⟩ <;>
-          exact absurd h2 (by simp [litNodeOf])
-  rw [edgeSyms, cutEdges, List.map_append, List.map_append, List.nodup_append,
-    List.nodup_append]
-  refine ⟨⟨nodup_railSyms m cs.length, nodup_ladderSyms m cs.length,
-    fun a ha b hb hab ↦ hrail_lad a ha (hab ▸ hb)⟩, nodup_clauseSyms hcs,
-    fun a ha b hb hab ↦ ?_⟩
-  subst hab
-  rw [List.mem_append] at ha
-  rcases ha with ha | ha
-  · exact hrail_clause a ha hb
-  · exact hlad_clause a ha hb
+  have hrail_lad : ∀ s ∈ edgeSyms (railEdges m cs.length),
+      s ∉ edgeSyms (ladderEdges m cs.length) := by
+    rw [railEdges_eq, ladderEdges_eq]
+    refine EdgeFamily.disjoint_edgeSyms _ _ ?_
+    rintro ⟨k, j⟩ - ⟨w, j', t⟩ -
+    fin_cases t <;> simp [EdgeFamily.sym, railFam, ladFam]
+  have hrail_clause : ∀ s ∈ edgeSyms (railEdges m cs.length),
+      s ∉ edgeSyms (clauseEdges cs) := by
+    rw [railEdges_eq, clauseEdges_eq]
+    refine EdgeFamily.disjoint_edgeSyms _ _ ?_
+    rintro ⟨k, j⟩ - ⟨i, t⟩ -
+    fin_cases t <;> simp [EdgeFamily.sym, railFam, clauseFam, litNodeOf]
+  have hlad_clause : ∀ s ∈ edgeSyms (ladderEdges m cs.length),
+      s ∉ edgeSyms (clauseEdges cs) := by
+    rw [ladderEdges_eq, clauseEdges_eq]
+    refine EdgeFamily.disjoint_edgeSyms _ _ ?_
+    rintro ⟨w, j, t⟩ - ⟨i, t'⟩ -
+    fin_cases t <;> fin_cases t' <;>
+      simp [EdgeFamily.sym, ladFam, clauseFam, litNodeOf]
+  rw [cutEdges]
+  refine nodup_edgeSyms_append
+    (nodup_edgeSyms_append (nodup_railSyms m cs.length) (nodup_ladderSyms m cs.length)
+      hrail_lad)
+    (nodup_clauseSyms hcs) ?_
+  intro s hs
+  rw [edgeSyms_append, List.mem_append] at hs
+  rcases hs with hs | hs
+  · exact hrail_clause s hs
+  · exact hlad_clause s hs
 
 /-- The bridge, spent once: with distinct input pairs the cut is a `countP`
 over the edge list. Stated as its own lemma because `rw` cannot unfold

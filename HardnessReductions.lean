@@ -28,6 +28,7 @@ import HardnessReductions.Logic.Nae3Sat.FromSat3.Adequacy
 import HardnessReductions.Logic.Representation
 import HardnessReductions.Graph.Defs
 import HardnessReductions.Graph.EdgeList
+import HardnessReductions.Graph.EdgeFamily
 import HardnessReductions.Graph.Encoding
 import HardnessReductions.Graph.Clique
 import HardnessReductions.Graph.Clique.FromSat

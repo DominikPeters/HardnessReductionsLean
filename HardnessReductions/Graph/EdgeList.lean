@@ -180,4 +180,23 @@ theorem degree_ofEdgeList_le [Fintype W] [DecidableEq W] (l : List (W × W)) (v 
   refine le_trans (List.toFinset_card_le _) ?_
   rw [List.length_map, ← List.countP_eq_length_filter]
 
+/-- **The exact degree of a faithful list**: with no loops and no repeated
+edges, a vertex's degree *is* the number of entries touching it — the form the
+local forcing arguments of a Hamiltonicity gadget consume, where a bound is not
+enough. -/
+theorem degree_ofEdgeList [Fintype W] [DecidableEq W] {l : List (W × W)}
+    (hloop : ∀ p ∈ l, p.1 ≠ p.2) (hnd : (edgeSyms l).Nodup) (v : W) :
+    (ofEdgeList l).degree v = l.countP fun p ↦ decide (p.1 = v ∨ p.2 = v) := by
+  rw [← SimpleGraph.card_incidenceFinset_eq_degree,
+    SimpleGraph.incidenceFinset_eq_filter, edgeFinset_ofEdgeList hloop]
+  have hfilter : {e ∈ (edgeSyms l).toFinset | v ∈ e}
+      = ((edgeSyms l).filter fun e ↦ decide (v ∈ e)).toFinset := by
+    ext e
+    simp
+  rw [hfilter, List.toFinset_card_of_nodup (hnd.filter _),
+    ← List.countP_eq_length_filter, edgeSyms, List.countP_map]
+  refine List.countP_congr fun p _ ↦ ?_
+  simp only [Function.comp_apply, Sym2.mem_iff, decide_eq_true_eq]
+  tauto
+
 end Hardness

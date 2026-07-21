@@ -129,6 +129,25 @@ Beyond that:
   `∃ k, P k ∧ Q` when `Q` does not mention the binder, which a relation-shaped
   edge set hits on its very first family. Precedents for the list form were
   there all along — `edgeEndsFamily`, `tripleSet`.
+- **Route each family's counting obligations through `Graph/EdgeFamily.lean`.**
+  Every family flattens to an index list plus one emitted edge per index
+  (nested `flatMap`s become product index lists; a block with conditional
+  entries becomes a filtered index list), and the kit then supplies length,
+  `countP` transport, looplessness, and `Nodup`-of-`edgeSyms` once and for
+  all. Apply it as a *view*: keep the flat definition canonical — the annex
+  matches it literally, and grouping-sensitive proofs keep walking it — and
+  prove one `family = fam.list` equation per family. The one real obligation
+  per family is `SymInjOn` (distinct indices name distinct unoriented edges);
+  discharge it with `symInjOn_of_rank` under a single gadget-wide rank
+  (`cutRank`), *except* for a family joining two vertices of the same shape —
+  no rank can orient an input-derived pair, and such a family spends the
+  input's `Nodup` there instead. Cross-family obligations are
+  `EdgeFamily.disjoint_edgeSyms` + `nodup_edgeSyms_append`, closed by
+  constructor discrimination; a tagged variable-length index list gets its
+  `Nodup` from `nodup_flatMap_tagged`. Tactic note: after `fin_cases` on a
+  slot, `![…]`-applications need no `Matrix.cons_val_*` rewriting — they
+  reduce definitionally, so `simp only [] at h` (matcher reduction) and plain
+  `exact`-unification see through them.
 - Build each family of such a list with `flatMap` of a list literal, never
   `List.map`: `List.mem_map` produces `f a = p`, the *reversed* orientation,
   while `List.mem_cons` produces `p = a`. Keep every family in one orientation
