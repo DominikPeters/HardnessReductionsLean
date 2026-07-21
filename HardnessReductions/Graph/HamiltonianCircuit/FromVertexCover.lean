@@ -589,4 +589,163 @@ theorem degree_covNode_four (k : ℕ) (es : List (V × V)) (vs : List V)
   rw [← SimpleGraph.card_neighborFinset_eq_degree, neighborFinset_covNode_four]
   exact Finset.card_pair (by simp)
 
+theorem neighborFinset_covNode_two (k : ℕ) (es : List (V × V)) (vs : List V)
+    (j : Fin es.length) (b : Bool) :
+    (hcGraph k es vs).neighborFinset (covNode j b 2) =
+      {covNode j b 1, covNode j b 3, covNode j (!b) 0} := by
+  ext x
+  rw [SimpleGraph.mem_neighborFinset, adj_hcGraph_interior_iff (by decide) (by decide)]
+  constructor
+  · rintro ⟨b', r', rfl, h⟩
+    revert h
+    cases b <;> cases b' <;> fin_cases r' <;> simp [CompAdj, Fin.ext_iff]
+  · intro hx
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+    rcases hx with rfl | rfl | rfl
+    · exact ⟨b, 1, rfl, Or.inl ⟨rfl, Or.inr (by decide)⟩⟩
+    · exact ⟨b, 3, rfl, Or.inl ⟨rfl, Or.inl (by decide)⟩⟩
+    · exact ⟨!b, 0, rfl, Or.inr ⟨by simp, by decide⟩⟩
+
+theorem neighborFinset_covNode_three (k : ℕ) (es : List (V × V)) (vs : List V)
+    (j : Fin es.length) (b : Bool) :
+    (hcGraph k es vs).neighborFinset (covNode j b 3) =
+      {covNode j b 2, covNode j b 4, covNode j (!b) 5} := by
+  ext x
+  rw [SimpleGraph.mem_neighborFinset, adj_hcGraph_interior_iff (by decide) (by decide)]
+  constructor
+  · rintro ⟨b', r', rfl, h⟩
+    revert h
+    cases b <;> cases b' <;> fin_cases r' <;> simp [CompAdj, Fin.ext_iff]
+  · intro hx
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+    rcases hx with rfl | rfl | rfl
+    · exact ⟨b, 2, rfl, Or.inl ⟨rfl, Or.inr (by decide)⟩⟩
+    · exact ⟨b, 4, rfl, Or.inl ⟨rfl, Or.inl (by decide)⟩⟩
+    · exact ⟨!b, 5, rfl, Or.inr ⟨by simp, by decide⟩⟩
+
+/-! ## The mode lemma
+
+The one place the backward direction looks inside a component, and — worked out
+in advance, it turns out — a case split on *two Booleans* rather than a search
+over the fourteen edges.
+
+Write `mid b` for "the cycle uses side `b`'s middle rung `(b,2) — (b,3)`". The
+node `covNode j b 2` has exactly three neighbours in the gadget, all of them
+inside its own component: `(b,1)`, `(b,3)` and the cross partner `(!b,0)`. The
+first is *forced* into the cycle, because `(b,1)` has degree two; a cycle meets
+`(b,2)` in exactly two edges; so **exactly one** of the middle rung and the
+cross is used. The same count at `covNode j b 3` governs the other cross off
+side `b`. So the four crosses are decided by the two bits `mid false`,
+`mid true`, and the ports follow: `(b,0)`'s neighbours are `(b,1)` (forced), the
+cross partner `(!b,2)`, and whatever lies outside the component, so the cycle
+leaves the component at `(b,0)` exactly when that cross is unused — that is,
+exactly when `mid (!b)` holds.
+
+Two of the four cases are Garey–Johnson's modes (b) and (c), one is mode (a),
+and the fourth — neither middle rung used, all four crosses used — is the
+subcycle trap: the twelve nodes split into two 6-cycles carrying all their own
+edges, which connectivity excludes. That last case is handled where the cycle's
+connectivity is available; the lemmas here are the local half. -/
+
+section TwoSet
+
+variable {W : Type*} [Finite W] {S : Set W} {a x y : W}
+
+/-- A two-element set has no three distinct members. -/
+theorem not_mem_of_ncard_eq_two (h : S.ncard = 2) (ha : a ∈ S) (hx : x ∈ S)
+    (hax : a ≠ x) (hay : a ≠ y) (hxy : x ≠ y) : y ∉ S := by
+  intro hy
+  have hsub : ({a, x, y} : Set W) ⊆ S := by
+    intro z hz
+    rcases hz with rfl | rfl | rfl
+    exacts [ha, hx, hy]
+  have h3 : ({a, x, y} : Set W).ncard = 3 :=
+    Set.ncard_eq_three.mpr ⟨a, x, y, hax, hay, hxy, rfl⟩
+  have := Set.ncard_le_ncard hsub (Set.toFinite S)
+  omega
+
+/-- Dually: a two-element set inside `{a, x, y}` that contains `a` but misses
+`x` must contain `y`. -/
+theorem mem_of_ncard_eq_two (h : S.ncard = 2) (ha : a ∈ S) (hsub : S ⊆ {a, x, y})
+    (hax : a ≠ x) (hx : x ∉ S) : y ∈ S := by
+  by_contra hy
+  have hsub' : S ⊆ {a} := by
+    intro z hz
+    rcases hsub hz with rfl | rfl | rfl
+    exacts [rfl, absurd hz hx, absurd hz hy]
+  have := Set.ncard_le_ncard hsub' (Set.toFinite _)
+  rw [h, Set.ncard_singleton] at this
+  omega
+
+end TwoSet
+
+variable {k : ℕ} {es : List (V × V)} {vs : List V}
+
+/-- The cycle's edges at a middle rung: exactly one of the rung `(b,2) — (b,3)`
+and the cross `(b,2) — (!b,0)` is used. -/
+theorem mid_iff_not_crossLow {a : HCNode k es.length} {p : (hcGraph k es vs).Walk a a}
+    (hp : p.IsHamiltonianCycle) (j : Fin es.length) (b : Bool) :
+    p.toSubgraph.Adj (covNode j b 2) (covNode j b 3) ↔
+      ¬ p.toSubgraph.Adj (covNode j b 2) (covNode j (!b) 0) := by
+  have hforced := adj_toSubgraph_iff_of_degree_eq_two hp (degree_covNode_one k es vs j b)
+  have h21 : p.toSubgraph.Adj (covNode j b 2) (covNode j b 1) := by
+    refine (p.toSubgraph.adj_symm ((hforced (covNode j b 2)).mpr ?_))
+    rw [← SimpleGraph.mem_neighborFinset, neighborFinset_covNode_one]
+    simp
+  have hncard := hp.isCycle.ncard_neighborSet_toSubgraph_eq_two (hp.mem_support (covNode j b 2))
+  have hsub : p.toSubgraph.neighborSet (covNode j b 2) ⊆
+      {covNode j b 1, covNode j (!b) 0, covNode j b 3} := by
+    intro z hz
+    have := p.toSubgraph.adj_sub hz
+    rw [← SimpleGraph.mem_neighborFinset, neighborFinset_covNode_two] at this
+    simp only [Finset.mem_insert, Finset.mem_singleton] at this
+    rcases this with rfl | rfl | rfl
+    exacts [Or.inl rfl, Or.inr (Or.inr rfl), Or.inr (Or.inl rfl)]
+  constructor
+  · intro hmid
+    exact not_mem_of_ncard_eq_two hncard h21 hmid (by simp) (by simp) (by simp)
+  · intro hcross
+    exact mem_of_ncard_eq_two hncard h21 hsub (by simp) hcross
+
+/-- The same count at the other middle rung: exactly one of the rung
+`(b,2) — (b,3)` and the cross `(b,3) — (!b,5)` is used. Together with
+`mid_iff_not_crossLow` this pins all four crosses to the two bits. -/
+theorem mid_iff_not_crossHigh {a : HCNode k es.length} {p : (hcGraph k es vs).Walk a a}
+    (hp : p.IsHamiltonianCycle) (j : Fin es.length) (b : Bool) :
+    p.toSubgraph.Adj (covNode j b 3) (covNode j b 2) ↔
+      ¬ p.toSubgraph.Adj (covNode j b 3) (covNode j (!b) 5) := by
+  have hforced := adj_toSubgraph_iff_of_degree_eq_two hp (degree_covNode_four k es vs j b)
+  have h34 : p.toSubgraph.Adj (covNode j b 3) (covNode j b 4) := by
+    refine (p.toSubgraph.adj_symm ((hforced (covNode j b 3)).mpr ?_))
+    rw [← SimpleGraph.mem_neighborFinset, neighborFinset_covNode_four]
+    simp
+  have hncard := hp.isCycle.ncard_neighborSet_toSubgraph_eq_two (hp.mem_support (covNode j b 3))
+  have hsub : p.toSubgraph.neighborSet (covNode j b 3) ⊆
+      {covNode j b 4, covNode j (!b) 5, covNode j b 2} := by
+    intro z hz
+    have := p.toSubgraph.adj_sub hz
+    rw [← SimpleGraph.mem_neighborFinset, neighborFinset_covNode_three] at this
+    simp only [Finset.mem_insert, Finset.mem_singleton] at this
+    rcases this with rfl | rfl | rfl
+    exacts [Or.inr (Or.inr rfl), Or.inl rfl, Or.inr (Or.inl rfl)]
+  constructor
+  · intro hmid
+    exact not_mem_of_ncard_eq_two hncard h34 hmid (by simp) (by simp) (by simp)
+  · intro hcross
+    exact mem_of_ncard_eq_two hncard h34 hsub (by simp) hcross
+
+/-- **The port half, and with it the two-bit reading.** The cross at port
+`(b,0)` is used exactly when the *other* side's middle rung is not — so the
+cycle's second edge at `(b,0)` leaves the component exactly when side `!b`'s
+middle rung is used. Side `b` of the component is entered and left precisely
+when `mid (!b)` holds, which is the mode lemma of the design. -/
+theorem crossLow_port_iff {a : HCNode k es.length} {p : (hcGraph k es vs).Walk a a}
+    (hp : p.IsHamiltonianCycle) (j : Fin es.length) (b : Bool) :
+    p.toSubgraph.Adj (covNode j b 0) (covNode j (!b) 2) ↔
+      ¬ p.toSubgraph.Adj (covNode j (!b) 2) (covNode j (!b) 3) := by
+  have h := mid_iff_not_crossLow hp j (!b)
+  rw [Bool.not_not] at h
+  rw [h, not_not]
+  exact ⟨fun hx ↦ hx.symm, fun hx ↦ hx.symm⟩
+
 end Hardness
