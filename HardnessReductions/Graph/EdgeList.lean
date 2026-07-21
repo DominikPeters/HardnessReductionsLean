@@ -276,6 +276,33 @@ theorem exists_isVertexCover_card_eq [DecidableEq W] {l : List (W × W)} {c : Fi
   exact ⟨c', hc'₃, fun v hv ↦ (hmemT v).mp (hc'₂ hv),
     isVertexCover_mono (by exact_mod_cast hc'₁) hcov₁⟩
 
+/-- **The enumerated form of a normalized cover.** What a gadget construction
+that builds one component per cover element actually consumes: an *injective*
+listing `w : Fin k → W` of `k` mentioned vertices meeting every entry.
+
+Injectivity is not a convenience — a construction that threads a chain through
+each `w i` and joins the chains to selectors would attach two selectors to the
+same chain if two indices named the same vertex, and the degree count would be
+wrong. It comes for free from enumerating a `Finset`, which is why the
+normalization goes through one. -/
+theorem exists_injective_cover_enumeration [DecidableEq W] {l : List (W × W)} {c : Finset W}
+    (hc : (ofEdgeList l).IsVertexCover ↑c) {k : ℕ} (hck : c.card ≤ k)
+    (hk : k ≤ (touched l).length) (hloop : ∀ p ∈ l, p.1 ≠ p.2) :
+    ∃ w : Fin k → W, Function.Injective w ∧ (∀ i, w i ∈ touched l) ∧
+      ∀ j : Fin l.length, ∃ i, w i = endpt l (j, false) ∨ w i = endpt l (j, true) := by
+  obtain ⟨c', hcard, hmem, hcov⟩ := exists_isVertexCover_card_eq hc hck hk
+  have hfin : Fintype.card ↥c' = k := by rwa [Fintype.card_coe]
+  set e := Fintype.equivFinOfCardEq hfin with he
+  refine ⟨fun i ↦ (e.symm i : W), fun i i' hii ↦ e.symm.injective (Subtype.ext hii),
+    fun i ↦ hmem _ (e.symm i).2, fun j ↦ ?_⟩
+  -- The `j`-th entry is a genuine adjacency, so the cover meets it.
+  have hj : (l[j].1, l[j].2) ∈ l := by simp
+  have hadj : (ofEdgeList l).Adj l[j].1 l[j].2 :=
+    adj_of_mem_ofEdgeList (hloop _ hj) hj
+  rcases hcov hadj with h | h
+  · exact ⟨e ⟨_, h⟩, Or.inl (by simp [endpt])⟩
+  · exact ⟨e ⟨_, h⟩, Or.inr (by simp [endpt])⟩
+
 /-! ## Faithful lists
 
 `fromRel`'s forgiveness — a repeated entry, a reversed duplicate and a loop all
