@@ -852,7 +852,7 @@ theorem mem_of_ncard_eq_two (h : S.ncard = 2) (ha : a ∈ S) (hsub : S ⊆ {a, x
 theorem eq_or_eq_of_ncard_eq_two (h : S.ncard = 2) (ha : a ∈ S) (hx : x ∈ S)
     (hax : a ≠ x) (hy : y ∈ S) : y = a ∨ y = x := by
   by_contra hc
-  push_neg at hc
+  push Not at hc
   exact not_mem_of_ncard_eq_two h ha hx hax (fun he ↦ hc.1 he.symm) (fun he ↦ hc.2 he.symm) hy
 
 end TwoSet
@@ -946,7 +946,7 @@ theorem exists_mid {a : HCNode k es.length} {p : (hcGraph k es vs).Walk a a}
     (hp : p.IsHamiltonianCycle) (i : Fin k) (j : Fin es.length) :
     ∃ b, p.toSubgraph.Adj (covNode j b 2) (covNode j b 3) := by
   by_contra hcon
-  push_neg at hcon
+  push Not at hcon
   have h01 : ∀ b, p.toSubgraph.Adj (covNode j b 0) (covNode j b 1) := by
     intro b
     refine p.toSubgraph.adj_symm
