@@ -68,24 +68,21 @@ example : numTouched.eval ([0, 1, 2], ([(0, 1)], 5)) = 2 := by rfl
 nothing, so every vertex is isolated. -/
 example : numTouched.eval ([0, 1], ([(0, 7), (1, 1)], 0)) = 0 := by rfl
 
+theorem touchedPositions_eval (y : GraphTy.denote) :
+    touchedPositions.eval y
+      = (positions.eval y).filter fun p ↦ touchTest.eval (goodEdges.eval y, p) := by
+  rw [show touchedPositions.eval y =
+    (Code.filterEnv touchTest).eval (goodEdges.eval y, positions.eval y) from rfl,
+    filterEnv_eval]
+
 theorem mem_touchedPositions_eval (y : GraphTy.denote) (i : ℕ) :
     i ∈ touchedPositions.eval y ↔
       i < y.1.length ∧ ∃ q ∈ goodEdges.eval y, q.1 = i ∨ q.2 = i := by
-  have h : touchedPositions.eval y =
-      (positions.eval y).filter fun p ↦ touchTest.eval (goodEdges.eval y, p) := by
-    rw [show touchedPositions.eval y =
-      (Code.filterEnv touchTest).eval (goodEdges.eval y, positions.eval y) from rfl,
-      filterEnv_eval]
-  rw [h, List.mem_filter, mem_positions_eval, touchTest_eval_true]
+  rw [touchedPositions_eval, List.mem_filter, mem_positions_eval, touchTest_eval_true]
 
 theorem nodup_touchedPositions_eval (y : GraphTy.denote) :
     (touchedPositions.eval y).Nodup := by
-  have h : touchedPositions.eval y =
-      (positions.eval y).filter fun p ↦ touchTest.eval (goodEdges.eval y, p) := by
-    rw [show touchedPositions.eval y =
-      (Code.filterEnv touchTest).eval (goodEdges.eval y, positions.eval y) from rfl,
-      filterEnv_eval]
-  rw [h, positions_eval]
+  rw [touchedPositions_eval, positions_eval]
   exact (List.nodup_range).filter _
 
 /-- The positions the program calls non-isolated are exactly the vertices the
@@ -118,8 +115,6 @@ component `j`'s two sides are slots `2j` and `2j + 1`. Reading the numbering
 through slots rather than through (component, side) pairs is what keeps the
 occurrence lists cheap: an occurrence *is* a slot, so the chain programs below
 never convert back and forth. -/
-
-variable {σ : Ty}
 
 /-- The number of the node at rung `r` of the side `b` of the component whose
 index is in the second coordinate, the threshold being in the first:

@@ -618,28 +618,29 @@ theorem hcMain_correct (hk0 : y.2.2 ≠ 0) (hkn : y.2.2 < (touched (goodEdges.ev
 
 /-! ## The certificate -/
 
+/-- The branch structure, as one `if`-tree — the single place the program's
+`branch` combinators are unfolded. -/
+private theorem hcCode_eval_ite (y : GraphTy.denote) :
+    hcCode.eval y = if (numTouched.eval y ≤ y.2.2 : Bool) = true then triangleConcrete
+      else if (y.2.2 = 0 : Bool) = true then pointConcrete else hcMain.eval y := rfl
+
 theorem hcCode_eval_triangle (h : (touched (goodEdges.eval y)).length ≤ y.2.2) :
     hcCode.eval y = triangleConcrete := by
   have hb : (numTouched.eval y ≤ y.2.2 : Bool) = true := by
     rw [numTouched_eval]; exact decide_eq_true h
-  rw [show hcCode.eval y = if (numTouched.eval y ≤ y.2.2 : Bool) = true then triangleConcrete
-    else (if (y.2.2 = 0 : Bool) = true then pointConcrete else hcMain.eval y) from rfl, if_pos hb]
+  rw [hcCode_eval_ite, if_pos hb]
 
 theorem hcCode_eval_point (h : ¬ (touched (goodEdges.eval y)).length ≤ y.2.2) (h0 : y.2.2 = 0) :
     hcCode.eval y = pointConcrete := by
   have hb : ¬ ((numTouched.eval y ≤ y.2.2 : Bool) = true) := by
     rw [numTouched_eval]; simpa using h
-  rw [show hcCode.eval y = if (numTouched.eval y ≤ y.2.2 : Bool) = true then triangleConcrete
-    else (if (y.2.2 = 0 : Bool) = true then pointConcrete else hcMain.eval y) from rfl,
-    if_neg hb, if_pos (by simpa using h0)]
+  rw [hcCode_eval_ite, if_neg hb, if_pos (by simpa using h0)]
 
 theorem hcCode_eval_main (h : ¬ (touched (goodEdges.eval y)).length ≤ y.2.2) (h0 : y.2.2 ≠ 0) :
     hcCode.eval y = hcMain.eval y := by
   have hb : ¬ ((numTouched.eval y ≤ y.2.2 : Bool) = true) := by
     rw [numTouched_eval]; simpa using h
-  rw [show hcCode.eval y = if (numTouched.eval y ≤ y.2.2 : Bool) = true then triangleConcrete
-    else (if (y.2.2 = 0 : Bool) = true then pointConcrete else hcMain.eval y) from rfl,
-    if_neg hb, if_neg (by simpa using h0)]
+  rw [hcCode_eval_ite, if_neg hb, if_neg (by simpa using h0)]
 
 /-- Every non-isolated position, as a cover. -/
 theorem vertexCover_of_numTouched_le (h : (touched (goodEdges.eval y)).length ≤ y.2.2) :
