@@ -936,6 +936,27 @@ theorem crossHigh_port_iff {a : HCNode k es.length} {p : (hcGraph k es vs).Walk 
   rw [h, not_not]
   exact ⟨fun hx ↦ hx.symm, fun hx ↦ hx.symm⟩
 
+/-- The outer rung at the low port is forced onto the cycle: `covNode j b 1` has
+degree two. -/
+theorem adj_toSubgraph_zero_one {a : HCNode k es.length} {p : (hcGraph k es vs).Walk a a}
+    (hp : p.IsHamiltonianCycle) (j : Fin es.length) (b : Bool) :
+    p.toSubgraph.Adj (covNode j b 0) (covNode j b 1) := by
+  refine p.toSubgraph.adj_symm
+    ((adj_toSubgraph_iff_of_degree_eq_two hp (degree_covNode_one k es vs j b)
+      (covNode j b 0)).mpr ?_)
+  rw [← SimpleGraph.mem_neighborFinset, neighborFinset_covNode_one]
+  simp
+
+/-- The outer rung at the high port, likewise. -/
+theorem adj_toSubgraph_five_four {a : HCNode k es.length} {p : (hcGraph k es vs).Walk a a}
+    (hp : p.IsHamiltonianCycle) (j : Fin es.length) (b : Bool) :
+    p.toSubgraph.Adj (covNode j b 5) (covNode j b 4) := by
+  refine p.toSubgraph.adj_symm
+    ((adj_toSubgraph_iff_of_degree_eq_two hp (degree_covNode_four k es vs j b)
+      (covNode j b 5)).mpr ?_)
+  rw [← SimpleGraph.mem_neighborFinset, neighborFinset_covNode_four]
+  simp
+
 /-- **The mode lemma, global half — the subcycle trap is empty.** Were neither
 middle rung used, all four crosses would be, and the component's twelve nodes
 would carry all of their own cycle edges: at each port the two forced-and-crossed
@@ -947,20 +968,8 @@ theorem exists_mid {a : HCNode k es.length} {p : (hcGraph k es vs).Walk a a}
     ∃ b, p.toSubgraph.Adj (covNode j b 2) (covNode j b 3) := by
   by_contra hcon
   push Not at hcon
-  have h01 : ∀ b, p.toSubgraph.Adj (covNode j b 0) (covNode j b 1) := by
-    intro b
-    refine p.toSubgraph.adj_symm
-      ((adj_toSubgraph_iff_of_degree_eq_two hp (degree_covNode_one k es vs j b)
-        (covNode j b 0)).mpr ?_)
-    rw [← SimpleGraph.mem_neighborFinset, neighborFinset_covNode_one]
-    simp
-  have h54 : ∀ b, p.toSubgraph.Adj (covNode j b 5) (covNode j b 4) := by
-    intro b
-    refine p.toSubgraph.adj_symm
-      ((adj_toSubgraph_iff_of_degree_eq_two hp (degree_covNode_four k es vs j b)
-        (covNode j b 5)).mpr ?_)
-    rw [← SimpleGraph.mem_neighborFinset, neighborFinset_covNode_four]
-    simp
+  have h01 := adj_toSubgraph_zero_one hp j
+  have h54 := adj_toSubgraph_five_four hp j
   have hc0 : ∀ b, p.toSubgraph.Adj (covNode j b 0) (covNode j (!b) 2) :=
     fun b ↦ (crossLow_port_iff hp j b).mpr (hcon (!b))
   have hc5 : ∀ b, p.toSubgraph.Adj (covNode j b 5) (covNode j (!b) 3) :=
@@ -989,5 +998,86 @@ theorem exists_mid {a : HCNode k es.length} {p : (hcGraph k es vs).Walk a a}
         exact ⟨b', r', hy⟩
   obtain ⟨b, r, hb⟩ := forall_of_closed_toSubgraph hp hclosed ⟨false, 0, rfl⟩ (selNode i)
   exact absurd hb (by simp)
+
+/-! ## Chain propagation
+
+A component's side is *used* when the cycle enters and leaves it — by the mode
+lemma, exactly when the other side's middle rung is on the cycle. The two
+statements the rest of the proof reads off a used side are symmetric, and both
+are the same *quota* argument: a port's two cycle edges are the forced outer
+rung and one more, so any cycle edge at a port other than the rung and the cross
+crowds the cross out, and crowding the cross out is what being used means.
+
+Run forwards, the quota argument propagates usedness along a chain: a used side
+must leave by its port `5`, the only exits there are the link to the next
+occurrence and the selectors, and arriving at the next occurrence's port `0`
+makes *it* used. -/
+
+section Propagation
+
+variable {o : HCNode k es.length} {p : (hcGraph k es vs).Walk o o}
+  {c d : Fin es.length × Bool}
+
+/-- **A used side.** The cycle enters and leaves this side of its component;
+by the mode lemma that is exactly the condition that the *other* side's middle
+rung lies on the cycle, and this is the form the propagation reads. -/
+def SideUsed (p : (hcGraph k es vs).Walk o o) (c : Fin es.length × Bool) : Prop :=
+  p.toSubgraph.Adj (covNode c.1 (!c.2) 2) (covNode c.1 (!c.2) 3)
+
+/-- Used means the low port's cross is off the cycle. -/
+theorem sideUsed_iff_not_crossLow (hp : p.IsHamiltonianCycle) (c : Fin es.length × Bool) :
+    SideUsed p c ↔ ¬ p.toSubgraph.Adj (slotNode c 0) (covNode c.1 (!c.2) 2) := by
+  simp only [slotNode]
+  rw [crossLow_port_iff hp c.1 c.2, not_not]
+  rfl
+
+/-- Used means the high port's cross is off the cycle. -/
+theorem sideUsed_iff_not_crossHigh (hp : p.IsHamiltonianCycle) (c : Fin es.length × Bool) :
+    SideUsed p c ↔ ¬ p.toSubgraph.Adj (slotNode c 5) (covNode c.1 (!c.2) 3) := by
+  simp only [slotNode]
+  rw [crossHigh_port_iff hp c.1 c.2, not_not]
+  exact ⟨fun h ↦ h.symm, fun h ↦ h.symm⟩
+
+/-- **The quota argument at the low port.** A cycle edge at `(c,0)` that is
+neither the forced rung nor the cross fills the port's second slot, so the cross
+is off the cycle and the side is used. -/
+theorem sideUsed_of_ext_zero (hp : p.IsHamiltonianCycle) {y : HCNode k es.length}
+    (hadj : p.toSubgraph.Adj (slotNode c 0) y) (h1 : y ≠ covNode c.1 c.2 1)
+    (h2 : y ≠ covNode c.1 (!c.2) 2) : SideUsed p c := by
+  rw [sideUsed_iff_not_crossLow hp]
+  have hncard :=
+    hp.isCycle.ncard_neighborSet_toSubgraph_eq_two (hp.mem_support (slotNode c 0))
+  exact not_mem_of_ncard_eq_two hncard (adj_toSubgraph_zero_one hp c.1 c.2) hadj
+    (fun he ↦ h1 he.symm) (by simp [Fin.ext_iff]) h2
+
+/-- The quota argument at the high port. -/
+theorem sideUsed_of_ext_five (hp : p.IsHamiltonianCycle) {y : HCNode k es.length}
+    (hadj : p.toSubgraph.Adj (slotNode c 5) y) (h4 : y ≠ covNode c.1 c.2 4)
+    (h3 : y ≠ covNode c.1 (!c.2) 3) : SideUsed p c := by
+  rw [sideUsed_iff_not_crossHigh hp]
+  have hncard :=
+    hp.isCycle.ncard_neighborSet_toSubgraph_eq_two (hp.mem_support (slotNode c 5))
+  exact not_mem_of_ncard_eq_two hncard (adj_toSubgraph_five_four hp c.1 c.2) hadj
+    (fun he ↦ h4 he.symm) (by simp [Fin.ext_iff]) h3
+
+/-- **The propagation step.** A link edge on the cycle makes *both* of the sides
+it joins used — the quota argument at each of its two ends. -/
+theorem sideUsed_of_link (hp : p.IsHamiltonianCycle)
+    (hadj : p.toSubgraph.Adj (slotNode c 5) (slotNode d 0)) :
+    SideUsed p c ∧ SideUsed p d :=
+  ⟨sideUsed_of_ext_five hp hadj (by simp [slotNode, Fin.ext_iff]) (by simp [slotNode, Fin.ext_iff]),
+    sideUsed_of_ext_zero hp hadj.symm (by simp [slotNode, Fin.ext_iff])
+      (by simp [slotNode, Fin.ext_iff])⟩
+
+/-- A selector edge on the cycle at a port makes that side used. -/
+theorem sideUsed_of_sel_zero (hp : p.IsHamiltonianCycle) {i : Fin k}
+    (hadj : p.toSubgraph.Adj (slotNode c 0) (selNode i)) : SideUsed p c :=
+  sideUsed_of_ext_zero hp hadj (by simp) (by simp)
+
+theorem sideUsed_of_sel_five (hp : p.IsHamiltonianCycle) {i : Fin k}
+    (hadj : p.toSubgraph.Adj (slotNode c 5) (selNode i)) : SideUsed p c :=
+  sideUsed_of_ext_five hp hadj (by simp) (by simp)
+
+end Propagation
 
 end Hardness
