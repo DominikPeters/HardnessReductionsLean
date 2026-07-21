@@ -814,8 +814,9 @@ exactly when `mid (!b)` holds.
 Two of the four cases are Garey–Johnson's modes (b) and (c), one is mode (a),
 and the fourth — neither middle rung used, all four crosses used — is the
 subcycle trap: the twelve nodes split into two 6-cycles carrying all their own
-edges, which connectivity excludes. That last case is handled where the cycle's
-connectivity is available; the lemmas here are the local half. -/
+edges, which connectivity excludes — `exists_mid`, the one place in the whole
+backward direction where a *global* property of the cycle is used, and the one
+place `k ≥ 1` is spent. -/
 
 section TwoSet
 
@@ -846,6 +847,13 @@ theorem mem_of_ncard_eq_two (h : S.ncard = 2) (ha : a ∈ S) (hsub : S ⊆ {a, x
   have := Set.ncard_le_ncard hsub' (Set.toFinite _)
   rw [h, Set.ncard_singleton] at this
   omega
+
+/-- Two distinct known members exhaust a two-element set. -/
+theorem eq_or_eq_of_ncard_eq_two (h : S.ncard = 2) (ha : a ∈ S) (hx : x ∈ S)
+    (hax : a ≠ x) (hy : y ∈ S) : y = a ∨ y = x := by
+  by_contra hc
+  push_neg at hc
+  exact not_mem_of_ncard_eq_two h ha hx hax (fun he ↦ hc.1 he.symm) (fun he ↦ hc.2 he.symm) hy
 
 end TwoSet
 
@@ -917,5 +925,69 @@ theorem crossLow_port_iff {a : HCNode k es.length} {p : (hcGraph k es vs).Walk a
   rw [Bool.not_not] at h
   rw [h, not_not]
   exact ⟨fun hx ↦ hx.symm, fun hx ↦ hx.symm⟩
+
+/-- The same at the high port. -/
+theorem crossHigh_port_iff {a : HCNode k es.length} {p : (hcGraph k es vs).Walk a a}
+    (hp : p.IsHamiltonianCycle) (j : Fin es.length) (b : Bool) :
+    p.toSubgraph.Adj (covNode j b 5) (covNode j (!b) 3) ↔
+      ¬ p.toSubgraph.Adj (covNode j (!b) 3) (covNode j (!b) 2) := by
+  have h := mid_iff_not_crossHigh hp j (!b)
+  rw [Bool.not_not] at h
+  rw [h, not_not]
+  exact ⟨fun hx ↦ hx.symm, fun hx ↦ hx.symm⟩
+
+/-- **The mode lemma, global half — the subcycle trap is empty.** Were neither
+middle rung used, all four crosses would be, and the component's twelve nodes
+would carry all of their own cycle edges: at each port the two forced-and-crossed
+edges already exhaust the cycle's quota of two, so nothing leaves. A Hamiltonian
+cycle admits no such island (`forall_of_closed_toSubgraph`), and a single
+selector — here is where `k ≥ 1` is spent — is the vertex outside it. -/
+theorem exists_mid {a : HCNode k es.length} {p : (hcGraph k es vs).Walk a a}
+    (hp : p.IsHamiltonianCycle) (i : Fin k) (j : Fin es.length) :
+    ∃ b, p.toSubgraph.Adj (covNode j b 2) (covNode j b 3) := by
+  by_contra hcon
+  push_neg at hcon
+  have h01 : ∀ b, p.toSubgraph.Adj (covNode j b 0) (covNode j b 1) := by
+    intro b
+    refine p.toSubgraph.adj_symm
+      ((adj_toSubgraph_iff_of_degree_eq_two hp (degree_covNode_one k es vs j b)
+        (covNode j b 0)).mpr ?_)
+    rw [← SimpleGraph.mem_neighborFinset, neighborFinset_covNode_one]
+    simp
+  have h54 : ∀ b, p.toSubgraph.Adj (covNode j b 5) (covNode j b 4) := by
+    intro b
+    refine p.toSubgraph.adj_symm
+      ((adj_toSubgraph_iff_of_degree_eq_two hp (degree_covNode_four k es vs j b)
+        (covNode j b 5)).mpr ?_)
+    rw [← SimpleGraph.mem_neighborFinset, neighborFinset_covNode_four]
+    simp
+  have hc0 : ∀ b, p.toSubgraph.Adj (covNode j b 0) (covNode j (!b) 2) :=
+    fun b ↦ (crossLow_port_iff hp j b).mpr (hcon (!b))
+  have hc5 : ∀ b, p.toSubgraph.Adj (covNode j b 5) (covNode j (!b) 3) :=
+    fun b ↦ (crossHigh_port_iff hp j b).mpr fun h ↦ hcon (!b) h.symm
+  have hclosed : ∀ x y, p.toSubgraph.Adj x y →
+      (∃ b r, x = covNode j b r) → ∃ b r, y = covNode j b r := by
+    rintro x y hadj ⟨b, r, rfl⟩
+    by_cases hr0 : r = 0
+    · subst hr0
+      have hncard :=
+        hp.isCycle.ncard_neighborSet_toSubgraph_eq_two (hp.mem_support (covNode j b 0))
+      rcases eq_or_eq_of_ncard_eq_two hncard (h01 b) (hc0 b) (by simp [Fin.ext_iff]) hadj with
+        rfl | rfl
+      · exact ⟨b, 1, rfl⟩
+      · exact ⟨!b, 2, rfl⟩
+    · by_cases hr5 : r = 5
+      · subst hr5
+        have hncard :=
+          hp.isCycle.ncard_neighborSet_toSubgraph_eq_two (hp.mem_support (covNode j b 5))
+        rcases eq_or_eq_of_ncard_eq_two hncard (h54 b) (hc5 b) (by simp [Fin.ext_iff]) hadj with
+          rfl | rfl
+        · exact ⟨b, 4, rfl⟩
+        · exact ⟨!b, 3, rfl⟩
+      · obtain ⟨b', r', hy, -⟩ :=
+          (adj_hcGraph_interior_iff hr0 hr5 y).mp (p.toSubgraph.adj_sub hadj)
+        exact ⟨b', r', hy⟩
+  obtain ⟨b, r, hb⟩ := forall_of_closed_toSubgraph hp hclosed ⟨false, 0, rfl⟩ (selNode i)
+  exact absurd hb (by simp)
 
 end Hardness
