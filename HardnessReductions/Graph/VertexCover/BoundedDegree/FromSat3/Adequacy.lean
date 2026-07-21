@@ -1,4 +1,5 @@
 import HardnessReductions.Cert.Bridge
+import HardnessReductions.Cert.Numbering
 import HardnessReductions.Graph.VertexCover.BoundedDegree.FromSat3
 import HardnessReductions.Graph.VertexCover.BoundedDegree.FromSat3.Code
 
@@ -61,45 +62,35 @@ def vcIdx (φ : CNF ℕ) : VcVtx φ → ℕ
 @[simp] theorem vcIdx_clauseVtx {φ : CNF ℕ} (s : Slot φ 3) :
     vcIdx φ (clauseVtx φ s) = 6 * φ.length + slotNum s := rfl
 
-theorem slotNum_lt {φ : CNF ℕ} (s : Slot φ 3) : slotNum s < 3 * φ.length := by
-  have h1 := s.1.isLt
-  have h2 := s.2.isLt
-  unfold slotNum
-  omega
+/-- The block layout behind `vcIdx` (`Cert/Numbering.lean`): the circuit
+rectangle, then the clause row. The definitions above stay arithmetic — the
+annex matches them against the program's output definitionally — and the
+bridge lemma below hands the bound, the injectivity and the bijection to the
+layer. -/
+def vcNumbering (φ : CNF ℕ) : Numbering (VcVtx φ) :=
+  (((Numbering.fin φ.length).prod (Numbering.fin 3)).prod .bool).sum
+    ((Numbering.fin φ.length).prod (Numbering.fin 3))
 
-theorem slotNum_inj {φ : CNF ℕ} {s s' : Slot φ 3} (h : slotNum s = slotNum s') : s = s' := by
-  have h1 := s.2.isLt
-  have h2 := s'.2.isLt
-  unfold slotNum at h
-  exact Prod.ext_iff.mpr ⟨Fin.ext (by omega), Fin.ext (by omega)⟩
+/-- The arithmetic is the layout. -/
+theorem vcIdx_eq_num {φ : CNF ℕ} (v : VcVtx φ) : vcIdx φ v = (vcNumbering φ).num v := by
+  rcases v with ⟨⟨i, t⟩, b⟩ | ⟨i, t⟩ <;>
+    simp only [vcIdx, slotNum, vcNumbering, Numbering.sum_num_inl, Numbering.sum_num_inr,
+      Numbering.prod_num, Numbering.prod_size, Numbering.fin_num, Numbering.fin_size,
+      Numbering.bool_num, Numbering.bool_size]
+  · cases b <;> simp <;> ring
+  · ring
+
+theorem vcNumbering_size {φ : CNF ℕ} : (vcNumbering φ).size = 9 * φ.length := by
+  simp only [vcNumbering, Numbering.sum_size, Numbering.prod_size, Numbering.fin_size,
+    Numbering.bool_size]
+  ring
 
 theorem vcIdx_lt {φ : CNF ℕ} (v : VcVtx φ) : vcIdx φ v < 9 * φ.length := by
-  rcases vcVtx_cases v with ⟨s, b, rfl⟩ | ⟨s, rfl⟩
-  · have := slotNum_lt s
-    rw [vcIdx_circVtx]
-    cases b <;> simp <;> omega
-  · have := slotNum_lt s
-    rw [vcIdx_clauseVtx]
-    omega
+  rw [vcIdx_eq_num, ← vcNumbering_size]
+  exact (vcNumbering φ).num_lt v
 
-/-- A number and a bit are recovered from `2n + bit`. -/
-private theorem two_add_bit_inj {n n' : ℕ} {b b' : Bool}
-    (h : 2 * n + (if b then 1 else 0) = 2 * n' + (if b' then 1 else 0)) : n = n' ∧ b = b' := by
-  cases b <;> cases b' <;> simp at h ⊢ <;> omega
-
-theorem vcIdx_inj {φ : CNF ℕ} : Function.Injective (vcIdx φ) := by
-  intro v w h
-  rcases vcVtx_cases v with ⟨s, b, rfl⟩ | ⟨s, rfl⟩ <;>
-    rcases vcVtx_cases w with ⟨s', b', rfl⟩ | ⟨s', rfl⟩ <;>
-      simp only [vcIdx_circVtx, vcIdx_clauseVtx] at h
-  · obtain ⟨hn, hb⟩ := two_add_bit_inj h
-    rw [slotNum_inj hn, hb]
-  · have h1 := slotNum_lt s
-    exact absurd h (by cases b <;> simp <;> omega)
-  · have h1 := slotNum_lt s'
-    exact absurd h (by cases b' <;> simp <;> omega)
-  · obtain rfl : s = s' := slotNum_inj (by omega)
-    rfl
+theorem vcIdx_inj {φ : CNF ℕ} : Function.Injective (vcIdx φ) :=
+  fun _ _ h ↦ (vcNumbering φ).num_inj (by rw [← vcIdx_eq_num, ← vcIdx_eq_num]; exact h)
 
 /-- The numbering, applied to both ends of an edge. -/
 def idxPair (φ : CNF ℕ) (p : VcVtx φ × VcVtx φ) : ℕ × ℕ :=
@@ -359,15 +350,13 @@ theorem thresholdCode_eval (x : SatTy.denote) :
 /-! ## The coordinate bijection -/
 
 /-- The numbering, as a bijection onto the positions of the vertex list.
-Noncomputable only because `Equiv.ofBijective` is: proof-layer apparatus, not
+Noncomputable only because `Numbering.equivFin` is: proof-layer apparatus, not
 part of the certified program. -/
 noncomputable def vcEquivFin (φ : CNF ℕ) : VcVtx φ ≃ Fin (9 * φ.length) :=
-  Equiv.ofBijective (fun u ↦ (⟨vcIdx φ u, vcIdx_lt u⟩ : Fin (9 * φ.length)))
-    ((Fintype.bijective_iff_injective_and_card _).mpr
-      ⟨fun _ _ h ↦ vcIdx_inj (congrArg Fin.val h), by rw [card_vcVtx, Fintype.card_fin]⟩)
+  (vcNumbering φ).equivFin.trans (finCongr vcNumbering_size)
 
 theorem vcEquivFin_val (φ : CNF ℕ) (u : VcVtx φ) :
-    ((vcEquivFin φ u : Fin (9 * φ.length)) : ℕ) = vcIdx φ u := rfl
+    ((vcEquivFin φ u : Fin (9 * φ.length)) : ℕ) = vcIdx φ u := (vcIdx_eq_num u).symm
 
 /-- The gadget graph and the decoded output graph have the same adjacencies,
 along any bijection realizing the numbering. Both are list-presented, so this is
@@ -411,7 +400,7 @@ def sat3ToVcDeg3Certified :
       (length_vertsCode x).symm
     set E : VcVtx (decodeCNF x) ≃ Fin (sat3ToVcDeg3Code.eval x).1.length :=
       (vcEquivFin (decodeCNF x)).trans (finCongr hN) with hE
-    have hadj := vcGraph_adj_iff_decode x E (fun _ ↦ rfl)
+    have hadj := vcGraph_adj_iff_decode x E (fun u ↦ vcEquivFin_val (decodeCNF x) u)
     have hk : (decodeGraph (sat3ToVcDeg3Code.eval x)).k = vcThreshold (decodeCNF x) :=
       thresholdCode_eval x
     have hdeg : ∀ v : (decodeGraph (sat3ToVcDeg3Code.eval x)).V,
