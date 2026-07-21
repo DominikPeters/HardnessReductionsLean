@@ -1552,6 +1552,150 @@ theorem chosenGraph_le (hw : ∀ i, w i ∈ vs) : chosenGraph es w ≤ hcGraph k
   rcases chosenGraph_adj.mp h with ⟨-, hor | hor⟩
   exacts [key _ _ hor, (key _ _ hor).symm]
 
+/-! ### The chosen component table
+
+The witness graph's own inventory, built exactly like the construction's: a
+decidable table inside a component, then interiority. `cond b uf ut` reads "the
+*other* side is used" — the condition on a middle rung — and `cond b ut uf`
+reads "this side is used". -/
+
+omit [NeZero k] in
+@[simp] theorem cond_usedSide (es : List (V × V)) (w : Fin k → V) (j : Fin es.length) (b : Bool) :
+    cond b (usedSide es w j false) (usedSide es w j true) = usedSide es w j (!b) := by
+  cases b <;> rfl
+
+omit [NeZero k] in
+@[simp] theorem cond_usedSide' (es : List (V × V)) (w : Fin k → V) (j : Fin es.length) (b : Bool) :
+    cond b (usedSide es w j true) (usedSide es w j false) = usedSide es w j b := by
+  cases b <;> rfl
+
+/-- Chosen adjacency inside a component, on side-and-rung pairs, governed by the
+two bits: which of the component's sides are used. -/
+def ChosenCompAdj (uf ut : Bool) (b : Bool) (r : Fin 6) (b' : Bool) (r' : Fin 6) : Prop :=
+  (b = b' ∧ (r.1 + 1 = r'.1 ∨ r'.1 + 1 = r.1) ∧
+      (((r = 2 ∧ r' = 3) ∨ (r = 3 ∧ r' = 2)) → cond b uf ut = true)) ∨
+    (b ≠ b' ∧
+      ((((r = 0 ∧ r' = 2) ∨ (r = 5 ∧ r' = 3)) ∧ cond b ut uf = false) ∨
+        (((r = 2 ∧ r' = 0) ∨ (r = 3 ∧ r' = 5)) ∧ cond b uf ut = false)))
+
+instance (uf ut b : Bool) (r : Fin 6) (b' : Bool) (r' : Fin 6) :
+    Decidable (ChosenCompAdj uf ut b r b' r') := by
+  unfold ChosenCompAdj; infer_instance
+
+/-- A chosen rung, from the two rung numbers. -/
+theorem chosenAdj_rung {j : Fin es.length} (c : Bool) {s t : Fin 6} (hst : s.1 + 1 = t.1)
+    (hs : s ≠ 2) : ChosenAdj es w (covNode j c s) (covNode j c t) := by
+  have hlt : s.1 < 5 := by have := t.isLt; omega
+  have h := ChosenAdj.rung (es := es) (w := w) j c ⟨s.1, hlt⟩
+    (by simp only [ne_eq, Fin.ext_iff] at hs ⊢; exact hs)
+  rwa [show (⟨s.1, hlt⟩ : Fin 5).castSucc = s from Fin.ext rfl,
+    show (⟨s.1, hlt⟩ : Fin 5).succ = t from Fin.ext (by simpa using hst)] at h
+
+/-- **Inversion for the chosen edges**, as a flat disjunction of equations. The
+indexed family's own `cases` substitutes its indices unpredictably — sometimes
+solving for the side, sometimes not — so every use goes through this instead,
+where the equations are explicit and `covNode_inj` does the work. -/
+theorem chosenAdj_inv {u x : HCNode k es.length} (h : ChosenAdj es w u x) :
+    (∃ (j : Fin es.length) (b : Bool) (s : Fin 5), s ≠ 2 ∧
+        u = covNode j b s.castSucc ∧ x = covNode j b s.succ) ∨
+    (∃ (j : Fin es.length) (b : Bool), usedSide es w j (!b) ∧
+        u = covNode j b 2 ∧ x = covNode j b 3) ∨
+    (∃ (j : Fin es.length) (b : Bool), ¬ usedSide es w j (!b) ∧
+        u = covNode j (!b) 0 ∧ x = covNode j b 2) ∨
+    (∃ (j : Fin es.length) (b : Bool), ¬ usedSide es w j (!b) ∧
+        u = covNode j b 3 ∧ x = covNode j (!b) 5) ∨
+    (∃ a c, (a, c) ∈ chainIdx es (List.ofFn w) ∧ u = slotNode a 5 ∧ x = slotNode c 0) ∨
+    (∃ (i : Fin k) (a : Fin es.length × Bool),
+        (occ es (w i)).head? = some a ∧ u = selNode i ∧ x = slotNode a 0) ∨
+    (∃ (i : Fin k) (a : Fin es.length × Bool), (occ es (w i)).getLast? = some a ∧
+        u = slotNode a 5 ∧ x = selNode (i + 1)) := by
+  cases h with
+  | rung j b s hs => exact Or.inl ⟨j, b, s, hs, rfl, rfl⟩
+  | mid j b hu => exact Or.inr (Or.inl ⟨j, b, hu, rfl, rfl⟩)
+  | crossLow j b hu => exact Or.inr (Or.inr (Or.inl ⟨j, b, hu, rfl, rfl⟩))
+  | crossHigh j b hu => exact Or.inr (Or.inr (Or.inr (Or.inl ⟨j, b, hu, rfl, rfl⟩)))
+  | link h => exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, h, rfl, rfl⟩))))
+  | selStart i h =>
+      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨i, _, h, rfl, rfl⟩)))))
+  | selEnd i h =>
+      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨i, _, h, rfl, rfl⟩)))))
+
+/-- **Interiority for the witness graph**: away from its ports, a component
+node's chosen neighbours are named by the table. -/
+theorem chosenGraph_adj_interior {j : Fin es.length} {b : Bool} {r : Fin 6}
+    (hr0 : r ≠ 0) (hr5 : r ≠ 5) (x : HCNode k es.length) :
+    (chosenGraph es w).Adj (covNode j b r) x ↔
+      ∃ b' r', x = covNode j b' r' ∧
+        ChosenCompAdj (usedSide es w j false) (usedSide es w j true) b r b' r' := by
+  rw [chosenGraph_adj]
+  constructor
+  · rintro ⟨hne, h | h⟩
+    · rcases chosenAdj_inv h with
+        ⟨j', b', s, hs, he, hx⟩ | ⟨j', b', hu, he, hx⟩ | ⟨j', b', hu, he, hx⟩ |
+        ⟨j', b', hu, he, hx⟩ | ⟨a, c, -, he, hx⟩ | ⟨i, a, -, he, hx⟩ | ⟨i, a, -, he, hx⟩
+      · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp he
+        refine ⟨b, s.succ, hx, Or.inl ⟨rfl, Or.inl (by simp), ?_⟩⟩
+        intro hcon
+        fin_cases s <;> simp_all
+      · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp he
+        exact ⟨b, 3, hx, Or.inl ⟨rfl, Or.inl (by decide), fun _ ↦ by simpa using hu⟩⟩
+      · exact absurd (covNode_inj.mp he).2.2 hr0
+      · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp he
+        exact ⟨!b, 5, hx, Or.inr ⟨by simp, Or.inr ⟨Or.inr ⟨rfl, rfl⟩, by simpa using hu⟩⟩⟩
+      · exact absurd (covNode_inj.mp he).2.2 hr5
+      · exact absurd he (by simp)
+      · exact absurd (covNode_inj.mp he).2.2 hr5
+    · rcases chosenAdj_inv h with
+        ⟨j', b', s, hs, he, hx⟩ | ⟨j', b', hu, he, hx⟩ | ⟨j', b', hu, he, hx⟩ |
+        ⟨j', b', hu, he, hx⟩ | ⟨a, c, -, he, hx⟩ | ⟨i, a, -, he, hx⟩ | ⟨i, a, -, he, hx⟩
+      · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp hx
+        refine ⟨b, s.castSucc, he, Or.inl ⟨rfl, Or.inr (by simp), ?_⟩⟩
+        intro hcon
+        fin_cases s <;> simp_all
+      · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp hx
+        exact ⟨b, 2, he, Or.inl ⟨rfl, Or.inr (by decide), fun _ ↦ by simpa using hu⟩⟩
+      · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp hx
+        exact ⟨!b, 0, he, Or.inr ⟨by simp, Or.inr ⟨Or.inl ⟨rfl, rfl⟩, by simpa using hu⟩⟩⟩
+      · exact absurd (covNode_inj.mp hx).2.2 hr5
+      · exact absurd (covNode_inj.mp hx).2.2 hr0
+      · exact absurd (covNode_inj.mp hx).2.2 hr0
+      · exact absurd hx (by simp)
+  · rintro ⟨b', r', rfl, htab⟩
+    have hne : (covNode j b r : HCNode k es.length) ≠ covNode j b' r' := by
+      rintro heq
+      obtain ⟨-, rfl, rfl⟩ := covNode_inj.mp heq
+      rcases htab with ⟨-, hr, -⟩ | ⟨hbb, -⟩
+      · omega
+      · exact hbb rfl
+    refine ⟨hne, ?_⟩
+    rcases htab with ⟨rfl, hr, hmid⟩ | ⟨hbb, hcross⟩
+    · rcases eq_or_ne r 2 with rfl | hr2
+      · rcases hr with hr | hr
+        · have hr' : r' = 3 := Fin.ext (Eq.symm (by simpa using hr))
+          subst hr'
+          exact Or.inl (ChosenAdj.mid j b (by simpa using hmid (Or.inl ⟨rfl, rfl⟩)))
+        · exact Or.inr (chosenAdj_rung b hr (by simp [Fin.ext_iff]; omega))
+      · rcases hr with hr | hr
+        · exact Or.inl (chosenAdj_rung b hr hr2)
+        · rcases eq_or_ne r' 2 with rfl | hr2'
+          · have hr'' : r = 3 := Fin.ext (Eq.symm (by simpa using hr))
+            subst hr''
+            exact Or.inr (ChosenAdj.mid j b (by simpa using hmid (Or.inr ⟨rfl, rfl⟩)))
+          · exact Or.inr (chosenAdj_rung b hr hr2')
+    · have hb' : b' = !b := by cases b <;> cases b' <;> simp_all
+      subst hb'
+      rcases hcross with ⟨hrr, hu⟩ | ⟨hrr, hu⟩
+      · rcases hrr with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+        · refine Or.inl ?_
+          have := ChosenAdj.crossLow (es := es) (w := w) j (!b) (by simpa using hu)
+          rwa [Bool.not_not] at this
+        · refine Or.inr ?_
+          have := ChosenAdj.crossHigh (es := es) (w := w) j (!b) (by simpa using hu)
+          rwa [Bool.not_not] at this
+      · rcases hrr with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+        · exact Or.inr (ChosenAdj.crossLow j b (by simpa using hu))
+        · exact Or.inl (ChosenAdj.crossHigh j b (by simpa using hu))
+
 end Forward
 
 end Hardness
