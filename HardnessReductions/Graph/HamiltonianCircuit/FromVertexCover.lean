@@ -228,12 +228,19 @@ list isolated vertices as well). -/
 
 variable {es : List (V × V)} {vs : List V}
 
+/-- The steps of the chains: consecutive occurrences of a listed vertex. Named,
+because the backward direction reads it as a relation on slots — `(a, c)` is in
+it exactly when `c` follows `a` along some chain. -/
+def chainIdx (es : List (V × V)) (vs : List V) :
+    List ((Fin es.length × Bool) × (Fin es.length × Bool)) :=
+  vs.flatMap fun v ↦ consecPairs (occ es v)
+
 /-- The links of the chains: port `5` of each occurrence to port `0` of the
 next. A chain, not a cycle — there is no wraparound edge, and that is what makes
 a Hamiltonian circuit enter a chain at one end and leave at the other. -/
 def linkFam (k : ℕ) (es : List (V × V)) (vs : List V) :
     EdgeFamily ((Fin es.length × Bool) × (Fin es.length × Bool)) (HCNode k es.length) where
-  idx := vs.flatMap fun v ↦ consecPairs (occ es v)
+  idx := chainIdx es vs
   edge := fun ac ↦ (slotNode ac.1 5, slotNode ac.2 0)
 
 /-- The two terminal slots of a vertex's chain, each tagged with the port a
@@ -245,13 +252,25 @@ def endSlots (es : List (V × V)) (v : V) : List ((Fin es.length × Bool) × Fin
   | [] => []
   | a :: t => [(a, 0), ((a :: t).getLast (List.cons_ne_nil a t), 5)]
 
+/-- The terminal slots of all the chains, each tagged with its port. -/
+def endIdx (es : List (V × V)) (vs : List V) : List ((Fin es.length × Bool) × Fin 6) :=
+  vs.flatMap (endSlots es)
+
 /-- The selector edges: every selector to both ends of every chain. The
 attachment is deliberately complete bipartite — it is what lets the backward
 direction count chains against selectors. -/
 def selFam (k : ℕ) (es : List (V × V)) (vs : List V) :
     EdgeFamily (Fin k × ((Fin es.length × Bool) × Fin 6)) (HCNode k es.length) where
-  idx := List.finRange k ×ˢ vs.flatMap (endSlots es)
+  idx := List.finRange k ×ˢ endIdx es vs
   edge := fun iar ↦ (selNode iar.1, slotNode iar.2.1 iar.2.2)
+
+theorem mem_chainIdx {ac : (Fin es.length × Bool) × (Fin es.length × Bool)} :
+    ac ∈ chainIdx es vs ↔ ∃ v ∈ vs, ac ∈ consecPairs (occ es v) :=
+  List.mem_flatMap
+
+theorem mem_endIdx {p : (Fin es.length × Bool) × Fin 6} :
+    p ∈ endIdx es vs ↔ ∃ v ∈ vs, p ∈ endSlots es v :=
+  List.mem_flatMap
 
 theorem mem_occ_of_mem_endSlots {v : V} {p : (Fin es.length × Bool) × Fin 6}
     (h : p ∈ endSlots es v) : p.1 ∈ occ es v := by
@@ -525,7 +544,7 @@ theorem adj_hcGraph_interior {j : Fin es.length} {b : Bool} {r : Fin 6}
     obtain ⟨⟨i, a, r'⟩, hidx, h⟩ := List.mem_map.mp hmem
     have hr' : r' = 0 ∨ r' = 5 := by
       obtain ⟨-, hidx⟩ := List.mem_product.mp hidx
-      obtain ⟨v, -, hv⟩ := List.mem_flatMap.mp hidx
+      obtain ⟨v, -, hv⟩ := mem_endIdx.mp hidx
       exact port_of_mem_endSlots hv
     simp only [EdgeFamily.sym, selFam, slotNode] at h
     rcases Sym2.eq_iff.mp h with ⟨h₁, -⟩ | ⟨-, h₂⟩
@@ -622,6 +641,157 @@ theorem neighborFinset_covNode_three (k : ℕ) (es : List (V × V)) (vs : List V
     · exact ⟨b, 2, rfl, Or.inl ⟨rfl, Or.inr (by decide)⟩⟩
     · exact ⟨b, 4, rfl, Or.inl ⟨rfl, Or.inl (by decide)⟩⟩
     · exact ⟨!b, 5, rfl, Or.inr ⟨by simp, by decide⟩⟩
+
+/-! ## The port inventory
+
+The complement of interiority: at a component's two ports the chain families
+*do* reach in, and the backward direction has to know exactly what they reach
+with. Two internal neighbours — one rung, one cross — and then, from outside,
+the link to the adjacent occurrence and the selectors, each present exactly
+when the corresponding index list says so. -/
+
+theorem adj_compEdges_zero (j : Fin m) (b : Bool) (x : HCNode k m) :
+    (ofEdgeList (compEdges k m)).Adj (covNode j b 0) x ↔
+      x = covNode j b 1 ∨ x = covNode j (!b) 2 := by
+  rw [adj_compEdges_iff]
+  constructor
+  · rintro ⟨b', r', rfl, h⟩
+    revert h
+    cases b <;> cases b' <;> fin_cases r' <;> simp [CompAdj, Fin.ext_iff]
+  · rintro (rfl | rfl)
+    · exact ⟨b, 1, rfl, Or.inl ⟨rfl, Or.inl (by decide)⟩⟩
+    · exact ⟨!b, 2, rfl, Or.inr ⟨by simp, by decide⟩⟩
+
+theorem adj_compEdges_five (j : Fin m) (b : Bool) (x : HCNode k m) :
+    (ofEdgeList (compEdges k m)).Adj (covNode j b 5) x ↔
+      x = covNode j b 4 ∨ x = covNode j (!b) 3 := by
+  rw [adj_compEdges_iff]
+  constructor
+  · rintro ⟨b', r', rfl, h⟩
+    revert h
+    cases b <;> cases b' <;> fin_cases r' <;> simp [CompAdj, Fin.ext_iff]
+  · rintro (rfl | rfl)
+    · exact ⟨b, 4, rfl, Or.inl ⟨rfl, Or.inr (by decide)⟩⟩
+    · exact ⟨!b, 3, rfl, Or.inr ⟨by simp, by decide⟩⟩
+
+/-- The gadget's adjacency, split along the three lists it is concatenated
+from — the working form for a node the chain families can reach. -/
+theorem adj_hcGraph_iff (u x : HCNode k es.length) :
+    (hcGraph k es vs).Adj u x ↔ u ≠ x ∧
+      (s(u, x) ∈ edgeSyms (compEdges k es.length) ∨
+        s(u, x) ∈ edgeSyms (linkFam k es vs).list ∨
+        s(u, x) ∈ edgeSyms (selFam k es vs).list) := by
+  rw [hcGraph, adj_ofEdgeList_iff, hcEdges, edgeSyms_append, edgeSyms_append,
+    List.mem_append, List.mem_append, or_assoc]
+
+/-- A link edge at port `0` names the *predecessor* occurrence. Its other
+orientation is impossible outright: the ports `5` and `0` differ. -/
+theorem mem_edgeSyms_linkFam_zero (j : Fin es.length) (b : Bool) (x : HCNode k es.length) :
+    s(covNode j b 0, x) ∈ edgeSyms (linkFam k es vs).list ↔
+      ∃ a, (a, (j, b)) ∈ chainIdx es vs ∧ x = slotNode a 5 := by
+  rw [EdgeFamily.edgeSyms_list, List.mem_map]
+  constructor
+  · rintro ⟨⟨a, jc, bc⟩, hidx, h⟩
+    simp only [EdgeFamily.sym, linkFam, slotNode] at h
+    rcases Sym2.eq_iff.mp h with ⟨h₁, -⟩ | ⟨hx, h₂⟩
+    · exact absurd (covNode_inj.mp h₁).2.2 (by decide)
+    · obtain ⟨rfl, rfl, -⟩ := covNode_inj.mp h₂
+      exact ⟨a, hidx, hx.symm⟩
+  · rintro ⟨a, hidx, rfl⟩
+    exact ⟨(a, (j, b)), hidx, Sym2.eq_swap⟩
+
+/-- A link edge at port `5` names the *successor* occurrence. -/
+theorem mem_edgeSyms_linkFam_five (j : Fin es.length) (b : Bool) (x : HCNode k es.length) :
+    s(covNode j b 5, x) ∈ edgeSyms (linkFam k es vs).list ↔
+      ∃ c, ((j, b), c) ∈ chainIdx es vs ∧ x = slotNode c 0 := by
+  rw [EdgeFamily.edgeSyms_list, List.mem_map]
+  constructor
+  · rintro ⟨⟨⟨ja, ba⟩, c⟩, hidx, h⟩
+    simp only [EdgeFamily.sym, linkFam, slotNode] at h
+    rcases Sym2.eq_iff.mp h with ⟨h₁, hx⟩ | ⟨-, h₂⟩
+    · obtain ⟨rfl, rfl, -⟩ := covNode_inj.mp h₁
+      exact ⟨c, hidx, hx.symm⟩
+    · exact absurd (covNode_inj.mp h₂).2.2 (by decide)
+  · rintro ⟨c, hidx, rfl⟩
+    exact ⟨((j, b), c), hidx, rfl⟩
+
+/-- A selector edge at a port: present for *every* selector, and only when the
+slot is a terminal one carrying that port. -/
+theorem mem_edgeSyms_selFam_port (j : Fin es.length) (b : Bool) (r : Fin 6)
+    (x : HCNode k es.length) :
+    s(covNode j b r, x) ∈ edgeSyms (selFam k es vs).list ↔
+      ((j, b), r) ∈ endIdx es vs ∧ ∃ i : Fin k, x = selNode i := by
+  rw [EdgeFamily.edgeSyms_list, List.mem_map]
+  constructor
+  · rintro ⟨⟨i, ⟨ja, ba⟩, r'⟩, hidx, h⟩
+    simp only [EdgeFamily.sym, selFam, slotNode] at h
+    rcases Sym2.eq_iff.mp h with ⟨h₁, -⟩ | ⟨hx, h₂⟩
+    · exact absurd h₁ (by simp)
+    · obtain ⟨rfl, rfl, rfl⟩ := covNode_inj.mp h₂
+      exact ⟨(List.mem_product.mp hidx).2, i, hx.symm⟩
+  · rintro ⟨hidx, i, rfl⟩
+    exact ⟨(i, (j, b), r),
+      List.mem_product.mpr ⟨List.mem_finRange i, hidx⟩, Sym2.eq_swap⟩
+
+/-- **The port table, at port `0`.** -/
+theorem adj_hcGraph_zero (j : Fin es.length) (b : Bool) (x : HCNode k es.length) :
+    (hcGraph k es vs).Adj (covNode j b 0) x ↔
+      x = covNode j b 1 ∨ x = covNode j (!b) 2 ∨
+        (∃ a, (a, (j, b)) ∈ chainIdx es vs ∧ x = slotNode a 5) ∨
+        (((j, b), (0 : Fin 6)) ∈ endIdx es vs ∧ ∃ i : Fin k, x = selNode i) := by
+  rw [adj_hcGraph_iff, mem_edgeSyms_linkFam_zero, mem_edgeSyms_selFam_port]
+  constructor
+  · rintro ⟨hne, hc | hl | hs⟩
+    · exact ((adj_compEdges_zero j b x).mp ((adj_ofEdgeList_iff _ _ _).mpr ⟨hne, hc⟩)).imp
+        id Or.inl
+    · exact Or.inr (Or.inr (Or.inl hl))
+    · exact Or.inr (Or.inr (Or.inr hs))
+  · intro h
+    have hne : covNode j b 0 ≠ x := by
+      rintro rfl
+      rcases h with h | h | ⟨a, -, h⟩ | ⟨-, i, h⟩
+      · exact absurd (covNode_inj.mp h).2.2 (by decide)
+      · exact absurd (covNode_inj.mp h).2.2 (by decide)
+      · exact absurd (covNode_inj.mp h).2.2 (by decide)
+      · exact absurd h (by simp)
+    refine ⟨hne, ?_⟩
+    rcases h with h | h | hl | hs
+    · exact Or.inl ((adj_ofEdgeList_iff _ _ _).mp
+        ((adj_compEdges_zero j b x).mpr (Or.inl h))).2
+    · exact Or.inl ((adj_ofEdgeList_iff _ _ _).mp
+        ((adj_compEdges_zero j b x).mpr (Or.inr h))).2
+    · exact Or.inr (Or.inl hl)
+    · exact Or.inr (Or.inr hs)
+
+/-- **The port table, at port `5`.** -/
+theorem adj_hcGraph_five (j : Fin es.length) (b : Bool) (x : HCNode k es.length) :
+    (hcGraph k es vs).Adj (covNode j b 5) x ↔
+      x = covNode j b 4 ∨ x = covNode j (!b) 3 ∨
+        (∃ c, ((j, b), c) ∈ chainIdx es vs ∧ x = slotNode c 0) ∨
+        (((j, b), (5 : Fin 6)) ∈ endIdx es vs ∧ ∃ i : Fin k, x = selNode i) := by
+  rw [adj_hcGraph_iff, mem_edgeSyms_linkFam_five, mem_edgeSyms_selFam_port]
+  constructor
+  · rintro ⟨hne, hc | hl | hs⟩
+    · exact ((adj_compEdges_five j b x).mp ((adj_ofEdgeList_iff _ _ _).mpr ⟨hne, hc⟩)).imp
+        id Or.inl
+    · exact Or.inr (Or.inr (Or.inl hl))
+    · exact Or.inr (Or.inr (Or.inr hs))
+  · intro h
+    have hne : covNode j b 5 ≠ x := by
+      rintro rfl
+      rcases h with h | h | ⟨c, -, h⟩ | ⟨-, i, h⟩
+      · exact absurd (covNode_inj.mp h).2.2 (by decide)
+      · exact absurd (covNode_inj.mp h).2.2 (by decide)
+      · exact absurd (covNode_inj.mp h).2.2 (by decide)
+      · exact absurd h (by simp)
+    refine ⟨hne, ?_⟩
+    rcases h with h | h | hl | hs
+    · exact Or.inl ((adj_ofEdgeList_iff _ _ _).mp
+        ((adj_compEdges_five j b x).mpr (Or.inl h))).2
+    · exact Or.inl ((adj_ofEdgeList_iff _ _ _).mp
+        ((adj_compEdges_five j b x).mpr (Or.inr h))).2
+    · exact Or.inr (Or.inl hl)
+    · exact Or.inr (Or.inr hs)
 
 /-! ## The mode lemma
 
