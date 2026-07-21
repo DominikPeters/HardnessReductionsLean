@@ -1,3 +1,4 @@
+import HardnessReductions.Cert.Numbering
 import HardnessReductions.Graph.MaxCut.FromMaxSat2.Code
 import HardnessReductions.Graph.MaxCut.FromMaxSat2
 
@@ -18,49 +19,16 @@ required anywhere. That is why `cutThreshold`'s guard branch was put in closed
 form: measuring the constructed list would have forced exactly the list
 equality the rest of the proof avoids.
 
-What is left is the numbering. `cutNum` is injective by block-range
-disjointness plus one mixed-radix argument (`mul_add_inj`), and the source and
-target have the same cardinality, so `Equiv.ofBijective` closes it. The rest is
-three edge-family correspondences, a vertex count, and a threshold.
+What is left is the numbering: six contiguous blocks, an instance of the block
+layer (`Cert/Numbering.lean`), from which the bound, the injectivity and
+`cutEquiv` are read off. The rest is three edge-family correspondences, a
+vertex count, and a threshold.
 -/
 
 namespace Hardness
 namespace Cert
 
 open MaxCutCode
-
-/-! ## Arithmetic of the numbering -/
-
-/-- Mixed-radix uniqueness: within a block, a `(quotient, remainder)` pair is
-determined by the number it names. -/
-theorem mul_add_inj {R w j w' j' : ℕ} (hj : j < R) (hj' : j' < R)
-    (h : w * R + j = w' * R + j') : w = w' ∧ j = j' := by
-  rcases lt_trichotomy w w' with hlt | heq | hgt
-  · have hle : (w + 1) * R ≤ w' * R := Nat.mul_le_mul_right R hlt
-    rw [Nat.succ_mul] at hle
-    omega
-  · subst heq; omega
-  · have hle : (w' + 1) * R ≤ w * R := Nat.mul_le_mul_right R hgt
-    rw [Nat.succ_mul] at hle
-    omega
-
-/-- `w < m` gives `wR + R ≤ mR`: the one product fact the block arithmetic
-needs and `omega` cannot find for itself. -/
-theorem mul_succ_le_mul {w m : ℕ} (hw : w < m) (R : ℕ) : w * R + R ≤ m * R := by
-  rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right R hw
-
-theorem railN_lt {R : ℕ} (b : Bool) {j : ℕ} (hj : j < R) (m : ℕ) :
-    railN R b j < nodeCount m R := by
-  cases b <;> simp [railN, nodeCount] <;> omega
-
-theorem ladN_lt {m R : ℕ} (b : Bool) {w j : ℕ} (hw : w < m) (hj : j < R) :
-    ladN m R b w j < nodeCount m R := by
-  have := mul_succ_le_mul hw R
-  cases b <;> simp [ladN, nodeCount] <;> omega
-
-theorem litN_lt {m R : ℕ} (b : Bool) {w : ℕ} (hw : w < m) :
-    litN m R b w < nodeCount m R := by
-  cases b <;> simp [litN, nodeCount] <;> omega
 
 /-! ## The numbering -/
 
@@ -86,67 +54,49 @@ def cutNum2 (m q : ℕ) (e : CutNode m q × CutNode m q) : ℕ × ℕ :=
 @[simp] theorem cutNum_litNode (b : Bool) (w : Fin m) :
     cutNum m q (litNode b w) = litN m (3 * q + 1) b w.1 := rfl
 
-theorem cutNum_lt (v : CutNode m q) : cutNum m q v < nodeCount m (3 * q + 1) := by
-  obtain (⟨b, j⟩ | ⟨b, w, j⟩ | ⟨b, w⟩) := v
-  · exact railN_lt b j.isLt m
-  · exact ladN_lt b w.isLt j.isLt
-  · exact litN_lt b w.isLt
+/-- The block layout behind `cutNum` (`Cert/Numbering.lean`): the six blocks
+in listed order, the positive side of each pair first — which is why the digit
+is `boolRev`. The numbering keeps its arithmetic definition; the bridge lemma
+hands the bound, the injectivity and the bijection to the layer. -/
+def cutNumbering (m q : ℕ) : Numbering (CutNode m q) :=
+  (Numbering.boolRev.prod (Numbering.fin (3 * q + 1))).sum
+    ((Numbering.boolRev.prod ((Numbering.fin m).prod (Numbering.fin (3 * q + 1)))).sum
+      (Numbering.boolRev.prod (Numbering.fin m)))
 
-/-- **The numbering is injective.** Distinct blocks occupy disjoint ranges —
-which is why every bound above was stated against `nodeCount` — and within the
-two rectangular blocks the mixed-radix argument separates the rows. -/
-theorem cutNum_inj : Function.Injective (cutNum m q) := by
-  intro u v huv
-  obtain (⟨b, j⟩ | ⟨b, w, j⟩ | ⟨b, w⟩) := u <;>
-    obtain (⟨b', j'⟩ | ⟨b', w', j'⟩ | ⟨b', w'⟩) := v <;>
-    simp only [cutNum, railN, ladN, litN] at huv
-  · simp only [Sum.inl.injEq, Prod.mk.injEq, Fin.ext_iff]
-    have := j.isLt; have := j'.isLt
-    cases b <;> cases b' <;> simp_all <;> omega
-  · have := j.isLt
-    cases b <;> cases b' <;> simp_all <;> omega
-  · have := j.isLt
-    cases b <;> cases b' <;> simp_all <;> omega
-  · have := j'.isLt
-    cases b <;> cases b' <;> simp_all <;> omega
-  · have h1 := mul_succ_le_mul w.isLt (3 * q + 1)
-    have h2 := mul_succ_le_mul w'.isLt (3 * q + 1)
-    have hj := j.isLt; have hj' := j'.isLt
-    simp only [Sum.inr.injEq, Sum.inl.injEq, Prod.mk.injEq, Fin.ext_iff]
-    cases b <;> cases b' <;> simp only [Bool.false_eq_true, reduceIte, true_and] at huv ⊢
-    · exact mul_add_inj hj hj' (by omega)
-    · omega
-    · omega
-    · exact mul_add_inj hj hj' (by omega)
-  · have h1 := mul_succ_le_mul w.isLt (3 * q + 1)
-    have := j.isLt; have := w'.isLt
-    cases b <;> cases b' <;> simp_all <;> omega
-  · have := j'.isLt
-    cases b <;> cases b' <;> simp_all <;> omega
-  · have h2 := mul_succ_le_mul w'.isLt (3 * q + 1)
-    have := j'.isLt; have := w.isLt
-    cases b <;> cases b' <;> simp_all <;> omega
-  · simp only [Sum.inr.injEq, Prod.mk.injEq, Fin.ext_iff]
-    have := w.isLt; have := w'.isLt
-    cases b <;> cases b' <;> simp_all <;> omega
+theorem cutNumbering_size (m q : ℕ) :
+    (cutNumbering m q).size = nodeCount m (3 * q + 1) := by
+  simp only [cutNumbering, Numbering.sum_size, Numbering.prod_size, Numbering.boolRev_size,
+    Numbering.fin_size, nodeCount]
+  ring
+
+/-- The arithmetic is the layout. -/
+theorem cutNum_eq_num (v : CutNode m q) : cutNum m q v = (cutNumbering m q).num v := by
+  obtain (⟨b, j⟩ | ⟨b, w, j⟩ | ⟨b, w⟩) := v <;> cases b <;>
+    simp only [cutNum, railN, ladN, litN, cutNumbering, Numbering.sum_num_inl,
+      Numbering.sum_num_inr, Numbering.prod_num, Numbering.prod_size, Numbering.boolRev_num,
+      Numbering.boolRev_size, Numbering.fin_num, Numbering.fin_size, Bool.not_true,
+      Bool.not_false, Bool.toNat_true, Bool.toNat_false, Bool.false_eq_true, reduceIte] <;>
+    ring
+
+theorem cutNum_lt (v : CutNode m q) : cutNum m q v < nodeCount m (3 * q + 1) := by
+  rw [cutNum_eq_num, ← cutNumbering_size]
+  exact (cutNumbering m q).num_lt v
+
+/-- **The numbering is injective** — read off the layout. -/
+theorem cutNum_inj : Function.Injective (cutNum m q) :=
+  fun _ _ h ↦ (cutNumbering m q).num_inj (by rw [← cutNum_eq_num, ← cutNum_eq_num]; exact h)
 
 theorem cutNum2_inj : Function.Injective (cutNum2 m q) := by
   rintro ⟨a, b⟩ ⟨a', b'⟩ h
   exact Prod.ext (cutNum_inj (congrArg Prod.fst h)) (cutNum_inj (congrArg Prod.snd h))
 
-theorem card_cutNode (m q : ℕ) :
-    Fintype.card (CutNode m q) = nodeCount m (3 * q + 1) := by
-  simp [nodeCount]
-  ring
-
 /-- **The numbering is a bijection** onto the vertex positions of the concrete
 output — the equivalence `cutSize_eq_of_equiv` transports the cut along. -/
 noncomputable def cutEquiv (m q : ℕ) : CutNode m q ≃ Fin (nodeCount m (3 * q + 1)) :=
-  Equiv.ofBijective (fun v ↦ ⟨cutNum m q v, cutNum_lt v⟩)
-    ((Fintype.bijective_iff_injective_and_card _).mpr
-      ⟨fun _ _ h ↦ cutNum_inj (congrArg Fin.val h), by rw [card_cutNode, Fintype.card_fin]⟩)
+  (cutNumbering m q).equivFin.trans (finCongr (cutNumbering_size m q))
 
-@[simp] theorem cutEquiv_apply (v : CutNode m q) : (cutEquiv m q v).1 = cutNum m q v := rfl
+@[simp] theorem cutEquiv_apply (v : CutNode m q) : (cutEquiv m q v).1 = cutNum m q v :=
+  (cutNum_eq_num v).symm
 
 /-! ## The shape parameters of a concrete instance -/
 
@@ -621,7 +571,7 @@ noncomputable def cutVEquiv (x : MaxSatTy.denote) :
 
 @[simp] theorem cutVEquiv_val (x : MaxSatTy.denote) (v : CutNode (cutM x) (cutQ x)) :
     ((cutVEquiv x v : Fin (maxSat2ToCutCode.eval x).1.length) : ℕ)
-      = cutNum (cutM x) (cutQ x) v := rfl
+      = cutNum (cutM x) (cutQ x) v := (cutNum_eq_num v).symm
 
 /-- **The round trip**: adjacency of the framework graph is adjacency of the
 decoded output, across `cutVEquiv`. The edge-list equation supplies both
