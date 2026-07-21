@@ -1224,6 +1224,110 @@ theorem exists_sel_zero (hp : p.IsHamiltonianCycle) {v : V} :
       exact ih a hn' (sideUsed_of_link hp hadj.symm).1
     · exact ⟨c, List.mem_of_getElem? hn, i, hadj⟩
 
+/-! ### The cover and the count
+
+`W` is the set of vertices with a used slot. It is a cover because every
+component has a used side (the mode lemma), and it has at most `k` elements
+because each of its vertices spends two selector-incident cycle edges — one at
+each end of its chain, distinguishable by their ports — while the whole cycle
+has only `2k` of them, two at each selector.
+
+The count runs over the *pairs* `(selector, neighbour)` rather than over
+unoriented edges, and fibres that finset twice: over the selector, giving `2k`,
+and over the vertex of the port node, giving at least `2` above each member of
+`W`. Nothing about the cycle is traversed. -/
+
+/-- The vertex a node belongs to, as an `Option` so that the map is total:
+selectors belong to no vertex. -/
+def nodeVertex (es : List (V × V)) : HCNode k es.length → Option V
+  | Sum.inl _ => none
+  | Sum.inr (j, b, _) => some (endpt es (j, b))
+
+/-- **The backward direction.** A Hamiltonian circuit of the gadget yields a
+cover of the listed edges with at most `k` vertices. -/
+theorem exists_cover_of_isHamiltonianCycle {o : HCNode k es.length}
+    {p : (hcGraph k es vs).Walk o o} (hp : p.IsHamiltonianCycle) (i₀ : Fin k)
+    (hmem : ∀ c : Fin es.length × Bool, endpt es c ∈ vs) :
+    ∃ s : Finset V, s.card ≤ k ∧
+      ∀ j : Fin es.length, endpt es (j, false) ∈ s ∨ endpt es (j, true) ∈ s := by
+  classical
+  set W : Finset V := vs.toFinset.filter (fun v ↦ ∃ c ∈ occ es v, SideUsed p c) with hWdef
+  set T : Finset (Fin k × HCNode k es.length) :=
+    Finset.univ.filter (fun q ↦ p.toSubgraph.Adj (selNode q.1) q.2) with hTdef
+  -- Two at every selector, so `2k` in all.
+  have hfiber : ∀ i : Fin k, (T.filter fun q ↦ q.1 = i).card = 2 := by
+    intro i
+    have himg : (T.filter fun q ↦ q.1 = i)
+        = (Finset.univ.filter fun y ↦ p.toSubgraph.Adj (selNode i) y).image (fun y ↦ (i, y)) := by
+      ext ⟨i', y⟩
+      simp only [hTdef, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image,
+        Prod.mk.injEq]
+      constructor
+      · rintro ⟨hadj, rfl⟩
+        exact ⟨y, hadj, rfl, rfl⟩
+      · rintro ⟨y', hy', rfl, rfl⟩
+        exact ⟨hy', rfl⟩
+    rw [himg, Finset.card_image_of_injective _ (fun y y' h ↦ (Prod.mk.injEq .. ▸ h : _ ∧ _).2)]
+    have hcoe : (↑(Finset.univ.filter fun y ↦ p.toSubgraph.Adj (selNode i) y) :
+        Set (HCNode k es.length)) = p.toSubgraph.neighborSet (selNode i) := by
+      ext y
+      simp [SimpleGraph.Subgraph.mem_neighborSet]
+    rw [← Set.ncard_coe_finset, hcoe]
+    exact hp.isCycle.ncard_neighborSet_toSubgraph_eq_two (hp.mem_support _)
+  have hTcard : T.card = 2 * k := by
+    rw [Finset.card_eq_sum_card_fiberwise (fun q _ ↦ Finset.mem_univ q.1)]
+    simp only [hfiber, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul,
+      mul_comm]
+  -- Two at every vertex of `W`, one per chain end.
+  have hφ : ∀ q ∈ T, nodeVertex es q.2 ∈ insert (none : Option V) (vs.toFinset.image some) := by
+    rintro ⟨i, y | ⟨j, b, r⟩⟩ -
+    · exact Finset.mem_insert_self _ _
+    · exact Finset.mem_insert_of_mem
+        (Finset.mem_image_of_mem _ (List.mem_toFinset.mpr (hmem (j, b))))
+  have h2 : ∀ w ∈ W.image (some : V → Option V),
+      2 ≤ (T.filter fun q ↦ nodeVertex es q.2 = w).card := by
+    intro w hw
+    obtain ⟨v, hv, rfl⟩ := Finset.mem_image.mp hw
+    obtain ⟨-, c, hc, hused⟩ := Finset.mem_filter.mp hv
+    obtain ⟨n, hlt, hn⟩ := List.mem_iff_getElem.mp hc
+    have hn' : (occ es v)[n]? = some c := List.getElem?_eq_some_iff.mpr ⟨hlt, hn⟩
+    obtain ⟨d₀, hd₀, i₀', hadj₀⟩ := exists_sel_zero hp n c hn' hused
+    obtain ⟨d₅, hd₅, i₅, hadj₅⟩ := exists_sel_five hp (occ es v).length n c (by omega) hn' hused
+    have hpair : ({(i₀', slotNode d₀ 0), (i₅, slotNode d₅ 5)} :
+        Finset (Fin k × HCNode k es.length)) ⊆ T.filter fun q ↦ nodeVertex es q.2 = some v := by
+      intro q hq
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hq
+      rcases hq with rfl | rfl
+      · exact Finset.mem_filter.mpr
+          ⟨Finset.mem_filter.mpr ⟨Finset.mem_univ _, hadj₀.symm⟩, by
+            simpa [nodeVertex, slotNode, covNode] using mem_occ.mp hd₀⟩
+      · exact Finset.mem_filter.mpr
+          ⟨Finset.mem_filter.mpr ⟨Finset.mem_univ _, hadj₅.symm⟩, by
+            simpa [nodeVertex, slotNode, covNode] using mem_occ.mp hd₅⟩
+    refine le_trans (le_of_eq ?_) (Finset.card_le_card hpair)
+    exact (Finset.card_pair (by simp [slotNode, Fin.ext_iff])).symm
+  have hkey : 2 * W.card ≤ T.card := by
+    calc 2 * W.card = ∑ _w ∈ W.image (some : V → Option V), 2 := by
+          rw [Finset.sum_const, Finset.card_image_of_injective _ (Option.some_injective V),
+            smul_eq_mul, mul_comm]
+      _ ≤ ∑ w ∈ W.image (some : V → Option V),
+            (T.filter fun q ↦ nodeVertex es q.2 = w).card := Finset.sum_le_sum h2
+      _ ≤ ∑ w ∈ insert (none : Option V) (vs.toFinset.image some),
+            (T.filter fun q ↦ nodeVertex es q.2 = w).card :=
+          Finset.sum_le_sum_of_subset (fun w hw ↦ by
+            obtain ⟨v, hv, rfl⟩ := Finset.mem_image.mp hw
+            exact Finset.mem_insert_of_mem (Finset.mem_image_of_mem _
+              (Finset.mem_filter.mp hv).1))
+      _ = T.card := (Finset.card_eq_sum_card_fiberwise hφ).symm
+  refine ⟨W, by omega, fun j ↦ ?_⟩
+  obtain ⟨b, hb⟩ := exists_mid hp i₀ j
+  have hused : SideUsed p (j, !b) := by simpa [SideUsed] using hb
+  have hmemW : endpt es (j, !b) ∈ W :=
+    Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr (hmem _), (j, !b), by simp, hused⟩
+  cases b
+  · exact Or.inr (by simpa using hmemW)
+  · exact Or.inl (by simpa using hmemW)
+
 end Propagation
 
 end Hardness
