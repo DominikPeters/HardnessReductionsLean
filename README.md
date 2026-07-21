@@ -94,8 +94,8 @@ for a cost model designed to be honest (see the size discipline below).
 ## The catalog
 
 Reductions are filed under their **target** problem — each is a proof that the
-target is hard, and every reduction in the catalog is certified in the `Code`
-layer. The picture keeps one arrow per construction; fifteen
+target is hard, and every reduction in the catalog but the newest is certified
+in the `Code` layer. The picture keeps one arrow per construction; fifteen
 further edges
 exist in the library as one-line derivations — composites, and the weakening
 3SAT → SAT (an instance of `CertifiedReduction.ofRestrict`, whose width test
@@ -120,6 +120,7 @@ flowchart LR
     COL3["3-COLORABILITY"]
     CC["CLIQUE COVER"]
     SMC["SIMPLE MAX CUT"]
+    HC["HAMILTONIAN CIRCUIT"]
   end
   subgraph Sets
     SC["SET COVER"]
@@ -147,6 +148,7 @@ flowchart LR
   VC --> HS
   IS --> SP
   VC --> SS
+  VC --> HC
   SS --> PART
   SS --> KNAP
   SAT3 --> NAE3
@@ -246,6 +248,22 @@ flowchart LR
   graph back as the framework graph through that numbering. Unit weights only;
   the weighted MAX CUT [ND16] waits for a weights convention, and this entry
   will become its restriction.
+- **HAMILTONIAN CIRCUIT** ([`Graph/HamiltonianCircuit.lean`](HardnessReductions/Graph/HamiltonianCircuit.lean))
+  — hard from VERTEX COVER (Garey–Johnson's Theorem 3.4). The last of the
+  "six basic problems", and the catalog's largest single construction: a
+  twelve-node cover-testing component per edge, the components at a vertex
+  strung into a chain, and `k` selector nodes joined to both ends of every
+  chain, so that a circuit may enter exactly `k` chains
+  ([`HamiltonianCircuit/FromVertexCover.lean`](HardnessReductions/Graph/HamiltonianCircuit/FromVertexCover.lean)).
+  Both directions are *local*: the forward one never writes down a walk — it
+  exhibits the chosen edges as a relation, shows every node has exactly two of
+  them and that they connect, and hands that to the 2-factor packaging; the
+  backward one never slices the circuit into arcs — it reads each component's
+  mode off two Booleans, propagates along chains, and counts selector-incident
+  pairs. The predicate is deliberately not mathlib's `SimpleGraph.IsHamiltonian`,
+  whose one-vertex convention would leak into every gadget proof. Three
+  branches, since Garey–Johnson's `1 ≤ K ≤ |V|` is an assumption we do not get
+  to make. **The one entry whose certificate is still outstanding.**
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
   — hard from VERTEX COVER (cover the edges by vertex stars).
 - **HITTING SET** ([`Sets/HittingSet.lean`](HardnessReductions/Sets/HittingSet.lean))
@@ -275,11 +293,14 @@ flowchart LR
   — hard from SUBSET SUM (sizes and values both the given numbers, so the
   capacity bounds from above exactly what the goal bounds from below).
 
-Twenty-two problems and thirty-eight reductions, every one certified end to
+Twenty-three problems and thirty-nine reductions, all but one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
-acquires one before the next entry starts. Certified reductions compose (the
+acquires one before the next entry starts. The gap today is exactly one
+entry, VERTEX COVER → HAMILTONIAN CIRCUIT, whose annex is the next work in
+the queue; it is recorded here rather than smoothed over, because a gap that
+is not visible is a gap that persists. Certified reductions compose (the
 certificate of a composite is the composite program), and every entry carries
 its representation theorems (`<Domain>/Representation.lean`, all four
 domains): each abstract problem reduces to its concrete encoding and back, so
@@ -295,7 +316,7 @@ For every reduction in the catalog:
   thresholds exceeding the vertex count). There are no well-formedness side
   conditions and no "WLOG".
 
-For the certified reductions — today, all of them — additionally:
+For the certified reductions — today, all but one — additionally:
 
 - the instance map is a program of the `Code` language, correct with respect
   to total decoding of concrete instances, and therefore of polynomially
@@ -392,8 +413,9 @@ prioritized queue. The standing themes:
   admitted so far). An operation is eligible exactly when its output size is
   bounded by the input's bit content, and it must carry its own case of the
   blanket theorem.
-- **More catalog entries and restrictions** — HAMILTONIAN CIRCUIT next (the
-  last member of Garey–Johnson's "six basic problems" the catalog is missing),
-  each unlocking appendix descendants of its own.
+- **More catalog entries and restrictions** — with HAMILTONIAN CIRCUIT landed,
+  Garey–Johnson's "six basic problems" are all present, and its cheap
+  descendants (HAMILTONIAN PATH, TSP) come next; each unlocks appendix
+  descendants of its own.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.

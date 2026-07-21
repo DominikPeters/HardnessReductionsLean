@@ -129,6 +129,31 @@ Beyond that:
   `∃ k, P k ∧ Q` when `Q` does not mention the binder, which a relation-shaped
   edge set hits on its very first family. Precedents for the list form were
   there all along — `edgeEndsFamily`, `tripleSet`.
+- **…but a structure that is only ever a *witness* should be a relation.** The
+  rule above is about what the reduction *emits*. A structure built inside a
+  correctness proof — never emitted, never counted, never certified — owes none
+  of the obligations that make a list the right choice: no faithfulness, no
+  `Nodup`-after-symmetrization, no size charge. Making it a list anyway means
+  proving all of them for nothing. Precedent: HAMILTONIAN CIRCUIT's forward
+  direction (`chosenGraph`, `FromVertexCover.lean`), where the chosen edges are
+  an inductive `Prop` with one clause per family, symmetrized by
+  `SimpleGraph.fromRel`, and exist only to be handed to
+  `exists_isHamiltonianCycle_of_isCycles`. The design plan had specified an
+  edge list and a `countP` argument through the `EdgeFamily` kit; switching to
+  a relation deleted that work outright. Ask which side of the line a structure
+  is on *before* building it — the answer is "list" exactly when the
+  certificate will have to reproduce it.
+- **Neighbourhoods, not walks, where the target theory allows it.** When a
+  predicate has a local characterization (`IsCycles`: every node has exactly
+  two neighbours), prove the local statement and let the packaging lemma
+  produce the global object. Both directions of HAMILTONIAN CIRCUIT are local
+  in this sense — the forward one never writes a walk, the backward one never
+  slices one into arcs — and walk surgery (`takeUntil`, rotation) appears
+  nowhere in the entry. The corollary for counting: when a count would need
+  "each edge has exactly one end of such-and-such kind" before it could be
+  fibred, count *incident pairs* instead of edges, and the awkward step
+  disappears (`exists_cover_of_isHamiltonianCycle` fibres one finset of
+  `(selector, neighbour)` pairs twice, once each way).
 - **Route each family's counting obligations through `Graph/EdgeFamily.lean`.**
   Every family flattens to an index list plus one emitted edge per index
   (nested `flatMap`s become product index lists; a block with conditional
@@ -729,10 +754,38 @@ dependent proof mentions, and the fix is term mode.
   `CNF.numSat`/`gadgetClauses`/`boolCount`/`countP_cons` plus the entry's own
   `sat_singleton_iff`/`sat_pair_iff`). For `decide_congr` specifically, the
   lemma wanted is `decide_eq_decide.mpr`.
+- **Do not put `Walk.support` / `Walk.edges` in a simp set to evaluate a
+  concrete walk.** Their equation lemmas unfold through the walk's whole
+  dependent structure, and a three-step walk on `Fin 3` cost *sixty seconds* of
+  elaboration this way. Split the goal into the fields it is made of instead
+  (`isCycle_def` gives `IsTrail ∧ ≠ nil ∧ support.tail.Nodup`) and `decide`
+  each: 2 seconds. Precedent: `hamiltonianCircuit_triangleInstance`. The
+  general shape — a `simp` that has to unfold a dependent recursor is a
+  performance trap even when the data is tiny.
 - `Code.branch` yields a *Bool*-conditioned `ite`; relating it to a `Prop` `ite`
   (a closed form like `next_val`) fails `rw`'s motive check on the `Decidable`
   instance. Split with `by_cases` and close each side by
   `if_pos (decide_eq_true h)` / `if_neg`.
+
+### Eliminating an inductive family
+
+- **`cases` on an indexed family whose indices are already instantiated
+  substitutes them unpredictably.** Given `h : ChosenAdj (covNode j b r) x`,
+  `cases h` solves the index equations *per alternative*: in one clause it
+  silently eliminates the side variable in favour of `b`, in another it
+  replaces `r` by `s.castSucc`, and clauses whose indices cannot match vanish.
+  The surviving binder lists therefore differ from the constructor
+  declarations, `| clause a b c =>` patterns drift, and the errors point at the
+  wrong alternative. `rintro` on the same family fails outright with "dependent
+  elimination failed".
+- The robust form is a **flat inversion lemma**, stated once: a disjunction with
+  one explicit `∃ …, u = … ∧ x = …` per constructor, proved by `cases` on the
+  *uninstantiated* hypothesis where every alternative is `rfl, rfl`. Every use
+  site then goes through it and lets the constructor-injectivity simp lemma
+  (`covNode_inj`) do the work, with no dependent elimination anywhere.
+  Precedent: `chosenAdj_inv`, which serves the interior, both ports, and the
+  selector neighbourhoods — four use sites that were each failing differently
+  before it existed.
 
 ### `simp`, `omega`, and mathlib shapes
 

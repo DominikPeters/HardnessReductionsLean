@@ -28,32 +28,33 @@ line per problem once the domain's encoding exists.
    new domain folder, a new combinator, a new proof pattern. A tenth
    graph-to-graph subset problem teaches nothing.
 3. **Prefer unlockers.** Of Garey–Johnson's "six basic problems" (3SAT, 3DM,
-   VERTEX COVER, PARTITION, HAMILTONIAN CIRCUIT, CLIQUE), the catalog is now
-   missing only HAMILTONIAN CIRCUIT; it unlocks an appendix section of
-   descendants.
+   VERTEX COVER, PARTITION, HAMILTONIAN CIRCUIT, CLIQUE), all six are now
+   present; HAMILTONIAN CIRCUIT, the last to land, unlocks an appendix
+   section of descendants.
 4. **Engine features on demand only.** A combinator or primitive lands with
    the first certificate that needs it, never speculatively — the same
    discipline that keeps the blanket theorem's induction tractable.
 
 ## P1 — the big constructions
 
-1. **UNDIRECTED HAMILTONIAN CIRCUIT** [GT37] ← VERTEX COVER, by
-   Garey–Johnson's direct construction (Thm 3.4): a 12-vertex cover-testing
-   component per edge plus `k` selector vertices. The last of the "six basic
-   problems", and the largest single construction on this list. Deliberately
-   *not* Karp's route through DIRECTED HC: mathlib carries undirected
-   Hamiltonicity in full (`Walk.IsHamiltonianCycle`; the 2-factor theory is
-   `SimpleGraph.IsCycles`, hiding in `Matching.lean`) and directed graph
-   theory not at all. The two prerequisite graph lemmas are done
-   (`Hamiltonicity.lean`: local degree-2 forcing, 2-factor packaging), and the
-   `EdgeFamily` kit is extracted with MaxCut as its first client. Survey:
-   `materials/mathlib-notes-hamiltonian-2026-07-19.md`. Design and plan —
-   statement, gadget, the `k ≥ n₁` / `k = 0` preprocessing branches (the
-   first non-straight-line certificate), both correctness directions (local
-   counting, no walk-slicing), certificate layout, risks:
-   `materials/hc-design-2026-07-21.md`.
+1. **The HAMILTONIAN CIRCUIT certificate.** The correctness half landed
+   2026-07-21 (`Graph/HamiltonianCircuit/FromVertexCover.lean`,
+   Garey–Johnson Thm 3.4): the twelve-node cover-testing components, the
+   chains, the `k` selectors, both directions, and the three-way instance
+   map. What is outstanding is its annex — `FromVertexCover/Code.lean` (the
+   program) and `Adequacy.lean` (the `CertifiedReduction`). **This is the
+   library's only gap between the correctness catalog and the certified
+   catalog, and by the rule above it closes before the next entry starts.**
+   It is also the first *non-straight-line* certificate: the instance map
+   branches three ways, so the program needs `Code.branch` over a computed
+   comparison, and the two degenerate branches emit fixed instances. Plan and
+   layout: `materials/hc-design-2026-07-21.md` §7. Note that the
+   mathematical layer's edge list is noncomputable (it orients each edge by
+   choice); the certificate builds its own concrete list from the encoded
+   instance, as SubsetSum ← VERTEX COVER already does.
 2. **HAMILTONIAN PATH** [GT39] and **TSP** [ND22] ← HC (unit weights): both
-   cheap once (1) lands.
+   cheap once the HC entry is complete; the correctness half they build on is
+   already in place.
 3. **STEINER TREE** [ND12] ← X3C: needs edge weights and
    subtree/connectivity predicates (`SimpleGraph.Connected` exists).
 4. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
