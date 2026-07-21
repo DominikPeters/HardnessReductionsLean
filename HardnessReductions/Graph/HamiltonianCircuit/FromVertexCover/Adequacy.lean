@@ -113,5 +113,54 @@ theorem occCode_eval (p : ℕ) (es : List (ℕ × ℕ)) :
   by_cases h₁ : (es[j.1]).1 = p <;> by_cases h₂ : (es[j.1]).2 = p <;>
     simp [h₁, h₂, slotNum]
 
+/-! ## Chains and their ends -/
+
+/-- **The consecutive pairs are the consecutive pairs.** The successor lookup
+runs off the end of the list at its last position, where `listNth` returns the
+empty list — so the program builds a chain and not a cycle, which is the whole
+difference between this idiom and its cyclic cousin. -/
+theorem mem_consecCode_eval {τ : Ty} {l : List τ.denote} {p : τ.denote × τ.denote} :
+    p ∈ (consecCode τ).eval l ↔ p ∈ consecPairs l := by
+  have hL : (consecCode τ).eval l
+      = (l.zipIdx.map fun x ↦ (Code.listNth.eval (l, x.2 + 1)).map fun b ↦ (x.1, b)).flatten :=
+    rfl
+  rw [hL, ← List.flatMap_def, List.mem_flatMap, List.exists_mem_zipIdx',
+    mem_consecPairs_iff_getElem?]
+  constructor
+  · rintro ⟨i, hi, hmem⟩
+    by_cases hi1 : i + 1 < l.length
+    · rw [listNth_eval hi1] at hmem
+      simp only [List.map_cons, List.map_nil, List.mem_singleton] at hmem
+      exact ⟨i, by rw [hmem]; exact List.getElem?_eq_getElem hi,
+        by rw [hmem]; exact List.getElem?_eq_getElem hi1⟩
+    · rw [listNth_eval_of_le (Nat.le_of_not_lt hi1)] at hmem
+      simp at hmem
+  · rintro ⟨n, h1, h2⟩
+    have hn1 : n + 1 < l.length := by
+      by_contra hc
+      rw [List.getElem?_eq_none (Nat.le_of_not_lt hc)] at h2
+      simp at h2
+    refine ⟨n, by omega, ?_⟩
+    rw [listNth_eval hn1]
+    have e1 : l[n] = p.1 := by
+      rw [List.getElem?_eq_getElem (by omega)] at h1
+      exact Option.some.inj h1
+    have e2 : l[n + 1] = p.2 := by
+      rw [List.getElem?_eq_getElem hn1] at h2
+      exact Option.some.inj h2
+    simp [e1, e2]
+
+theorem endSlotsCode_eval_nil : endSlotsCode.eval ([] : List ℕ) = [] := rfl
+
+theorem endSlotsCode_eval_cons (a : ℕ) (t : List ℕ) :
+    endSlotsCode.eval (a :: t) = [(a, 0), ((a :: t).getLast (List.cons_ne_nil a t), 5)] := by
+  have hL : endSlotsCode.eval (a :: t)
+      = ((Code.listNth (τ := .nat)).eval (a :: t, 0)).map (fun s ↦ (s, 0)) ++
+          ((Code.listNth (τ := .nat)).eval (a :: t, (a :: t).length - 1)).map
+            (fun s ↦ (s, 5)) := rfl
+  rw [hL, listNth_eval (τ := .nat) (l := a :: t) (k := 0) (by simp),
+    listNth_eval (τ := .nat) (l := a :: t) (k := (a :: t).length - 1) (by simp)]
+  simp [List.getLast_eq_getElem]
+
 end Cert
 end Hardness
