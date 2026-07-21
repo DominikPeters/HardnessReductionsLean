@@ -1524,6 +1524,7 @@ theorem chosenGraph_adj {u x : HCNode k es.length} :
     (chosenGraph es w).Adj u x ↔ u ≠ x ∧ (ChosenAdj es w u x ∨ ChosenAdj es w x u) :=
   SimpleGraph.fromRel_adj ..
 
+omit [NeZero k] in
 /-- A chain of a chosen vertex is a chain of the gadget. -/
 theorem mem_chainIdx_of_ofFn (hw : ∀ i, w i ∈ vs)
     {ac : (Fin es.length × Bool) × (Fin es.length × Bool)}
