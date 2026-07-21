@@ -63,7 +63,13 @@ and proving that program correct on concrete instances
 ([`Cert/Bridge.lean`](HardnessReductions/Cert/Bridge.lean)). The polynomial
 bound then comes for free: there are no per-reduction cost proofs anywhere in
 the library, just as there are none in the literature. Certified reductions
-compose, and the certificate of a composite is the composite program.
+compose, and the certificate of a composite is the composite program. The
+recurring proof obligation of an adequacy file — realizing a gadget's tagged
+vertex or element names as positions of the emitted list — is served by a
+block-numbering layer
+([`Cert/Numbering.lean`](HardnessReductions/Cert/Numbering.lean)): a layout is
+composed from digit and block combinators, and its bound, injectivity, and
+bijection onto the positions are read off rather than re-proved.
 
 **The representation layer.** The two layers meet at concrete instances: each
 abstract problem has a concrete counterpart, defined by pulling the predicate

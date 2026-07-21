@@ -4,6 +4,7 @@ import HardnessReductions.Cycle
 import HardnessReductions.Hamiltonicity
 import HardnessReductions.Cert.Language
 import HardnessReductions.Cert.Bridge
+import HardnessReductions.Cert.Numbering
 import HardnessReductions.Logic.Sat
 import HardnessReductions.Logic.Sat.Encoding
 import HardnessReductions.Logic.MaxSat

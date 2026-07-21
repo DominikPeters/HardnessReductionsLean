@@ -388,28 +388,40 @@ needed, so prove that and nothing more.
   entirely `decodeCNF_formulaCode` — "the output *is* the mathematical formula
   relabeled" — stated as a `map` image, with no disjunction over families to
   bookkeep (`MaxSat/FromSat3/Adequacy.lean`).
-- For **structured element types** (sums/products of `Fin`, as in 3DM's
-  `Ext`/`Slot`): a **positional numbering**, the set analogue of relabelling.
-  Give the tags a mixed-radix number (`extIdx`, `slotIdx`), prove injectivity
-  only (`mulAdd_inj` is the one arithmetic fact needed), and upgrade to a
-  bijection for free with `Fintype.bijective_iff_injective_and_card` — the
-  element list has exactly as many positions as there are tags. The problem
-  then transports along the entry's renaming-invariance lemma, so the
-  mathematical layer never learns that elements are numbers.
-- For **occurrence-indexed** tag types, do *not* reach for a mixed radix.
-  `CNF.Occ` is a **sigma** of `Fin`s — clauses differ in width — so there is no
-  radix to use, and padding to the maximum width would cost surjectivity and
-  with it the free bijection. mathlib's `finSigmaFinEquiv` is already the
-  bijection wanted: take the numbering to *be* it (`occNum`), and injectivity,
-  the bound, and the count all come free from the equiv. What is left to prove
-  is one indexing lemma saying the program's list agrees with it
-  (`occPosList_getElem?_finSigma`), which is the shared `flatten_getElem?_sum_take`
-  plus `finSigmaFinEquiv_apply`. Precedent: SAT → 3-COLORABILITY.
-- A vertex/element type that is a **sum of blocks** numbers most cheaply as
-  *contiguous ranges*: one `_ge` and one `_lt` lemma per block, and then the
-  n×n injectivity case split is `omega` on every off-diagonal case and a small
-  arithmetic fact on each diagonal one. State the block bounds as standalone
-  lemmas over `ℕ`, never inline (precedent: `varN_ge`/`varN_lt`/`gadN_ge`/`gadN_lt`).
+- For **structured element types** (sums and products of `Fin`/`Bool`, as in
+  3DM's `Ext`/`Slot`): a **positional numbering**, the set analogue of
+  relabelling — and it is never hand-rolled. Compose the layout from the block
+  layer (`Cert/Numbering.lean`): `Numbering.fin`/`bool`/`boolRev` are the
+  digits, `prod` a row-major rectangle, `sum` two blocks laid end to end. The
+  bound, the injectivity, and the bijection onto the positions (`equivFin`)
+  are read off the structure, and the problem transports along the entry's
+  renaming-invariance lemma, so the mathematical layer never learns that
+  elements are numbers. Two ways to wire a numbering to its layout — choose
+  by how the annex uses it:
+  * If nothing downstream matches the numbering against program output
+    *definitionally*, define it as the layout's own `num` and state the
+    per-constructor arithmetic faces as `@[simp]` lemmas (precedent: `zNum`,
+    X3C ← 3DM; only a face whose `+`-associativity differs from the layout's
+    needs more than `rfl`).
+  * If the annex has `hval … := rfl` proofs against the program's arithmetic,
+    keep the arithmetic definition and add one bridge lemma — "the arithmetic
+    is the layout" (`extIdx_eq_num`, `cutNum_eq_num`, `hcNum_eq_num`) — from
+    which `_lt`, `_inj` and the equiv are one-liners. The bridge is a
+    constructor case split, `simp only` on the combinator faces, then `ring`
+    (`omega` cannot close it: block offsets multiply variables).
+
+  Either way, state the layout's `_size` lemma once (`simp only` on the size
+  faces, then `ring`) and `rw` with it — `simp`-unfolding the layout inside an
+  inequality also rewrites the `num` application, and the resulting atom no
+  longer matches the goal's.
+- For **occurrence-indexed** tag types, there is no radix — `CNF.Occ` is a
+  **sigma** of `Fin`s, clauses differing in width, and padding to the maximum
+  width would cost surjectivity and with it the free bijection. mathlib's
+  `finSigmaFinEquiv` is the bijection wanted: make it a block via
+  `Numbering.ofEquiv` (precedent: the OR-component block of
+  SAT → 3-COLORABILITY). What is left to prove is one indexing lemma saying
+  the program's list agrees with it (`occPosList_getElem?_finSigma`), which is
+  the shared `flatten_getElem?_sum_take` plus `finSigmaFinEquiv_apply`.
 - **A one-dimensional tag space needs no pairing function.** `Nat.pair` earns
   its keep when the tags are tuples, but `Option (Fin n)` — one global fresh
   variable plus one per clause — is separated by arithmetic alone: original
@@ -527,6 +539,17 @@ defeq: state the step as a `have` and close it with `exact List.map_flatMap`
 syntactic form you want. And prefer `refine congrArg₂ (· ++ ·) ?_ ?_` to
 `congr 1` when splitting an append of two large terms — `congr` triggers an
 expensive (here, timeout-inducing) defeq descent into them.
+
+The same friction appears when a renaming-invariance lemma leaves a goal whose
+equivs are typed at the decoded instance's coordinate types
+(`(decodeMatching3D …).W`, not `Fin (length …)`): `simp`/`rw` lemmas about the
+equiv fail to match, and so does any rewrite whose pattern you write yourself,
+because your term elaborates at the `Fin` type. The escape is to let
+unification write the term — `refine Iff.trans ?_ (iff_of_eq (congrArg
+(fun u ↦ u ∈ L) (?_ : tripIdx T = _)))` leaves an equality hole whose
+right-hand side is filled *syntactically from the goal*, and the hole then
+closes with `exact`-mode bridge lemmas at full defeq (precedent: the final
+transport of 3DM ← SAT).
 
 #### Assembling a many-way disjunction
 

@@ -79,19 +79,9 @@ line per problem once the domain's encoding exists.
 ## Engine and convenience features (each lands with its first client)
 
 Gadget-style infrastructure, sequenced against the HC batch (last revised
-2026-07-20, after the MAX 2SAT → SIMPLE MAX CUT certificate landed):
+2026-07-22, after the block-numbering layer landed in `Cert/Numbering.lean`
+with all six annex numberings migrated onto it):
 
-- **Block-numbering layer** — *extract with the next numbering client*.
-  The MAX 2SAT → SIMPLE MAX CUT annex hand-rolled it a **third** time
-  (`cutNum`, six contiguous blocks, `cutNum_inj` by block-range disjointness
-  plus one mixed-radix argument), after Colorability3 and VC-deg3. A block
-  layout is a list of (name, size) with offset arithmetic; it induces the
-  mixed-radix `≃ Fin N` once (the `cutEquiv` of that annex), serving both the
-  adequacy's numbering and the math layer's `encodeEquiv`-style bijections,
-  and the per-family "program list = abstract list mapped through the
-  numbering" lemmas read off it. Three hand-rolled instances is enough shape;
-  extract when the fourth appears (HC's selector/component numbering is a
-  candidate).
 - **`idxOfBy` and `rangeOfLen`** — *exist; nothing to build*. The
   enum–filter–`listSum` idiom for "position of a label in a dedup'd list" is
   `slotOfCode` (`Logic/Sat/Encoding.lean`), and the enum-a-constructed-list
