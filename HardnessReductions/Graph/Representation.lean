@@ -195,6 +195,29 @@ noncomputable def simpleMaxCutToConcrete : SIMPLE_MAX_CUT ⟶ᵣ Concrete.SIMPLE
 def concreteToSimpleMaxCut : Concrete.SIMPLE_MAX_CUT ⟶ᵣ SIMPLE_MAX_CUT :=
   ⟨decodeGraph, fun _ ↦ Iff.rfl⟩
 
+/-! ### The thresholdless entry
+
+HAMILTONIAN CIRCUIT states no threshold, so its representation goes through the
+same graph encoding with the threshold coordinate carrying junk. Both halves of
+that junk-tolerance are theorems here rather than readings of a definition: the
+encode direction picks `0` and the round trip does not see it, and the decode
+direction forgets whatever the concrete instance happened to carry. -/
+
+/-- Encode a thresholdless instance: the graph encoding at an arbitrary
+threshold. -/
+noncomputable def encodeGraphInstance (x : GraphInstance) : GraphTy.denote :=
+  encodeGraph (x.withThreshold 0)
+
+/-- HAMILTONIAN CIRCUIT is faithfully represented by its concrete encoding. -/
+noncomputable def hamiltonianCircuitToConcrete :
+    HAMILTONIAN_CIRCUIT ⟶ᵣ Concrete.HAMILTONIAN_CIRCUIT :=
+  ⟨encodeGraphInstance, fun x ↦ exists_isHamiltonianCycle_iff_of_equiv
+    (encodeEquiv (x.withThreshold 0)) (encodeGraph_adj (x.withThreshold 0))⟩
+
+/-- …and represents it: decoding is the identity on the problem. -/
+def concreteToHamiltonianCircuit : Concrete.HAMILTONIAN_CIRCUIT ⟶ᵣ HAMILTONIAN_CIRCUIT :=
+  ⟨fun y ↦ (decodeGraph y).forgetThreshold, fun _ ↦ Iff.rfl⟩
+
 /-! ## The loop, closed -/
 
 /-- The payoff of the representation pairs: a certified reduction between

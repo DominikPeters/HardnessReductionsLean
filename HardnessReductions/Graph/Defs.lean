@@ -50,4 +50,19 @@ structure GraphInstance : Type 1 where
 
 attribute [instance] GraphInstance.fintypeV GraphInstance.decEqV GraphInstance.decAdj
 
+/-- Forget a threshold. The concrete layer has one encoding of a graph, whose
+threshold coordinate a thresholdless problem simply ignores, so the decoder for
+`HAMILTONIAN_CIRCUIT` is `decodeGraph` composed with this. -/
+def GraphThresholdInstance.forgetThreshold (x : GraphThresholdInstance) : GraphInstance where
+  V := x.V
+  G := x.G
+
+/-- Supply a threshold. Used the other way round, to encode a thresholdless
+instance through the graph encoding; the value is junk, and the round-trip
+theorem is what says so. -/
+def GraphInstance.withThreshold (x : GraphInstance) (k : ℕ) : GraphThresholdInstance where
+  V := x.V
+  G := x.G
+  k := k
+
 end Hardness

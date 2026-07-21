@@ -7,6 +7,7 @@ import HardnessReductions.Graph.DominatingSet
 import HardnessReductions.Graph.Colorability
 import HardnessReductions.Graph.CliqueCover
 import HardnessReductions.Graph.MaxCut
+import HardnessReductions.Graph.HamiltonianCircuit
 
 /-!
 # Concrete encoding of graph instances
@@ -411,6 +412,13 @@ def GRAPH_CLIQUE_COVER : Problem GraphTy.denote :=
 /-- SIMPLE MAX CUT on concrete graph instances. -/
 def SIMPLE_MAX_CUT : Problem GraphTy.denote :=
   Hardness.SIMPLE_MAX_CUT.comap decodeGraph
+
+/-- HAMILTONIAN CIRCUIT on concrete graph instances. The problem is
+thresholdless, so the decoder is `decodeGraph` with its threshold coordinate
+forgotten — the junk-tolerance convention of the concrete layer, applied to a
+whole coordinate rather than to malformed entries. -/
+def HAMILTONIAN_CIRCUIT : Problem GraphTy.denote :=
+  Hardness.HAMILTONIAN_CIRCUIT.comap fun y ↦ (decodeGraph y).forgetThreshold
 
 /-- Unfolding of `Concrete.VERTEX_COVER_DEG3`: the degree bound on the decoded
 graph, and a cover within the threshold read off the concrete instance. -/
