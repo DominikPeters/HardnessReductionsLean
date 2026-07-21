@@ -1,4 +1,5 @@
 import HardnessReductions.Cert.Bridge
+import HardnessReductions.Cert.Numbering
 import HardnessReductions.Sets.ExactCover3.Encoding
 import HardnessReductions.Sets.ExactCover3.FromMatching3D
 import HardnessReductions.Sets.Matching3D.Encoding
@@ -131,61 +132,38 @@ example : m3dToX3cCode.eval ([], ([], ([], []))) = ([], []) := by rfl
 /-! ## The positional numbering
 
 The disjoint union `W ⊕ X ⊕ Y` is numbered by laying the three blocks end to
-end, matching the concatenation of the three element lists. Only injectivity is
-proved; the bijection then comes from the cardinality count. -/
+end, matching the concatenation of the three element lists: an instance of the
+block-numbering layer (`Cert/Numbering.lean`), which supplies the bound, the
+injectivity and the bijection. -/
 
 namespace M3dToX3cCode
 
-/-- The positional numbering of the disjoint union: block offsets. -/
-def zNum {nw nx ny : ℕ} : Fin nw ⊕ Fin nx ⊕ Fin ny → ℕ
-  | .inl w => (w : ℕ)
-  | .inr (.inl u) => nw + (u : ℕ)
-  | .inr (.inr v) => nw + nx + (v : ℕ)
+/-- The block layout of the disjoint union: the three blocks laid end to end. -/
+def zNumbering (nw nx ny : ℕ) : Numbering (Fin nw ⊕ Fin nx ⊕ Fin ny) :=
+  (Numbering.fin nw).sum ((Numbering.fin nx).sum (Numbering.fin ny))
 
-/-- Every tag numbers a position of the concatenation. -/
-theorem zNum_lt {nw nx ny : ℕ} (z : Fin nw ⊕ Fin nx ⊕ Fin ny) :
-    zNum z < nw + nx + ny := by
-  rcases z with w | u | v
-  · have h := w.isLt
-    change (w : ℕ) < _
-    omega
-  · have h := u.isLt
-    change nw + (u : ℕ) < _
-    omega
-  · have h := v.isLt
-    change nw + nx + (v : ℕ) < _
-    omega
+/-- The positional numbering of the disjoint union: the block offsets. -/
+def zNum {nw nx ny : ℕ} (z : Fin nw ⊕ Fin nx ⊕ Fin ny) : ℕ :=
+  (zNumbering nw nx ny).num z
 
-/-- The numbering is injective: the three blocks occupy disjoint ranges. -/
-theorem zNum_inj {nw nx ny : ℕ} :
-    Function.Injective (zNum : Fin nw ⊕ Fin nx ⊕ Fin ny → ℕ) := by
-  rintro (w₁ | u₁ | v₁) (w₂ | u₂ | v₂) h <;> simp only [zNum] at h
-  · exact congrArg Sum.inl (Fin.ext h)
-  · exact absurd h (by have := w₁.isLt; omega)
-  · exact absurd h (by have := w₁.isLt; omega)
-  · exact absurd h (by have := w₂.isLt; omega)
-  · exact congrArg (fun a ↦ Sum.inr (Sum.inl a)) (Fin.ext (by omega))
-  · exact absurd h (by have := u₁.isLt; omega)
-  · exact absurd h (by have := w₂.isLt; omega)
-  · exact absurd h (by have := u₂.isLt; omega)
-  · exact congrArg (fun a ↦ Sum.inr (Sum.inr a)) (Fin.ext (by omega))
+@[simp] theorem zNum_inl {nw nx ny : ℕ} (w : Fin nw) :
+    zNum (.inl w : Fin nw ⊕ Fin nx ⊕ Fin ny) = (w : ℕ) := rfl
 
-/-- The disjoint union has exactly as many tags as the concatenation has
-positions — the count that upgrades injectivity to a bijection. -/
-theorem card_sum3 (nw nx ny : ℕ) :
-    Fintype.card (Fin nw ⊕ Fin nx ⊕ Fin ny) = nw + nx + ny := by
-  rw [Fintype.card_sum, Fintype.card_sum, Fintype.card_fin, Fintype.card_fin,
-    Fintype.card_fin]
+@[simp] theorem zNum_inr_inl {nw nx ny : ℕ} (u : Fin nx) :
+    zNum (.inr (.inl u) : Fin nw ⊕ Fin nx ⊕ Fin ny) = nw + (u : ℕ) := rfl
+
+@[simp] theorem zNum_inr_inr {nw nx ny : ℕ} (v : Fin ny) :
+    zNum (.inr (.inr v) : Fin nw ⊕ Fin nx ⊕ Fin ny) = nw + nx + (v : ℕ) := by
+  change nw + (nx + (v : ℕ)) = nw + nx + (v : ℕ)
   omega
 
 /-- The numbering as a bijection. Proof-layer apparatus only:
-`Equiv.ofBijective` is noncomputable and is no part of the certified program,
+`Numbering.equivFin` is noncomputable and is no part of the certified program,
 which computes the offsets directly. -/
 noncomputable def zEquivFin (nw nx ny : ℕ) :
     (Fin nw ⊕ Fin nx ⊕ Fin ny) ≃ Fin (nw + nx + ny) :=
-  Equiv.ofBijective (fun z ↦ ⟨zNum z, zNum_lt z⟩)
-    ((Fintype.bijective_iff_injective_and_card _).mpr
-      ⟨fun _ _ h ↦ zNum_inj (congrArg Fin.val h), by rw [card_sum3, Fintype.card_fin]⟩)
+  (zNumbering nw nx ny).equivFin.trans
+    (finCongr (by simp only [zNumbering, Numbering.sum_size, Numbering.fin_size]; omega))
 
 /-- The ground-set bijection used for the transport: tags of the disjoint union
 against positions of the produced element list. -/
@@ -215,7 +193,8 @@ theorem image_tripleSet3_eq (x : Matching3DTy.denote)
   rw [tripleSet3, Finset.image_insert, Finset.image_insert, Finset.image_singleton,
     Finset.mem_insert, Finset.mem_insert, Finset.mem_singleton, mem_decodeSet3,
     shiftCode_eval, envCode_eval]
-  refine or_congr ?_ (or_congr ?_ ?_) <;> rw [Fin.ext_iff] <;> exact Iff.rfl
+  refine or_congr ?_ (or_congr ?_ ?_) <;> rw [Fin.ext_iff, groundEquiv_val] <;>
+    simp only [zNum_inl, zNum_inr_inl, zNum_inr_inr]
 
 /-- The produced set list: the shifts of exactly the in-range raw triples. -/
 theorem mem_sets_eval (x : Matching3DTy.denote) (u : ℕ × ℕ × ℕ) :
