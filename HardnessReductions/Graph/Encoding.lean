@@ -192,6 +192,21 @@ theorem adj_of_mem_goodEdges (x : GraphTy.denote) {q : ℕ × ℕ} (hq : q ∈ g
   obtain ⟨hmem, -, -, hne⟩ := goodEdges_spec x hq
   exact (decodeGraph_adj x _ _).mpr ⟨fun hh ↦ hne (congrArg Fin.val hh), Or.inl hmem⟩
 
+/-- **Adjacency of the decoded graph, from the sanitized edge list**, read in
+both orientations: the shape every gadget that copies its input's adjacencies
+asks for. -/
+theorem mem_goodEdges_or_iff (x : GraphTy.denote) (i j : Fin x.1.length) :
+    ((i.val, j.val) ∈ goodEdges.eval x ∨ (j.val, i.val) ∈ goodEdges.eval x) ↔
+      (decodeGraph x).G.Adj i j := by
+  rw [mem_goodEdges_eval, mem_goodEdges_eval, decodeGraph_adj]
+  constructor
+  · rintro (⟨hm, -, -, hne⟩ | ⟨hm, -, -, hne⟩)
+    · exact ⟨fun hc ↦ hne (congrArg Fin.val hc), Or.inl hm⟩
+    · exact ⟨fun hc ↦ hne (congrArg Fin.val hc).symm, Or.inr hm⟩
+  · rintro ⟨hne, hm | hm⟩
+    · exact Or.inl ⟨hm, i.isLt, j.isLt, fun hc ↦ hne (Fin.val_injective hc)⟩
+    · exact Or.inr ⟨hm, j.isLt, i.isLt, fun hc ↦ hne (Fin.val_injective hc).symm⟩
+
 /-- A vertex cover of the decoded graph is exactly a set of positions meeting
 every sanitized edge. -/
 theorem isVertexCover_iff_goodEdges (x : GraphTy.denote) (c : Finset (decodeGraph x).V) :

@@ -174,20 +174,6 @@ theorem lt_of_mem_goodEdges (x : GraphTy.denote) {a b : ℕ} (h : (a, b) ∈ goo
     a < x.1.length ∧ b < x.1.length :=
   ⟨(goodEdges_spec x h).2.1, (goodEdges_spec x h).2.2.1⟩
 
-/-- Adjacency of the decoded input, read off the sanitized edge list in both
-orientations. -/
-theorem mem_goodEdges_or_iff (x : GraphTy.denote) (i j : Fin x.1.length) :
-    ((i.val, j.val) ∈ goodEdges.eval x ∨ (j.val, i.val) ∈ goodEdges.eval x) ↔
-      (decodeGraph x).G.Adj i j := by
-  rw [mem_goodEdges_eval, mem_goodEdges_eval, decodeGraph_adj]
-  constructor
-  · rintro (⟨hm, -, -, hne⟩ | ⟨hm, -, -, hne⟩)
-    · exact ⟨fun hc ↦ hne (congrArg Fin.val hc), Or.inl hm⟩
-    · exact ⟨fun hc ↦ hne (congrArg Fin.val hc).symm, Or.inr hm⟩
-  · rintro ⟨hne, hm | hm⟩
-    · exact Or.inl ⟨hm, i.isLt, j.isLt, fun hc ↦ hne (Fin.val_injective hc)⟩
-    · exact Or.inr ⟨hm, j.isLt, i.isLt, fun hc ↦ hne (Fin.val_injective hc).symm⟩
-
 /-! ## The numbering
 
 The layout is one block per shape: the original vertices, then the three new

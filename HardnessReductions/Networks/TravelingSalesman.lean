@@ -55,4 +55,48 @@ theorem not_travelingSalesman_oneCityInstance : ¬ TRAVELING_SALESMAN oneCityIns
   rintro ⟨σ, hσ⟩
   simp [oneCityInstance] at hσ
 
+/-! ## Renaming invariance
+
+Every other entry's renaming-invariance lemma transports a *witness* — a walk,
+a colouring, a set — along a bijection. This one transports the *index type* of
+the witness as well: a tour is an enumeration `Fin (card V) ≃ V`, so renaming
+the cities also renames the tour's positions, along `finCongr` of
+`Fintype.card_congr`. `cast_finRotate` is what makes that second transport
+harmless — the cyclic successor commutes with a cast of the index type — and it
+is the only place in the entry where a dependent rewrite could have bitten. -/
+
+/-- The cyclic successor commutes with a cast of the index type. -/
+theorem cast_finRotate {m n : ℕ} (h : m = n) (i : Fin m) :
+    Fin.cast h (finRotate m i) = finRotate n (Fin.cast h i) := by
+  subst h
+  rfl
+
+/-- **Renaming invariance**, one direction: a bijection of cities matching the
+distances carries a tour to a tour, its enumeration reindexed along the
+induced equality of city counts. -/
+theorem travelingSalesman_of_equiv {x y : TSPInstance} (e : x.V ≃ y.V)
+    (hd : ∀ a b, x.d a b = y.d (e a) (e b)) (hB : x.B = y.B)
+    (h : TRAVELING_SALESMAN x) : TRAVELING_SALESMAN y := by
+  obtain ⟨σ, hσ⟩ := h
+  have hcard : Fintype.card x.V = Fintype.card y.V := Fintype.card_congr e
+  refine ⟨(finCongr hcard).symm.trans (σ.trans e), ?_⟩
+  have hsum := Fintype.sum_equiv (finCongr hcard)
+    (fun i ↦ x.d (σ i) (σ (finRotate _ i)))
+    (fun i ↦ y.d (((finCongr hcard).symm.trans (σ.trans e)) i)
+      (((finCongr hcard).symm.trans (σ.trans e)) (finRotate _ i))) (fun i ↦ ?_)
+  · rw [← hsum, ← hB]
+    exact hσ
+  · simp only [Equiv.trans_apply, finCongr_symm, finCongr_apply, ← cast_finRotate,
+      Fin.cast_cast, Fin.cast_eq_self]
+    rw [hd]
+
+/-- **Renaming invariance**: TRAVELING SALESMAN sees a city type only through
+its distances. -/
+theorem travelingSalesman_iff_of_equiv {x y : TSPInstance} (e : x.V ≃ y.V)
+    (hd : ∀ a b, x.d a b = y.d (e a) (e b)) (hB : x.B = y.B) :
+    TRAVELING_SALESMAN x ↔ TRAVELING_SALESMAN y :=
+  ⟨travelingSalesman_of_equiv e hd hB,
+    travelingSalesman_of_equiv e.symm
+      (fun a b ↦ by rw [hd, Equiv.apply_symm_apply, Equiv.apply_symm_apply]) hB.symm⟩
+
 end Hardness
