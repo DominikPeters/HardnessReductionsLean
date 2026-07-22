@@ -10,7 +10,7 @@ Does the graph have a path visiting every vertex exactly once?
 Hardness proof (in `HamiltonianPath/`): from HAMILTONIAN CIRCUIT
 (`FromHamiltonianCircuit.lean`, Garey–Johnson [GT39] — split the distinguished
 vertex in two and hang a pendant vertex off each half; certified in
-`FromHamiltonianCircuit/Code.lean` and `FromHamiltonianCircuit/Adequacy.lean`).
+`FromHamiltonianCircuit/Certified.lean`).
 
 ## The predicate
 

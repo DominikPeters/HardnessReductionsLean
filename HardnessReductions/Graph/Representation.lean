@@ -218,6 +218,17 @@ noncomputable def hamiltonianCircuitToConcrete :
 def concreteToHamiltonianCircuit : Concrete.HAMILTONIAN_CIRCUIT ⟶ᵣ HAMILTONIAN_CIRCUIT :=
   ⟨fun y ↦ (decodeGraph y).forgetThreshold, fun _ ↦ Iff.rfl⟩
 
+/-- HAMILTONIAN PATH is faithfully represented by its concrete encoding — the
+same thresholdless passage. -/
+noncomputable def hamiltonianPathToConcrete :
+    HAMILTONIAN_PATH ⟶ᵣ Concrete.HAMILTONIAN_PATH :=
+  ⟨encodeGraphInstance, fun x ↦ exists_isHamiltonian_iff_of_equiv
+    (encodeEquiv (x.withThreshold 0)) (encodeGraph_adj (x.withThreshold 0))⟩
+
+/-- …and represents it. -/
+def concreteToHamiltonianPath : Concrete.HAMILTONIAN_PATH ⟶ᵣ HAMILTONIAN_PATH :=
+  ⟨fun y ↦ (decodeGraph y).forgetThreshold, fun _ ↦ Iff.rfl⟩
+
 /-! ## The loop, closed -/
 
 /-- The payoff of the representation pairs: a certified reduction between

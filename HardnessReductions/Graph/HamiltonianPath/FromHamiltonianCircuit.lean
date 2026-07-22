@@ -75,6 +75,18 @@ def hpTipDup : HPVtx V := Sum.inr 2
 @[simp] theorem hpDup_ne_tipDup : (hpDup : HPVtx V) ≠ hpTipDup := by simp [hpDup, hpTipDup]
 @[simp] theorem hpTipV_ne_tipDup : (hpTipV : HPVtx V) ≠ hpTipDup := by simp [hpTipV, hpTipDup]
 
+/-- **The four shapes.** Case analysis on a gadget vertex, phrased in the named
+constructors — `rcases` alone leaves raw `Sum.inr` values that the faces below
+do not match syntactically. -/
+@[elab_as_elim]
+theorem hpVtx_cases {V : Type*} {motive : HPVtx V → Prop} (u : HPVtx V)
+    (orig : ∀ x, motive (hpOrig x)) (dup : motive hpDup) (tipV : motive hpTipV)
+    (tipDup : motive hpTipDup) : motive u := by
+  rcases u with x | r
+  · exact orig x
+  · fin_cases r
+    exacts [dup, tipV, tipDup]
+
 /-- The gadget's adjacency relation, before symmetrization: the original
 adjacencies, the duplicate joined to the neighbours of `v₀`, and one pendant at
 `v₀`, one at the duplicate. -/
