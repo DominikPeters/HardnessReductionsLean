@@ -78,7 +78,10 @@ import HardnessReductions.Graph.HamiltonianPath.FromHamiltonianCircuit
 import HardnessReductions.Graph.HamiltonianPath.FromHamiltonianCircuit.Certified
 import HardnessReductions.Networks.Defs
 import HardnessReductions.Networks.TravelingSalesman
+import HardnessReductions.Networks.Encoding
 import HardnessReductions.Networks.TravelingSalesman.FromHamiltonianCircuit
+import HardnessReductions.Networks.TravelingSalesman.FromHamiltonianCircuit.Certified
+import HardnessReductions.Networks.Representation
 import HardnessReductions.Graph.Representation
 import HardnessReductions.Sets.Defs
 import HardnessReductions.Sets.Encoding

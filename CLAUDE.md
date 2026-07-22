@@ -54,7 +54,8 @@ one before the next entry starts. The two are tracked as distinct objects in
 ## File layout (Garey–Johnson-style catalog)
 
 Files are organized as a catalog of hard problems, in domain folders mirroring
-GJ's appendix sections (`Logic/`, `Graph/`, `Sets/`, `Numbers/`). The rule:
+GJ's appendix sections (`Logic/`, `Graph/`, `Sets/`, `Numbers/`,
+`Networks/`). The rule:
 **a reduction is filed under its *target* problem** — it is a proof that the
 target is hard.
 

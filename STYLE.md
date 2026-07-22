@@ -37,6 +37,20 @@ keeps them out of the annexes.
   that problem. State it with the adjacency/membership correspondence as a
   hypothesis rather than as a bundled iso — that is the form certificates
   produce.
+- **A renaming-invariance lemma is harder when the witness is *indexed*.** If
+  the problem quantifies over a witness whose type mentions `Fin (Fintype.card
+  x.V)` — TSP's tour is an enumeration `Fin (card V) ≃ V` — then renaming the
+  elements renames the witness's *index type* as well, and the invariance
+  lemma has to transport along `finCongr (Fintype.card_congr e)`. Budget for
+  one extra lemma: whatever index operation the statement uses must be shown to
+  commute with a cast (`cast_finRotate`). Everything else in the proof is
+  `Fintype.sum_equiv` and `simp [Fin.cast_cast, Fin.cast_eq_self]`.
+- **Cyclic successors: `finRotate`, not `· + 1`.** `(1 : Fin n)` needs a
+  `NeZero n` instance, which a problem statement quantifying over
+  `Fin (Fintype.card x.V)` cannot supply — the instance's carrier may be empty.
+  `finRotate` is total in `n`, so it is the successor a *statement* can use;
+  `Cycle.lean`'s `val_finRotate` converts it to the `if`-form a certificate
+  computes, and every case split about it is then `split_ifs <;> omega`.
 - **An unbundling lemma**, whenever mathlib offers only a bundled form.
   `colorable_iff_exists_fun` turns mathlib's `Colorable` (a `Nonempty` of a
   graph hom into a complete graph) into the bare separating function that both
@@ -612,6 +626,29 @@ that the assumptions the short branches buy (`1 ≤ k < n₁`) are the ones the
 gadget's two directions actually take, and that the short branches' own
 correctness is provable — a fixed yes-instance needs the *source* to be a yes,
 which for `k ≥ n₁` is the cover of all non-isolated vertices.
+
+### Lookup tables, and making their defaults unreachable
+
+A weighted problem's concrete instance carries a *table* — an association list
+keyed by an index pair — and decoding must be total, so an absent key needs a
+default. Three rules keep the default from becoming a proof obligation
+(precedent: `weightOf` and the TSP annex).
+
+- **Emit the whole table.** A program that emits every key never consults the
+  default, so no lemma downstream ever mentions it. A full `n²` matrix is
+  quadratic, which the size model charges honestly, and it is built with the
+  `listMapEnv` + `listJoin` product that the edge gadgets already use — no new
+  primitive.
+- **Make the emitted value a function of the key.** Then "the lookup returns
+  `v`" needs only *a* membership plus "every entry under this key carries `v`",
+  and the second is free (`weightOf_eq_of_mem`). Attempting instead to prove
+  the key occurs *once* drags in an ordering-and-distinctness argument about a
+  flattened list, which is the expensive way to the same conclusion.
+- **Let the key normalize the symmetry.** Reading the key `(min i j, max i j)`
+  makes the decoded table symmetric *by construction*, which discharges an
+  instance-type field (`TSPInstance.dsymm`) with `Nat.min_comm` and no
+  well-formedness predicate — and it frees the emitter to list a pair in either
+  orientation, or both.
 
 ### Sanitizing
 

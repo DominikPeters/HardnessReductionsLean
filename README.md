@@ -129,6 +129,9 @@ flowchart LR
     HC["HAMILTONIAN CIRCUIT"]
     HP["HAMILTONIAN PATH"]
   end
+  subgraph Networks
+    TSP["TRAVELING SALESMAN"]
+  end
   subgraph Sets
     SC["SET COVER"]
     HS["HITTING SET"]
@@ -157,6 +160,7 @@ flowchart LR
   VC --> SS
   VC --> HC
   HC --> HP
+  HC --> TSP
   SS --> PART
   SS --> KNAP
   SAT3 --> NAE3
@@ -297,6 +301,25 @@ flowchart LR
   handful of edges, so the numbering is the block layout `fin n ▸ fin 3` and
   nothing else, and the adequacy proof is sixteen shape pairs, each an edge
   family of the program against an adjacency face of the gadget.
+- **TRAVELING SALESMAN** ([`Networks/TravelingSalesman.lean`](HardnessReductions/Networks/TravelingSalesman.lean))
+  — hard from HAMILTONIAN CIRCUIT (Garey–Johnson [ND22], and Karp's): distance
+  `1` along an edge of the graph, `2` across a non-edge, budget the number of
+  cities
+  ([`TravelingSalesman/FromHamiltonianCircuit.lean`](HardnessReductions/Networks/TravelingSalesman/FromHamiltonianCircuit.lean)).
+  A tour spends at least `1` per city, so it comes in on budget exactly when
+  every step it takes is an edge. The first entry of the `Networks/` domain
+  (GJ's ND section) and the library's first *weighted* problem: distances are
+  `ℕ` with symmetry carried as a field, so the entry states the symmetric
+  problem GJ states, and the concrete layer keeps that field free by decoding a
+  weight under the key `(min i j, max i j)`. The entry's real content is not
+  arithmetic but a change of representation — TSP quantifies over *orderings*
+  of the cities where HAMILTONIAN CIRCUIT quantifies over walks — and that is
+  `exists_isHamiltonianCycle_iff_exists_equiv` (`Hamiltonicity.lean`), proved
+  once: a graph on three vertices or more has a Hamiltonian cycle exactly when
+  its vertices enumerate cyclically along adjacencies. The certificate
+  ([`FromHamiltonianCircuit/Certified.lean`](HardnessReductions/Networks/TravelingSalesman/FromHamiltonianCircuit/Certified.lean))
+  emits the full `n²` distance matrix, which costs nothing in the size model
+  and means the decoder's junk default is never consulted.
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
   — hard from VERTEX COVER (cover the edges by vertex stars).
 - **HITTING SET** ([`Sets/HittingSet.lean`](HardnessReductions/Sets/HittingSet.lean))
@@ -326,13 +349,13 @@ flowchart LR
   — hard from SUBSET SUM (sizes and values both the given numbers, so the
   capacity bounds from above exactly what the goal bounds from below).
 
-Twenty-four problems and forty reductions, every one certified end to
+Twenty-five problems and forty-one reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
 acquires one before the next entry starts. Certified reductions compose (the
 certificate of a composite is the composite program), and every entry carries
-its representation theorems (`<Domain>/Representation.lean`, all four
+its representation theorems (`<Domain>/Representation.lean`, all five
 domains): each abstract problem reduces to its concrete encoding and back, so
 the certified pipeline's conclusions transfer to the abstract problems by
 composition.
@@ -445,7 +468,8 @@ prioritized queue. The standing themes:
   blanket theorem.
 - **More catalog entries and restrictions** — with HAMILTONIAN CIRCUIT landed,
   Garey–Johnson's "six basic problems" are all present, and HAMILTONIAN PATH
-  is the first of its cheap descendants; TSP comes next, and each unlocks
-  appendix descendants of its own.
+  and TRAVELING SALESMAN are its cheap descendants, the latter opening the
+  `Networks/` domain (GJ's ND section) and its weights convention for STEINER
+  TREE and the weighted MAX CUT to reuse.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.
