@@ -37,8 +37,8 @@ line per problem once the domain's encoding exists.
 
 ## P1 — the big constructions
 
-1. **HAMILTONIAN PATH** [GT39] and **TSP** [ND22] ← HC (unit weights): both
-   cheap now that the HC entry is complete, certificate included.
+1. **TSP** [ND22] ← HC (unit weights): cheap now that the HC entry is
+   complete, certificate included. (HAMILTONIAN PATH [GT39] has landed.)
 2. **STEINER TREE** [ND12] ← X3C: needs edge weights and
    subtree/connectivity predicates (`SimpleGraph.Connected` exists).
 3. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*

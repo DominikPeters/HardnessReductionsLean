@@ -73,6 +73,9 @@ import HardnessReductions.Graph.HamiltonianCircuit
 import HardnessReductions.Graph.HamiltonianCircuit.FromVertexCover
 import HardnessReductions.Graph.HamiltonianCircuit.FromVertexCover.Code
 import HardnessReductions.Graph.HamiltonianCircuit.FromVertexCover.Adequacy
+import HardnessReductions.Graph.HamiltonianPath
+import HardnessReductions.Graph.HamiltonianPath.FromHamiltonianCircuit
+import HardnessReductions.Graph.HamiltonianPath.FromHamiltonianCircuit.Certified
 import HardnessReductions.Graph.Representation
 import HardnessReductions.Sets.Defs
 import HardnessReductions.Sets.Encoding

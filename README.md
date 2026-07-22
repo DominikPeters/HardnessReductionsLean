@@ -127,6 +127,7 @@ flowchart LR
     CC["CLIQUE COVER"]
     SMC["SIMPLE MAX CUT"]
     HC["HAMILTONIAN CIRCUIT"]
+    HP["HAMILTONIAN PATH"]
   end
   subgraph Sets
     SC["SET COVER"]
@@ -155,6 +156,7 @@ flowchart LR
   IS --> SP
   VC --> SS
   VC --> HC
+  HC --> HP
   SS --> PART
   SS --> KNAP
   SAT3 --> NAE3
@@ -276,6 +278,25 @@ flowchart LR
   program never deduplicates and never counts up to `k`: the non-isolated
   vertices are the *positions* incident to a sanitized edge, and the `k`
   selectors are the positions below the threshold.
+- **HAMILTONIAN PATH** ([`Graph/HamiltonianPath.lean`](HardnessReductions/Graph/HamiltonianPath.lean))
+  — hard from HAMILTONIAN CIRCUIT (Garey–Johnson [GT39]): duplicate the
+  distinguished vertex, joining the copy to exactly the original's neighbours,
+  and hang a pendant off each half, so the graph reads
+  `pendant — v₀ — … — duplicate — pendant`
+  ([`HamiltonianPath/FromHamiltonianCircuit.lean`](HardnessReductions/Graph/HamiltonianPath/FromHamiltonianCircuit.lean)).
+  A pendant has one neighbour, so it must be an *end* of any Hamiltonian path —
+  the path-side counterpart of the degree-2 forcing the HC entry runs on — and
+  the path between the pendants, with its ends deleted and its two copies of
+  `v₀` glued, is a Hamiltonian circuit. The gluing is only sound with three
+  vertices or more: on a single edge the gadget has a Hamiltonian path while
+  the source has no circuit, so the reduction (and its program) branches, the
+  degenerate side answering with the *empty* graph — the smallest no-instance
+  of a problem whose one-vertex instance is a yes. The certificate
+  ([`FromHamiltonianCircuit/Certified.lean`](HardnessReductions/Graph/HamiltonianPath/FromHamiltonianCircuit/Certified.lean))
+  is the cheapest in the catalog: the program appends three vertices and a
+  handful of edges, so the numbering is the block layout `fin n ▸ fin 3` and
+  nothing else, and the adequacy proof is sixteen shape pairs, each an edge
+  family of the program against an adjacency face of the gadget.
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
   — hard from VERTEX COVER (cover the edges by vertex stars).
 - **HITTING SET** ([`Sets/HittingSet.lean`](HardnessReductions/Sets/HittingSet.lean))
@@ -305,7 +326,7 @@ flowchart LR
   — hard from SUBSET SUM (sizes and values both the given numbers, so the
   capacity bounds from above exactly what the goal bounds from below).
 
-Twenty-three problems and thirty-nine reductions, every one certified end to
+Twenty-four problems and forty reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
@@ -423,8 +444,8 @@ prioritized queue. The standing themes:
   bounded by the input's bit content, and it must carry its own case of the
   blanket theorem.
 - **More catalog entries and restrictions** — with HAMILTONIAN CIRCUIT landed,
-  Garey–Johnson's "six basic problems" are all present, and its cheap
-  descendants (HAMILTONIAN PATH, TSP) come next; each unlocks appendix
-  descendants of its own.
+  Garey–Johnson's "six basic problems" are all present, and HAMILTONIAN PATH
+  is the first of its cheap descendants; TSP comes next, and each unlocks
+  appendix descendants of its own.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.

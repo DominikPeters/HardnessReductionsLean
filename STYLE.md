@@ -551,6 +551,19 @@ right-hand side is filled *syntactically from the goal*, and the hole then
 closes with `exact`-mode bridge lemmas at full defeq (precedent: the final
 transport of 3DM ← SAT).
 
+
+When the numbering's faces are `rfl` — the layout-as-definition wiring, where
+`hpNum` *is* `(hpNumbering n).num` — the whole adequacy can be written in
+`exact`/`refine` terms and never rewrite at all: `(hpNum (hpOrig i), hpNum u)`
+is definitionally the pair the program emits, so each shape pair closes with
+`exact (face …).mpr (membership_lemma …)` at full defeq. This is strictly more
+robust than `simp only [num_faces]` first, and it sidesteps two simp lemmas
+that quietly fail to fire in this setting: `Equiv.apply_eq_iff_eq` on the
+numbering equiv (supply the injectivity by hand as a named lemma —
+`hpEquivDecode_ne` — and pass it as the `≠` component), and `Fintype.card_fin`
+when the `Fintype` instance arrives as a *structure field* of the decoded
+instance (`change Fintype.card (Fin n) < 3` first, then rewrite).
+
 #### Assembling a many-way disjunction
 
 A gadget's edge/membership correspondence is an iff between two disjunctions
@@ -878,6 +891,16 @@ dependent proof mentions, and the fix is term mode.
   Precedent: `chosenAdj_inv`, which serves the interior, both ports, and the
   selector neighbourhoods — four use sites that were each failing differently
   before it existed.
+
+- **A vertex type built from `Sum` and `Fin k` needs its own eliminator.** When
+  the shapes are named (`hpDup := Sum.inr 1`) and every face lemma is stated in
+  the names, `rcases u with x | r` + `fin_cases r` leaves raw `Sum.inr ⟨2, _⟩`
+  values that the faces do not match syntactically, and each case has to be
+  re-normalized by hand. Declare the four-way eliminator once,
+  `@[elab_as_elim] theorem hpVtx_cases (u) (orig … ) (dup) (tipV) (tipDup)`,
+  and `induction u using hpVtx_cases` hands back goals already phrased in the
+  names — the shape-pair case analysis of the certificate (sixteen goals) then
+  closes with the face lemmas and nothing else.
 
 ### `simp`, `omega`, and mathlib shapes
 
