@@ -1,13 +1,20 @@
 import Mathlib.Combinatorics.SimpleGraph.Hamiltonian
 import Mathlib.Combinatorics.SimpleGraph.Matching
+import HardnessReductions.Cycle
 
 /-!
-# Hamiltonian cycles: local degree-2 forcing and the 2-factor packaging
+# Hamiltonicity: the upstreamable toolkit
 
-The graph-theoretic lemmas needed for the VERTEX COVER → HAMILTONIAN CIRCUIT
-reduction (Garey–Johnson Thm 3.4), all about how a Hamiltonian cycle interacts
-with the *local* structure of a graph. None mentions reductions; all are stated
-at mathlib's own hypotheses and would be at home upstream.
+The graph-theoretic lemmas the Hamiltonicity entries need and mathlib does not
+have. What admits a lemma here is not a theme but a *status*: it mentions no
+reduction, no problem and no encoding, it is stated at mathlib's own
+hypotheses, and it would be at home upstream. (The file began as the
+local-structure lemmas of VERTEX COVER → HAMILTONIAN CIRCUIT, Garey–Johnson
+Thm 3.4; it has since taken in the path-side lemma HAMILTONIAN PATH runs on and
+the enumeration bridge TSP asks for. The status is the constant, not the
+subject.)
+
+## Local structure against global cycles
 
 Mathlib carries undirected Hamiltonicity in full
 (`Walk.IsHamiltonianCycle`) and the 2-factor theory under the name
@@ -42,6 +49,17 @@ and the two things a gadget argument needs:
   has two distinct neighbours in the path's own subgraph. This is what a
   pendant vertex is *for*: attaching one pins down where a Hamiltonian path can
   start or stop.
+
+## Changing representation
+
+* **`exists_isHamiltonianCycle_iff_exists_equiv`** — *cycles as cyclic
+  enumerations*. A graph on three vertices or more has a Hamiltonian cycle
+  exactly when its vertices can be enumerated cyclically along adjacencies.
+  Mathlib has the path-level half already (`IsHamiltonian.getVertEquiv`); what
+  is missing is the cyclic statement and, more to the point, its converse —
+  which is where the 2-factor packaging earns its keep. This is the shape a
+  problem about *orderings* of a set, as against walks in a graph, wants to be
+  handed.
 -/
 
 namespace Hardness
@@ -201,5 +219,122 @@ list counts do not see the order. -/
 @[simp] theorem isHamiltonian_reverse_iff [DecidableEq V] {a b : V} {p : G.Walk a b} :
     p.reverse.IsHamiltonian ↔ p.IsHamiltonian := by
   simp [SimpleGraph.Walk.IsHamiltonian, SimpleGraph.Walk.support_reverse]
+
+/-! ## Cycles as cyclic enumerations -/
+
+/-- **A Hamiltonian cycle is a cyclic enumeration of the vertices**, and
+conversely. Forward: `p.getVert` is injective on `[0, length - 1]` for a cycle
+and there are `Fintype.card V` of those, so it *is* a bijection, and consecutive
+values are adjacent — the wrap-around edge being the one from `getVert (n - 1)`
+to the basepoint. Backward: read the enumeration as a graph, every vertex joined
+to its two neighbours in the cyclic order; it is connected and `IsCycles` by
+construction, so the 2-factor packaging above returns a Hamiltonian cycle of it,
+and it is a subgraph of `G`.
+
+The successor is `finRotate`, which is total in `n` — `· + 1` would need a
+`NeZero` hypothesis to write down, and the problem this lemma serves (TSP's
+tours) cannot supply one. Three vertices are needed in both directions: with
+two, a single edge enumerates cyclically, crossed once each way, without being
+a cycle. -/
+theorem exists_isHamiltonianCycle_iff_exists_equiv [Fintype V] [DecidableEq V]
+    (h3 : 3 ≤ Fintype.card V) :
+    (∃ (a : V) (p : G.Walk a a), p.IsHamiltonianCycle) ↔
+      ∃ σ : Fin (Fintype.card V) ≃ V, ∀ i, G.Adj (σ i) (σ (finRotate _ i)) := by
+  constructor
+  · rintro ⟨a, p, hp⟩
+    have hlen : p.length = Fintype.card V := hp.length_eq
+    have hinj : Function.Injective (fun i : Fin (Fintype.card V) ↦ p.getVert i.val) := by
+      intro i j hij
+      exact Fin.val_injective (hp.isCycle.getVert_injOn'
+        (by simp only [Set.mem_setOf_eq]; omega) (by simp only [Set.mem_setOf_eq]; omega) hij)
+    have hbij : Function.Bijective (fun i : Fin (Fintype.card V) ↦ p.getVert i.val) :=
+      (Fintype.bijective_iff_injective_and_card _).mpr ⟨hinj, by simp⟩
+    refine ⟨Equiv.ofBijective _ hbij, fun i ↦ ?_⟩
+    change G.Adj (p.getVert i.val) (p.getVert (finRotate _ i).val)
+    rw [val_finRotate]
+    split_ifs with hlast
+    · have h1 := p.adj_getVert_succ (i := i.val) (by omega)
+      rw [show i.val + 1 = p.length from by omega, p.getVert_length] at h1
+      rw [p.getVert_zero]
+      exact h1
+    · exact p.adj_getVert_succ (by omega)
+  · rintro ⟨σ, hσ⟩
+    classical
+    have hrot : ∀ i : Fin (Fintype.card V), finRotate _ i ≠ i := by
+      intro i hc
+      have h1 := congrArg Fin.val hc
+      rw [val_finRotate] at h1
+      have hi := i.isLt
+      split_ifs at h1 <;> omega
+    have hrot2 : ∀ i : Fin (Fintype.card V), (finRotate _).symm i ≠ finRotate _ i := by
+      intro i hc
+      have h1 := congrArg (finRotate (Fintype.card V)) hc
+      rw [Equiv.apply_symm_apply] at h1
+      have h2 := congrArg Fin.val h1
+      rw [val_finRotate, val_finRotate] at h2
+      have hi := i.isLt
+      split_ifs at h2 <;> omega
+    set H : SimpleGraph V :=
+      SimpleGraph.fromRel
+        (fun u v ↦ ∃ i : Fin (Fintype.card V), u = σ i ∧ v = σ (finRotate _ i)) with hH
+    have hHG : H ≤ G := by
+      intro u v huv
+      rw [hH, fromRel_adj] at huv
+      rcases huv.2 with ⟨i, rfl, rfl⟩ | ⟨i, rfl, rfl⟩
+      · exact hσ i
+      · exact (hσ i).symm
+    have hadjH : ∀ i : Fin (Fintype.card V), H.Adj (σ i) (σ (finRotate _ i)) := by
+      intro i
+      rw [hH, fromRel_adj]
+      exact ⟨fun hc ↦ hrot i (σ.injective hc.symm), Or.inl ⟨i, rfl, rfl⟩⟩
+    have hnb : ∀ i : Fin (Fintype.card V),
+        H.neighborSet (σ i) = {σ ((finRotate _).symm i), σ (finRotate _ i)} := by
+      intro i
+      ext v
+      simp only [SimpleGraph.mem_neighborSet, Set.mem_insert_iff, Set.mem_singleton_iff]
+      constructor
+      · intro hadj
+        rw [hH, fromRel_adj] at hadj
+        rcases hadj.2 with ⟨j, hj, rfl⟩ | ⟨j, rfl, hj⟩
+        · rw [σ.injective hj]
+          exact Or.inr rfl
+        · refine Or.inl ?_
+          rw [σ.injective hj, Equiv.symm_apply_apply]
+      · rintro (rfl | rfl)
+        · have := (hadjH ((finRotate _).symm i)).symm
+          rwa [Equiv.apply_symm_apply] at this
+        · exact hadjH i
+    have hcyc : H.IsCycles := by
+      intro v _
+      obtain ⟨i, rfl⟩ : ∃ i, σ i = v := ⟨σ.symm v, σ.apply_symm_apply v⟩
+      rw [hnb i]
+      exact Set.ncard_pair fun hc ↦ hrot2 i (σ.injective hc)
+    have h0 : 0 < Fintype.card V := by omega
+    have hreach : ∀ (k : ℕ) (hk : k < Fintype.card V),
+        H.Reachable (σ ⟨0, h0⟩) (σ ⟨k, hk⟩) := by
+      intro k
+      induction k with
+      | zero => intro _; exact Reachable.refl _
+      | succ k ih =>
+        intro hk
+        have hk' : k < Fintype.card V := by omega
+        have hstep : finRotate _ (⟨k, hk'⟩ : Fin (Fintype.card V)) = ⟨k + 1, hk⟩ := by
+          apply Fin.val_injective
+          rw [val_finRotate]
+          change (if k + 1 = Fintype.card V then 0 else k + 1) = k + 1
+          exact if_neg (by omega)
+        have hstepr := (hadjH ⟨k, hk'⟩).reachable
+        rw [hstep] at hstepr
+        exact (ih hk').trans hstepr
+    haveI : Nonempty V := ⟨σ ⟨0, h0⟩⟩
+    have hconn : H.Connected := by
+      refine ⟨fun u v ↦ ?_⟩
+      have key : ∀ w : V, H.Reachable (σ ⟨0, h0⟩) w := by
+        intro w
+        obtain ⟨i, rfl⟩ : ∃ i, σ i = w := ⟨σ.symm w, σ.apply_symm_apply w⟩
+        simpa using hreach i.val i.isLt
+      exact (key u).symm.trans (key v)
+    have : Nontrivial V := Fintype.one_lt_card_iff_nontrivial.mp (by omega)
+    exact exists_isHamiltonianCycle_mono hHG (exists_isHamiltonianCycle_of_isCycles hcyc hconn)
 
 end Hardness
