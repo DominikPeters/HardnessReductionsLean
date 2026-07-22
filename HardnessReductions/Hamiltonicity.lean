@@ -35,6 +35,13 @@ and the two things a gadget argument needs:
   everywhere. This is what refutes a gadget's *subcycle trap*: a set of
   vertices carrying all of its own cycle edges, locally consistent but
   disconnected from the rest.
+
+* **`eq_end_of_ncard_neighborSet_le_one`** — *endpoint forcing*, the path-side
+  counterpart of degree-2 forcing. A vertex with a single neighbour that lies
+  on a path is one of the path's two ends, because an interior vertex of a path
+  has two distinct neighbours in the path's own subgraph. This is what a
+  pendant vertex is *for*: attaching one pins down where a Hamiltonian path can
+  start or stop.
 -/
 
 namespace Hardness
@@ -162,5 +169,37 @@ theorem forall_of_closed_toSubgraph [DecidableEq V] {a : V} {p : G.Walk a a}
       intro x y he hx hy
       exact hx (hedge y x (by rwa [Sym2.eq_swap]) hy)
     exact absurd hu (forall_mem_support_of_closed_edges p hsym ha u (hp.mem_support u))
+
+/-! ## Paths: endpoint forcing, and reversal
+
+The path-side toolkit, needed as soon as a gadget asks for a Hamiltonian *path*
+rather than a circuit. Degree-2 forcing says which edges a cycle must use;
+endpoint forcing says where a path must stop. -/
+
+/-- **Endpoint forcing.** A vertex of a path with at most one neighbour in the
+ambient graph is one of the path's two ends: an interior vertex is
+`p.getVert i` for `0 < i < p.length`, and mathlib's
+`IsPath.ncard_neighborSet_toSubgraph_internal_eq_two` gives it two distinct
+neighbours already inside the path's own subgraph. -/
+theorem eq_end_of_ncard_neighborSet_le_one [Finite V] {a b x : V} {p : G.Walk a b}
+    (hp : p.IsPath) (hx : x ∈ p.support) (h1 : (G.neighborSet x).ncard ≤ 1) :
+    x = a ∨ x = b := by
+  by_contra hcon
+  push Not at hcon
+  obtain ⟨i, hgv, hi⟩ := SimpleGraph.Walk.mem_support_iff_exists_getVert.mp hx
+  have hi0 : i ≠ 0 := by rintro rfl; exact hcon.1 (by rw [← hgv, p.getVert_zero])
+  have hil : i < p.length :=
+    lt_of_le_of_ne hi (by rintro rfl; exact hcon.2 (by rw [← hgv, p.getVert_length]))
+  have h2 : (p.toSubgraph.neighborSet x).ncard = 2 := by
+    rw [← hgv]; exact hp.ncard_neighborSet_toSubgraph_internal_eq_two hi0 hil
+  have hsub : p.toSubgraph.neighborSet x ⊆ G.neighborSet x := fun _ hy ↦ p.toSubgraph.adj_sub hy
+  have := Set.ncard_le_ncard hsub (Set.toFinite _)
+  omega
+
+/-- Reversal preserves Hamiltonicity of a path: the support is reversed, and
+list counts do not see the order. -/
+@[simp] theorem isHamiltonian_reverse_iff [DecidableEq V] {a b : V} {p : G.Walk a b} :
+    p.reverse.IsHamiltonian ↔ p.IsHamiltonian := by
+  simp [SimpleGraph.Walk.IsHamiltonian, SimpleGraph.Walk.support_reverse]
 
 end Hardness
