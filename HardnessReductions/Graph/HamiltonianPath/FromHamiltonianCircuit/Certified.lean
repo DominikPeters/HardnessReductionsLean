@@ -5,8 +5,8 @@ import HardnessReductions.Graph.HamiltonianPath.FromHamiltonianCircuit
 /-!
 # The HAMILTONIAN CIRCUIT → HAMILTONIAN PATH certificate
 
-The certificate annex of `Graph/HamiltonianPath/FromHamiltonianCircuit.lean`,
-and the cheapest branching certificate in the catalog: the program keeps the
+The certificate annex of `Graph/HamiltonianPath/FromHamiltonianCircuit.lean` —
+a branching certificate that stays cheap: the program keeps the
 input's vertex list and sanitized edges and appends three vertices and a
 handful of edges.
 

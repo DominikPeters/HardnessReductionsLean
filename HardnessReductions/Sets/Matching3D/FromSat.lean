@@ -7,8 +7,8 @@ import HardnessReductions.Logic.Sat3
 /-!
 # SAT → 3-dimensional matching
 
-Garey–Johnson's three-part construction (§3.1.2), the first genuinely
-multi-part gadget in the catalog. Given a CNF formula with clause count `m`
+Garey–Johnson's three-part construction (§3.1.2), a genuinely multi-part
+gadget. Given a CNF formula with clause count `m`
 and a variable list of length `n`:
 
 * a **truth-setting** component per variable slot: a `2m`-cycle of triples

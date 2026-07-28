@@ -8,8 +8,8 @@ import HardnessReductions.Graph.EdgeList
 
 Split the vertices in two; how many edges can be made to cross?
 
-The catalog's second counting problem, after MAX 2SAT, and the first in graph
-form. Where every earlier graph entry asks for a *set* with a property — a
+A counting problem (like MAX 2SAT) in graph form. Where a subset problem
+asks for a *set* with a property — a
 clique, a cover, an independent set — this one asks for a bipartition and
 counts what it separates, so the witness is unconstrained and all the content
 sits in the number.

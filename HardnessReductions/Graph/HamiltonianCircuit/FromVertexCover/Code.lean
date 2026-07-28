@@ -6,8 +6,8 @@ import HardnessReductions.Graph.HamiltonianCircuit.FromVertexCover
 
 The certificate annex of `Graph/HamiltonianCircuit/FromVertexCover.lean`. The
 instance map of that reduction branches three ways on the threshold `k` and the
-number `n₁` of non-isolated vertices (§3 of the design), so this is the
-library's first program that is not a straight-line gadget build.
+number `n₁` of non-isolated vertices (§3 of the design), so the program is
+not a straight-line gadget build.
 
 ## Counting the non-isolated vertices
 

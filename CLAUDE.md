@@ -109,7 +109,9 @@ target is hard.
   commit messages.
 - When work lands: delete the item from `ROADMAP.md`, update `README.md`'s
   catalog and counts, and distill any new style lesson into `STYLE.md` — all in
-  the same change.
+  the same change. README entries and docstrings must be *timeless and evenly
+  weighted* — no "the catalog's first X", no essay for the entry you just
+  landed; see STYLE.md § Prose.
 - Commit discipline for multi-front batches: engine extensions first, then one
   commit per certificate, then wiring (root imports + README + docs). A
   promotion into a shared file must move the definition and all its use-sites

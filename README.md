@@ -173,9 +173,12 @@ flowchart LR
 ```
 
 - **SAT** ([`Logic/Sat.lean`](HardnessReductions/Logic/Sat.lean)) — the root
-  of the catalog.
+  of the catalog: satisfiability of CNF formulas over an explicit variable
+  list. No reduction lands here; every hardness claim below traces back to it.
 - **3SAT** ([`Logic/Sat3.lean`](HardnessReductions/Logic/Sat3.lean)) — hard
-  from SAT (clause splitting along a chain of fresh variables).
+  from SAT (clause splitting: each long clause becomes a chain of width-3
+  clauses linked by fresh chain variables; short clauses, including the empty
+  clause, are kept as they are).
 - **3SAT with clauses of length 2 or 3 and at most 3 occurrences per
   variable** ([`Logic/Sat3/BoundedOcc.lean`](HardnessReductions/Logic/Sat3/BoundedOcc.lean))
   — hard from SAT and from 3SAT (one fresh variable per occurrence,
@@ -188,163 +191,117 @@ flowchart LR
   sharpest restriction its own construction delivers.
 - **MAX 2SAT** ([`Logic/MaxSat.lean`](HardnessReductions/Logic/MaxSat.lean))
   — hard from 3SAT (ten clauses of width at most two per source clause, over
-  one fresh variable; threshold seven per clause, since a satisfied source
-  clause admits exactly seven of its ten and an unsatisfied one at most six).
-  The catalog's first *counting* predicate: every entry before it asks whether
-  a set exists, this one asks how many clauses an assignment satisfies. The
-  width bound is what makes it hard rather than easy in the other direction —
-  asking whether *all* clauses of a 2CNF are satisfiable is 2SAT.
+  one fresh variable; threshold seven per clause). A *counting* predicate —
+  the question is how many clauses an assignment satisfies — which is what
+  makes width two hard: asking whether *all* clauses of a 2CNF hold is 2SAT.
 - **CLIQUE** ([`Graph/Clique.lean`](HardnessReductions/Graph/Clique.lean)) —
-  hard from SAT, from INDEPENDENT SET, from VERTEX COVER.
+  hard from SAT (the occurrence graph: a vertex per literal occurrence,
+  adjacency between non-conflicting occurrences in distinct clauses,
+  threshold the number of clauses), from INDEPENDENT SET (complementation),
+  and from VERTEX COVER.
 - **INDEPENDENT SET** ([`Graph/IndepSet.lean`](HardnessReductions/Graph/IndepSet.lean))
-  — hard from CLIQUE, from VERTEX COVER, from SAT.
+  — hard from CLIQUE (complementation), from VERTEX COVER (a set is
+  independent iff its complement is a cover), and from SAT.
 - **VERTEX COVER** ([`Graph/VertexCover.lean`](HardnessReductions/Graph/VertexCover.lean))
-  — hard from INDEPENDENT SET, from SAT.
+  — hard from INDEPENDENT SET (the same complementation, read the other way)
+  and from SAT.
 - **VERTEX COVER on graphs of maximum degree at most three**
   ([`Graph/VertexCover/BoundedDegree.lean`](HardnessReductions/Graph/VertexCover/BoundedDegree.lean))
   — hard from 3SAT (a cyclic `T`/`F` circuit per variable, a triangle per
-  clause, one connection edge per literal). The catalog's first *structural*
-  restriction: the earlier ones constrain formulas, this one constrains
-  graphs. Stated as `≤ 3` rather than `= 3` — the construction is not cubic,
-  and degree `≤ 2` is polynomial, so this is the sharpest of the
-  `≤`-bounds.
+  clause, one connection edge per literal). Stated as `≤ 3` rather than
+  `= 3`: the construction is not cubic, and degree `≤ 2` is polynomial, so
+  this is the sharpest of the `≤`-bounds.
 - **DOMINATING SET** ([`Graph/DominatingSet.lean`](HardnessReductions/Graph/DominatingSet.lean))
-  — hard from VERTEX COVER (edge-vertex gadget).
+  — hard from VERTEX COVER (the edge-vertex gadget: one fresh vertex per
+  edge, joined to both endpoints, so every edge becomes a triangle; the
+  threshold `k + #isolated` absorbs the textbook's "WLOG no isolated
+  vertices").
 - **GRAPH K-COLORABILITY** and **GRAPH 3-COLORABILITY**
   ([`Graph/Colorability.lean`](HardnessReductions/Graph/Colorability.lean),
-  [`Graph/Colorability3/FromSat.lean`](HardnessReductions/Graph/Colorability3/FromSat.lean),
-  [`FromSat/Code.lean`](HardnessReductions/Graph/Colorability3/FromSat/Code.lean),
-  [`FromSat/Adequacy.lean`](HardnessReductions/Graph/Colorability3/FromSat/Adequacy.lean))
-  — 3-COLORABILITY is hard from SAT, and hence from 3SAT; K-COLORABILITY is
-  hard from 3-COLORABILITY by weakening (a program tests the palette size, as
-  the 3SAT → SAT weakening tests clause width). The two problems ask different
-  questions of one Garey–Johnson instance — a graph and a number, the number
-  read as the palette size — so they share `GraphThresholdInstance`, and
-  3-COLORABILITY is the `k = 3` restriction, promoted to its own entry as 3SAT
-  is. The construction is the palette gadget: a `T`/`F`/`B` triangle names the
-  three colours, a polarity pair per variable *is* the assignment, and a chain
-  of OR components per clause checks it. Unusually for this reduction it starts
-  from *unrestricted* SAT: seeding each clause's chain at a fresh vertex forced
-  to `F`'s colour makes clauses of every width — including the empty clause,
-  which completes the palette to a `K₄` — uniform, with no width restriction
-  and no case split.
+  [`Graph/Colorability3/FromSat.lean`](HardnessReductions/Graph/Colorability3/FromSat.lean))
+  — the two problems ask different questions of one Garey–Johnson instance —
+  a graph and a number, read as the palette size — so they share an instance
+  type, with 3-COLORABILITY the `k = 3` restriction, promoted to its own
+  entry as 3SAT is. 3-COLORABILITY is hard from *unrestricted* SAT (the
+  palette gadget: a `T`/`F`/`B` triangle names the colours, a polarity pair
+  per variable is the assignment, a chain of OR components per clause checks
+  it; seeding each chain at a vertex forced to `F`'s colour handles clauses
+  of every width uniformly). K-COLORABILITY is hard from 3-COLORABILITY by
+  weakening (a program tests the palette size, as the 3SAT → SAT weakening
+  tests clause width).
 - **CLIQUE COVER** ([`Graph/CliqueCover.lean`](HardnessReductions/Graph/CliqueCover.lean))
-  — hard from K-COLORABILITY (complementation), and hence from
-  3-COLORABILITY and SAT. Garey–Johnson call it PARTITION INTO CLIQUES
-  [GT15]; it is the third catalog entry asking a question of the graph-plus-
-  number instance. A clique of `Gᶜ` is an independent set of `G`, so splitting
-  `Gᶜ` into `k` cliques is colouring `G` with `k` colours. The predicate is
-  *defined* as a partition into cliques rather than as `Gᶜ.Colorable k`:
-  defining it the second way would make the reduction true by definition and
-  prove nothing.
+  — hard from K-COLORABILITY (complementation: a clique of `Gᶜ` is an
+  independent set of `G`, so splitting `Gᶜ` into `k` cliques is colouring `G`
+  with `k` colours); Garey–Johnson's PARTITION INTO CLIQUES [GT15]. The
+  predicate is *defined* as a partition into cliques rather than as
+  `Gᶜ.Colorable k` — the second definition would make the reduction true by
+  definition and prove nothing.
 - **SIMPLE MAX CUT** ([`Graph/MaxCut.lean`](HardnessReductions/Graph/MaxCut.lean))
-  — hard from MAX 2SAT (Garey–Johnson–Stockmeyer's Theorem 1.2). The counting
-  predicate in graph form: a bipartition is any `Bool`-colouring, and the
-  content is how many edges it crosses. Three moves
-  ([`MaxCut/FromMaxSat2.lean`](HardnessReductions/Graph/MaxCut/FromMaxSat2.lean)):
-  a *split* making all clauses distinct two-literal pairs — one fresh variable
-  per clause, at opposite polarities in its two half-clauses, with the empty
-  clause represented by reading the fresh variable itself, so counting
-  survives where a satisfiability reduction would just reject; a positional
-  relabeling, where injectivity is spent once; and the GJS *framework*
-  ([`MaxCut/Framework.lean`](HardnessReductions/Graph/MaxCut/Framework.lean))
-  — two rails joined completely bipartitely, a ladder of `3q + 1` disjoint
-  3-edge paths per variable, and per clause a guarded pair edge plus two rail
-  attachments. An aligned partition cuts exactly `|A₁| + 2·(satisfied pairs)`,
-  and misalignment costs a rail column or a ladder (`3q + 1` bad edges) that
-  the at most `3q` clause edges cannot repay. The certificate
-  ([`FromMaxSat2/Code.lean`](HardnessReductions/Graph/MaxCut/FromMaxSat2/Code.lean),
-  [`Adequacy.lean`](HardnessReductions/Graph/MaxCut/FromMaxSat2/Adequacy.lean))
-  numbers the vertices in six contiguous blocks — every index range built from
-  the input's own lists, never from a number — and reads the decoded output
-  graph back as the framework graph through that numbering. Unit weights only;
-  the weighted MAX CUT [ND16] waits for a weights convention, and this entry
-  will become its restriction.
+  — hard from MAX 2SAT (Garey–Johnson–Stockmeyer's Theorem 1.2: a splitting
+  pass first makes every clause a distinct two-literal pair over one fresh
+  variable per clause; then the GJS framework — two rails joined completely
+  bipartitely, a ladder of `3q + 1` disjoint 3-edge paths per variable, a
+  pair edge plus two rail attachments per clause — makes an aligned
+  bipartition cut exactly `|A₁| + 2·(satisfied pairs)`, while misalignment
+  costs more than the clause edges can repay). Unit weights only; the
+  weighted MAX CUT [ND16] waits for a weights convention, and this entry will
+  become its restriction.
 - **HAMILTONIAN CIRCUIT** ([`Graph/HamiltonianCircuit.lean`](HardnessReductions/Graph/HamiltonianCircuit.lean))
-  — hard from VERTEX COVER (Garey–Johnson's Theorem 3.4). The last of the
-  "six basic problems", and the catalog's largest single construction: a
-  twelve-node cover-testing component per edge, the components at a vertex
-  strung into a chain, and `k` selector nodes joined to both ends of every
-  chain, so that a circuit may enter exactly `k` chains
-  ([`HamiltonianCircuit/FromVertexCover.lean`](HardnessReductions/Graph/HamiltonianCircuit/FromVertexCover.lean)).
-  Both directions are *local*: the forward one never writes down a walk — it
-  exhibits the chosen edges as a relation, shows every node has exactly two of
-  them and that they connect, and hands that to the 2-factor packaging; the
-  backward one never slices the circuit into arcs — it reads each component's
-  mode off two Booleans, propagates along chains, and counts selector-incident
-  pairs. The predicate is deliberately not mathlib's `SimpleGraph.IsHamiltonian`,
-  whose one-vertex convention would leak into every gadget proof. Three
-  branches, since Garey–Johnson's `1 ≤ K ≤ |V|` is an assumption we do not get
-  to make — and three branches in the certificate too
-  ([`FromVertexCover/Code.lean`](HardnessReductions/Graph/HamiltonianCircuit/FromVertexCover/Code.lean),
-  [`Adequacy.lean`](HardnessReductions/Graph/HamiltonianCircuit/FromVertexCover/Adequacy.lean)),
-  the library's first program that is not a straight-line gadget build. The
-  program never deduplicates and never counts up to `k`: the non-isolated
-  vertices are the *positions* incident to a sanitized edge, and the `k`
-  selectors are the positions below the threshold.
+  — hard from VERTEX COVER (Garey–Johnson's Theorem 3.4: a twelve-node
+  cover-testing component per edge, the components at a vertex strung into a
+  chain, and `k` selector nodes joined to both ends of every chain, so that a
+  circuit may enter exactly `k` chains). The predicate is deliberately not
+  mathlib's `SimpleGraph.IsHamiltonian`, whose one-vertex convention would
+  leak into every gadget proof.
 - **HAMILTONIAN PATH** ([`Graph/HamiltonianPath.lean`](HardnessReductions/Graph/HamiltonianPath.lean))
-  — hard from HAMILTONIAN CIRCUIT (Garey–Johnson [GT39]): duplicate the
-  distinguished vertex, joining the copy to exactly the original's neighbours,
-  and hang a pendant off each half, so the graph reads
-  `pendant — v₀ — … — duplicate — pendant`
-  ([`HamiltonianPath/FromHamiltonianCircuit.lean`](HardnessReductions/Graph/HamiltonianPath/FromHamiltonianCircuit.lean)).
-  A pendant has one neighbour, so it must be an *end* of any Hamiltonian path —
-  the path-side counterpart of the degree-2 forcing the HC entry runs on — and
-  the path between the pendants, with its ends deleted and its two copies of
-  `v₀` glued, is a Hamiltonian circuit. The gluing is only sound with three
-  vertices or more: on a single edge the gadget has a Hamiltonian path while
-  the source has no circuit, so the reduction (and its program) branches, the
-  degenerate side answering with the *empty* graph — the smallest no-instance
-  of a problem whose one-vertex instance is a yes. The certificate
-  ([`FromHamiltonianCircuit/Certified.lean`](HardnessReductions/Graph/HamiltonianPath/FromHamiltonianCircuit/Certified.lean))
-  is the cheapest in the catalog: the program appends three vertices and a
-  handful of edges, so the numbering is the block layout `fin n ▸ fin 3` and
-  nothing else, and the adequacy proof is sixteen shape pairs, each an edge
-  family of the program against an adjacency face of the gadget.
+  — hard from HAMILTONIAN CIRCUIT (Garey–Johnson [GT39]: duplicate a
+  distinguished vertex and hang a pendant off each copy; a pendant has one
+  neighbour, so it must be an *end* of any Hamiltonian path, and the path
+  between the pendants glues back into a circuit). The gluing is sound only
+  with three or more vertices, so the reduction branches, the degenerate side
+  answering with the empty graph.
 - **TRAVELING SALESMAN** ([`Networks/TravelingSalesman.lean`](HardnessReductions/Networks/TravelingSalesman.lean))
-  — hard from HAMILTONIAN CIRCUIT (Garey–Johnson [ND22], and Karp's): distance
-  `1` along an edge of the graph, `2` across a non-edge, budget the number of
-  cities
-  ([`TravelingSalesman/FromHamiltonianCircuit.lean`](HardnessReductions/Networks/TravelingSalesman/FromHamiltonianCircuit.lean)).
-  A tour spends at least `1` per city, so it comes in on budget exactly when
-  every step it takes is an edge. The first entry of the `Networks/` domain
-  (GJ's ND section) and the library's first *weighted* problem: distances are
-  `ℕ` with symmetry carried as a field, so the entry states the symmetric
-  problem GJ states, and the concrete layer keeps that field free by decoding a
-  weight under the key `(min i j, max i j)`. The entry's real content is not
-  arithmetic but a change of representation — TSP quantifies over *orderings*
-  of the cities where HAMILTONIAN CIRCUIT quantifies over walks — and that is
-  `exists_isHamiltonianCycle_iff_exists_equiv` (`Hamiltonicity.lean`), proved
-  once: a graph on three vertices or more has a Hamiltonian cycle exactly when
-  its vertices enumerate cyclically along adjacencies. The certificate
-  ([`FromHamiltonianCircuit/Certified.lean`](HardnessReductions/Networks/TravelingSalesman/FromHamiltonianCircuit/Certified.lean))
-  emits the full `n²` distance matrix, which costs nothing in the size model
-  and means the decoder's junk default is never consulted.
+  — hard from HAMILTONIAN CIRCUIT (Garey–Johnson [ND22], and Karp's: distance
+  `1` along an edge, `2` across a non-edge, budget the number of cities, so a
+  tour comes in on budget exactly when every step is an edge). The entry
+  states the symmetric problem GJ states — distances are `ℕ` with symmetry
+  carried as a field — and its real content is a change of representation:
+  TSP quantifies over *orderings* of the cities where HAMILTONIAN CIRCUIT
+  quantifies over walks, bridged once by
+  `exists_isHamiltonianCycle_iff_exists_equiv`
+  ([`Hamiltonicity.lean`](HardnessReductions/Hamiltonicity.lean)).
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
-  — hard from VERTEX COVER (cover the edges by vertex stars).
+  — hard from VERTEX COVER (cover the edges by vertex stars: a vertex's set
+  is its incident edges, and `k` stars cover the ground set iff the `k`
+  vertices cover the graph).
 - **HITTING SET** ([`Sets/HittingSet.lean`](HardnessReductions/Sets/HittingSet.lean))
   — hard from VERTEX COVER (a vertex cover *is* a hitting set of the edge
   system). SET COVER's dual, over the same instance type: the two problem
   statements are each other's with the roles of positions and elements
   exchanged.
 - **SET PACKING** ([`Sets/SetPacking.lean`](HardnessReductions/Sets/SetPacking.lean))
-  — hard from INDEPENDENT SET and from CLIQUE. The construction is the
-  *same* vertex-star system that SET COVER uses, read the other way round: two
-  distinct vertices are non-adjacent exactly when their stars are disjoint.
-  Composed with complementation, CLIQUE → SET PACKING is Karp's original
-  reduction, whose ground elements are the non-edges.
+  — hard from INDEPENDENT SET and from CLIQUE (the *same* vertex-star system
+  that SET COVER uses, read the other way round: two distinct vertices are
+  non-adjacent exactly when their stars are disjoint). Composed with
+  complementation, CLIQUE → SET PACKING is Karp's original reduction, whose
+  ground elements are the non-edges.
 - **3-DIMENSIONAL MATCHING** ([`Sets/Matching3D.lean`](HardnessReductions/Sets/Matching3D.lean))
-  — hard from SAT and from 3SAT (Garey–Johnson's truth-setting /
-  satisfaction-testing / garbage-collection construction, the catalog's first
-  genuinely multi-part gadget).
+  — hard from SAT and from 3SAT (Garey–Johnson's three-part construction:
+  truth-setting cycles per variable whose two perfect matchings are "all
+  true" and "all false", satisfaction-testing triples per clause, and a
+  garbage-collection component absorbing the released elements).
 - **EXACT COVER BY 3-SETS** ([`Sets/ExactCover3.lean`](HardnessReductions/Sets/ExactCover3.lean))
   — hard from 3-DIMENSIONAL MATCHING, and hence from SAT and 3SAT (merge
   the three coordinate sets into a disjoint union; the sets are automatically
   3-element because the three coordinates land in three different summands).
 - **SUBSET SUM** ([`Numbers/SubsetSum.lean`](HardnessReductions/Numbers/SubsetSum.lean))
-  — hard from VERTEX COVER (Karp's base-4 digit construction).
+  — hard from VERTEX COVER (Karp's base-4 digit construction: one digit
+  position per edge plus a high vertex-counting digit; an edge has only two
+  endpoints, so no digit exceeds `3` and no carries occur).
 - **PARTITION** ([`Numbers/Partition.lean`](HardnessReductions/Numbers/Partition.lean))
-  — hard from SUBSET SUM.
+  — hard from SUBSET SUM (adjoin two padding elements, `sum + 1 − t` and
+  `t + 1`: an even split must separate them, and the side of the first one,
+  minus the padding, sums to the target).
 - **KNAPSACK** ([`Numbers/Knapsack.lean`](HardnessReductions/Numbers/Knapsack.lean))
   — hard from SUBSET SUM (sizes and values both the given numbers, so the
   capacity bounds from above exactly what the goal bounds from below).
@@ -466,10 +423,10 @@ prioritized queue. The standing themes:
   admitted so far). An operation is eligible exactly when its output size is
   bounded by the input's bit content, and it must carry its own case of the
   blanket theorem.
-- **More catalog entries and restrictions** — with HAMILTONIAN CIRCUIT landed,
-  Garey–Johnson's "six basic problems" are all present, and HAMILTONIAN PATH
-  and TRAVELING SALESMAN are its cheap descendants, the latter opening the
-  `Networks/` domain (GJ's ND section) and its weights convention for STEINER
-  TREE and the weighted MAX CUT to reuse.
+- **More catalog entries and restrictions.** Garey–Johnson's "six basic
+  problems" (3SAT, 3DM, VERTEX COVER, PARTITION, HAMILTONIAN CIRCUIT, CLIQUE)
+  are all present; the queue now favours entries that stress something new —
+  a new instance shape, domain folder, combinator, or proof pattern — with
+  STEINER TREE and the weighted problems of the `Networks/` domain next.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.

@@ -6,9 +6,9 @@ import HardnessReductions.Graph.Colorability3.FromSat.Adequacy
 /-!
 # K-Colorability → Clique cover, certified
 
-The cheapest certificate in the catalog: the instance map is complementation,
+A certificate that is almost pure reuse: the instance map is complementation,
 and `complementCode` is already in the shared graph toolkit with its decoding
-lemma proved (`decodeGraph_complementCode_G`, first written for
+lemma proved (`decodeGraph_complementCode_G`, shared with
 INDEPENDENT SET ↔ CLIQUE). Nothing about the numbering, the vertex list or the
 threshold has to be re-established — the vertex list passes through untouched,
 so both decoded graphs live on the same `Fin`, and the threshold passes through

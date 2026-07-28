@@ -190,8 +190,8 @@ gadget program the same way. -/
 example : SAT3 ⟶ᵣ NAE_SAT3 :=
   sat3ToConcrete.comp (naeCertified.toReduction.comp concreteToNae3Sat)
 
-/-- The abstract 3SAT → MAX 2SAT reduction, recovered the same way — and the
-first time the round trip has had to carry a *count* rather than the existence
+/-- The abstract 3SAT → MAX 2SAT reduction, recovered the same way — here the
+round trip carries a *count* rather than the existence
 of a witness. -/
 example : SAT3 ⟶ᵣ MAX_2SAT :=
   sat3ToConcrete.comp (sat3ToMaxSat2Certified.toReduction.comp concreteToMaxSat2)

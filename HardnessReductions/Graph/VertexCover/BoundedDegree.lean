@@ -3,8 +3,8 @@ import HardnessReductions.Graph.VertexCover
 /-!
 # VERTEX COVER on graphs of maximum degree at most three
 
-The catalog's first *structural* "hard even if": the previous restrictions
-constrained the shape of a formula, this one the shape of a graph. Garey,
+A *structural* "hard even if": the restriction constrains the shape of the
+graph, where 3SAT's constrains the shape of a formula. Garey,
 Johnson and Stockmeyer's Theorem 2.6 — the paper whose title, "Some simplified
 NP-complete graph problems", is exactly this genre.
 

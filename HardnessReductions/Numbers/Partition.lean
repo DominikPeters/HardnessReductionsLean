@@ -10,7 +10,7 @@ item is represented, and duplicates are distinct items), so selections are
 formulated as finsets of *indices*.
 
 Hardness proof (in `Partition/`): from SUBSET SUM (`FromSubsetSum.lean`,
-padding; certified in `FromSubsetSum/Certified.lean`, the first use of the
+padding; certified in `FromSubsetSum/Certified.lean`, using the
 aggregate combinator `Code.listSum`).
 -/
 

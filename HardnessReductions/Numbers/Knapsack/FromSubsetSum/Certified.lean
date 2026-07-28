@@ -11,7 +11,7 @@ and size bounds come from the generic theorem
 (`CertifiedReduction.cost_size_le`); correctness reuses the abstract lemma
 `exists_subsetSum_iff_exists_knapsack` unchanged.
 
-This is the cheapest certificate in the library, and it is worth saying why:
+The certificate is as cheap as one can be, and it is worth saying why:
 the program has no branch, because the reduction has no ill-formed case to
 guard against. Both encodings are junk-free (`Numbers/Encoding.lean`), so
 *every* concrete input is a meaningful instance, and the map is a single

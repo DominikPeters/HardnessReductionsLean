@@ -3,8 +3,8 @@ import HardnessReductions.Logic.Sat
 /-!
 # Maximum satisfiability
 
-The catalog's first *counting* predicate. Every problem before this one asks
-whether a set exists — a satisfying assignment, a clique, a cover of size `k`.
+A *counting* predicate. Where a subset problem asks whether a set exists — a
+satisfying assignment, a clique, a cover of size `k` —
 MAX SAT asks how many clauses an assignment satisfies, and whether that number
 reaches a threshold: `CNF.numSat` is a `List.countP`, and the question is an
 inequality about it.

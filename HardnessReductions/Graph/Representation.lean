@@ -9,8 +9,8 @@ certificate layer. Each concrete problem is *defined* as the pullback of its
 bundled problem along `decodeGraph`, so a certified reduction is, on its face,
 a statement about decoded instances only; that the concrete problem faithfully
 *represents* the bundled one — that no instance is lost, and none invented —
-was until now a reading of the decoder, not a theorem. This file makes it a
-theorem, once per problem of the domain:
+would otherwise be a reading of the decoder, not a theorem. This file makes it
+a theorem, once per problem of the domain:
 
 * `encodeGraph` maps a bundled instance to concrete data by numbering its
   vertices (`Fintype.equivFin`), listing its adjacencies as index pairs, and
