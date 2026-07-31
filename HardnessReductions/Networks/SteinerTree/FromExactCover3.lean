@@ -91,12 +91,12 @@ theorem stnRel_inv {u v : StnVtx I} (h : stnRel I u v) :
 /-- The root meets every available 3-set. -/
 theorem stnGraph_adj_root_set (t : X3CTriple I) :
     (stnGraph I).Adj none (some (Sum.inr t)) :=
-  stnGraph_adj.mpr ⟨fun h ↦ Option.noConfusion h, Or.inl trivial⟩
+  stnGraph_adj.mpr ⟨by simp, Or.inl trivial⟩
 
 /-- A 3-set meets each of its elements. -/
 theorem stnGraph_adj_set_elem {t : X3CTriple I} {z : I.Z} (hz : z ∈ (t : Finset I.Z)) :
     (stnGraph I).Adj (some (Sum.inr t)) (some (Sum.inl z)) :=
-  stnGraph_adj.mpr ⟨fun h ↦ Sum.noConfusion (Option.some.inj h), Or.inl hz⟩
+  stnGraph_adj.mpr ⟨by simp, Or.inl hz⟩
 
 /-- **An element vertex's neighbours are 3-sets containing it.** This is the
 only structural fact the reflection direction needs about the gadget. -/
@@ -104,10 +104,14 @@ theorem stnGraph_adj_elem_inv {z : I.Z} {v : StnVtx I}
     (h : (stnGraph I).Adj (some (Sum.inl z)) v) :
     ∃ t : X3CTriple I, v = some (Sum.inr t) ∧ z ∈ (t : Finset I.Z) := by
   rcases stnGraph_adj.mp h with ⟨-, hr | hr⟩
-  · rcases stnRel_inv hr with ⟨-, hc, -⟩ | ⟨-, -, -, hc, -⟩ <;> exact absurd hc (by simp)
-  · rcases stnRel_inv hr with ⟨-, -, hc⟩ | ⟨t, w, hw, hv, hc⟩
-    · exact absurd hc (by simp)
-    · exact ⟨t, hv, by rwa [(Sum.inl.inj (Option.some.inj hc) : w = z)] at hw⟩
+  · rcases stnRel_inv hr with ⟨s, h1, h2⟩ | ⟨s, y, hy, h1, h2⟩
+    · exact absurd h1 (by simp)
+    · exact absurd h1 (by simp)
+  · rcases stnRel_inv hr with ⟨s, h1, h2⟩ | ⟨s, y, hy, h1, h2⟩
+    · exact absurd h2 (by simp)
+    · refine ⟨s, h1, ?_⟩
+      have hzy : z = y := by simpa using h2
+      rwa [hzy]
 
 /-- The required vertices: the root and every ground element. -/
 def stnRequired (I : ExactCover3Instance) : Finset (StnVtx I) :=
@@ -149,7 +153,7 @@ theorem card_stnSpan (E : Finset I.Z) (K : Finset (X3CTriple I)) :
     refine Finset.disjoint_left.mpr fun v hv hv' ↦ ?_
     obtain ⟨z, -, rfl⟩ := Finset.mem_image.mp hv
     obtain ⟨t, -, ht⟩ := Finset.mem_image.mp hv'
-    exact Sum.noConfusion (Option.some.inj ht)
+    simp at ht
   have hnone : (none : StnVtx I) ∉ (E.image fun z ↦ (some (Sum.inl z) : StnVtx I)) ∪
       (K.image fun t ↦ (some (Sum.inr t) : StnVtx I)) := by
     simp [Finset.mem_union, Finset.mem_image]
@@ -192,28 +196,32 @@ theorem steinerTree_steinerInstance_of_exactCover3 (I : ExactCover3Instance)
     rcases mem_stnSpan.mp hu with rfl | ⟨z, -, rfl⟩ | ⟨t, ht, rfl⟩
     · rfl
     · obtain ⟨S, hSC, hzS⟩ := hCex.exists_mem z
-      have htK : (⟨S, hCsub hSC, hCcard S hSC⟩ : X3CTriple I) ∈ K :=
-        Finset.mem_filter.mpr ⟨Finset.mem_univ _, hSC⟩
-      have htW : (some (Sum.inr ⟨S, hCsub hSC, hCcard S hSC⟩) : StnVtx I) ∈ W :=
-        mem_stnSpan.mpr (Or.inr (Or.inr ⟨_, htK, rfl⟩))
-      refine SimpleGraph.Adj.reachable (b := ⟨_, htW⟩) ?_ |>.trans
-        (SimpleGraph.Adj.reachable (b := ⟨none, hnoneW⟩) ?_)
-      · exact (stnGraph_adj_set_elem (t := ⟨S, hCsub hSC, hCcard S hSC⟩) hzS).symm
-      · exact (stnGraph_adj_root_set _).symm
+      set t : X3CTriple I := ⟨S, hCsub hSC, hCcard S hSC⟩ with htdef
+      have htK : t ∈ K := Finset.mem_filter.mpr ⟨Finset.mem_univ _, hSC⟩
+      have htW : (some (Sum.inr t) : StnVtx I) ∈ W :=
+        mem_stnSpan.mpr (Or.inr (Or.inr ⟨t, htK, rfl⟩))
+      have h1 : H.Adj ⟨some (Sum.inl z), hu⟩ ⟨some (Sum.inr t), htW⟩ :=
+        (stnGraph_adj_set_elem (t := t) hzS).symm
+      have h2 : H.Adj (⟨some (Sum.inr t), htW⟩ : {v // v ∈ W}) ⟨none, hnoneW⟩ :=
+        (stnGraph_adj_root_set t).symm
+      exact h1.reachable.trans h2.reachable
     · exact SimpleGraph.Adj.reachable (stnGraph_adj_root_set t).symm
+  have hne : Nonempty {v // v ∈ W} := ⟨⟨none, hnoneW⟩⟩
   have hconn : H.Connected :=
-    ⟨fun u v ↦ (hroot u).trans (hroot v).symm, ⟨⟨none, hnoneW⟩⟩⟩
+    (SimpleGraph.connected_iff H).mpr ⟨fun u v ↦ (hroot u).trans (hroot v).symm, hne⟩
   obtain ⟨T, hTle, hTtree⟩ := hconn.exists_isTree_le
   refine ⟨W, T, ?_, fun u v huv ↦ hTle huv, hTtree, ?_⟩
   · intro v hv
     rcases mem_stnRequired.mp hv with rfl | ⟨z, rfl⟩
     · exact hnoneW
     · exact mem_stnSpan.mpr (Or.inr (Or.inl ⟨z, Finset.mem_univ _, rfl⟩))
-  · have := subtreeWeight_of_weight_one (x := steinerInstance I) hTtree fun _ _ ↦ rfl
+  · have hwe := subtreeWeight_of_weight_one (x := steinerInstance I) hTtree fun _ _ ↦ rfl
     have hB : (steinerInstance I).B = 4 * K.card := by
       rw [show (steinerInstance I).B = 4 * (Fintype.card I.Z / 3) from rfl, ← hsum, hKcard]
       omega
-    omega
+    -- term mode: the two spellings of the subtree's carrier are defeq but not
+    -- syntactic, and `omega` sees two atoms (`STYLE.md`, "Instance mismatches")
+    exact Nat.le_of_eq ((Nat.succ_injective (hwe.trans hWcard)).trans hB.symm)
 
 /-- **From a subtree to a cover**: the 3-sets the subtree spans cover the
 ground set, and the budget leaves room for no more than `|Z| / 3` of them. -/
@@ -237,7 +245,7 @@ theorem exactCover3_of_steinerTree_steinerInstance (I : ExactCover3Instance)
     obtain ⟨p⟩ := hTtree.connected.preconnected
       (⟨some (Sum.inl z), helemW z⟩ : {v // v ∈ W}) ⟨none, hnoneW⟩
     have hnil : ¬ p.Nil :=
-      SimpleGraph.Walk.not_nil_of_ne fun hc ↦ Option.noConfusion (congrArg Subtype.val hc)
+      SimpleGraph.Walk.not_nil_of_ne fun hc ↦ by simpa using congrArg Subtype.val hc
     obtain ⟨t, hteq, hzt⟩ := stnGraph_adj_elem_inv (hTG _ _ (p.adj_snd hnil))
     exact ⟨t, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hteq ▸ p.snd.2⟩, hzt⟩
   -- so `W` spans the root, every element and every set of `K`
