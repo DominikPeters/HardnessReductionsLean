@@ -130,6 +130,23 @@ def bpCapacity : Code BinPackingTy .nat := .comp .snd .fst
 /-- The number of bins of a concrete BIN PACKING instance. -/
 def bpBins : Code BinPackingTy .nat := .comp .snd .snd
 
+/-- The item sizes of a concrete *unary* BIN PACKING instance. -/
+def bpuSizes : Code BinPackingUnaryTy (.list Ty.unary) := .fst
+
+/-- The bin capacity of a concrete unary BIN PACKING instance. -/
+def bpuCapacity : Code BinPackingUnaryTy Ty.unary := .comp .snd .fst
+
+/-- The number of bins of a concrete unary BIN PACKING instance. -/
+def bpuBins : Code BinPackingUnaryTy Ty.unary := .comp .snd .snd
+
+@[simp] theorem bpuSizes_eval (y : BinPackingUnaryTy.denote) : bpuSizes.eval y = y.1 := rfl
+
+@[simp] theorem bpuCapacity_eval (y : BinPackingUnaryTy.denote) :
+    bpuCapacity.eval y = y.2.1 := rfl
+
+@[simp] theorem bpuBins_eval (y : BinPackingUnaryTy.denote) :
+    bpuBins.eval y = y.2.2 := rfl
+
 namespace Concrete
 
 /-- SUBSET SUM on concrete instances. -/

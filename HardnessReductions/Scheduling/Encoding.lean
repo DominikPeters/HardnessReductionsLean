@@ -1,5 +1,7 @@
 import HardnessReductions.Cert.Bridge
 import HardnessReductions.Scheduling.MultiprocessorScheduling
+import HardnessReductions.Scheduling.Sequencing
+import HardnessReductions.Numbers.Unary.Code
 
 /-!
 # Concrete encoding of scheduling instances
@@ -41,11 +43,41 @@ def mpProcs : Code MultiprocessorTy .nat := .comp .snd .fst
 /-- The deadline of a concrete scheduling instance. -/
 def mpDeadline : Code MultiprocessorTy .nat := .comp .snd .snd
 
+/-! ## Sequencing instances
+
+A concrete SEQUENCING instance is a list of `(length, (release, deadline))`
+triples — one list of triples rather than three parallel lists, which is what
+keeps the decoding junk-free (`Scheduling/Defs.lean`). The unary avatar carries
+the same shape with every number a numeral, and is what the strong-hardness
+chain targets. -/
+
+/-- Concrete SEQUENCING instances. -/
+abbrev SequencingTy : Ty := .list (.pair .nat (.pair .nat .nat))
+
+/-- Decode a concrete SEQUENCING instance: a plain repackaging. -/
+def decodeSequencing (x : SequencingTy.denote) : SequencingInstance := ⟨x⟩
+
+/-- Concrete *unary* SEQUENCING instances. -/
+abbrev SequencingUnaryTy : Ty := .list (.pair Ty.unary (.pair Ty.unary Ty.unary))
+
+/-- Decode a concrete unary SEQUENCING instance: every number is read off as a
+length. -/
+def decodeSequencingUnary (x : SequencingUnaryTy.denote) : SequencingInstance :=
+  ⟨x.map fun t ↦ (unaryVal t.1, unaryVal t.2.1, unaryVal t.2.2)⟩
+
 namespace Concrete
 
 /-- MULTIPROCESSOR SCHEDULING on concrete instances. -/
 def MULTIPROCESSOR_SCHEDULING : Problem MultiprocessorTy.denote :=
   Hardness.MULTIPROCESSOR_SCHEDULING.comap decodeMultiprocessor
+
+/-- SEQUENCING WITH RELEASE TIMES AND DEADLINES on concrete instances. -/
+def SEQUENCING : Problem SequencingTy.denote :=
+  Hardness.SEQUENCING.comap decodeSequencing
+
+/-- SEQUENCING on concrete *unary* instances — the strong-hardness target. -/
+def SEQUENCING_UNARY : Problem SequencingUnaryTy.denote :=
+  Hardness.SEQUENCING.comap decodeSequencingUnary
 
 end Concrete
 
