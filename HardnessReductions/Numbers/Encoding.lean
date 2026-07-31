@@ -1,7 +1,9 @@
 import HardnessReductions.Cert.Language
 import HardnessReductions.Numbers.SubsetSum
 import HardnessReductions.Numbers.Partition
+import HardnessReductions.Numbers.Partition4
 import HardnessReductions.Numbers.Knapsack
+import HardnessReductions.Numbers.Unary.Code
 
 /-!
 # Concrete encoding of number-problem instances
@@ -23,9 +25,16 @@ explicit lists represent every item, duplicates included.
 namespace Hardness
 namespace Cert
 
-/-- Concrete SUBSET SUM instances: `(nums, target)`. Junk-free: every value
-of this type is a meaningful instance. -/
+/-- Concrete number-target instances: `(nums, target)`. Junk-free: every
+value of this type is a meaningful instance. Shared by SUBSET SUM and
+4-PARTITION, as the bundled `NumberTargetInstance` is. -/
 abbrev NumberTargetTy : Ty := .pair (.list .nat) .nat
+
+/-- Concrete *unary* number-target instances: the numbers and the target all
+unary-encoded (`Numbers/Unary.lean`). The avatar the strong-hardness chain
+certifies against: `Ty.size` charges a list by its length, so a reduction
+into this type is polynomial in the *values* of the numbers it emits. -/
+abbrev NumberTargetUnaryTy : Ty := .pair (.list Ty.unary) Ty.unary
 
 /-- Decode a concrete SUBSET SUM instance. Total, and junk-free: a plain
 repackaging. -/
@@ -48,6 +57,13 @@ abbrev KnapsackTy : Ty := .pair (.pair (.list (.pair .nat .nat)) .nat) .nat
 /-- Decode a concrete KNAPSACK instance. Total, and junk-free: a plain
 repackaging. -/
 def decodeKnapsack (x : KnapsackTy.denote) : KnapsackInstance := ⟨x.1.1, x.1.2, x.2⟩
+
+/-- Decode a concrete unary number-target instance: every number is read off
+as a length (`unaryVal`). Total, and junk-free: any list of any lists of
+booleans means something. -/
+def decodeNumberTargetUnary (x : NumberTargetUnaryTy.denote) :
+    NumberTargetInstance :=
+  ⟨x.1.map unaryVal, unaryVal x.2⟩
 
 /-! ### Accessors -/
 
@@ -73,6 +89,24 @@ def PARTITION : Problem PartitionTy.denote :=
 /-- KNAPSACK on concrete instances. -/
 def KNAPSACK : Problem KnapsackTy.denote :=
   Hardness.KNAPSACK.comap decodeKnapsack
+
+/-- 4-PARTITION on concrete instances. -/
+def FOUR_PARTITION : Problem NumberTargetTy.denote :=
+  Hardness.FOUR_PARTITION.comap decodeNumberTarget
+
+/-- 4-PARTITION on concrete unary instances — the target of the strong
+hardness chain. -/
+def FOUR_PARTITION_UNARY : Problem NumberTargetUnaryTy.denote :=
+  Hardness.FOUR_PARTITION.comap decodeNumberTargetUnary
+
+/-- 4-PARTITION on concrete unary instances, restricted to the Garey–Johnson
+window. Restricting the decoded problem and decoding the restricted problem
+agree definitionally, so this is at once "the concrete avatar of
+`FOUR_PARTITION.restrict FourPartitionWindow`" and "`FOUR_PARTITION_UNARY`
+restricted to instances whose decoding sits in the window". -/
+def FOUR_PARTITION_UNARY_WINDOW : Problem NumberTargetUnaryTy.denote :=
+  (Hardness.FOUR_PARTITION.restrict FourPartitionWindow).comap
+    decodeNumberTargetUnary
 
 end Concrete
 
