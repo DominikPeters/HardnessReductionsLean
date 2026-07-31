@@ -1,4 +1,5 @@
 import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Data.Finset.Card
 import Mathlib.Data.List.Basic
 import Mathlib.Tactic.Linarith
 
@@ -125,6 +126,139 @@ theorem exists_isSizedPartition_ofFn_iff {n : ℕ} (g : Fin n → ℕ) (c B : �
     rw [List.getElem_ofFn]
     exact congrArg g (Fin.ext rfl)
   rw [this]
+
+/-! ## Pairing a finset by complementary values
+
+The combinatorial core of the 4-PARTITION → 3-PARTITION construction, isolated
+because nothing in it is about numbers-in-parts: a finset whose value
+multiplicities are symmetric under `v ↦ B - v` splits into pairs summing to
+`B`. Garey–Johnson finish that construction with a repeated *exchange* of
+equal-sized elements; the multiplicity count below is the same fact without
+the iteration, and so without its termination argument. -/
+
+/-- Removing two elements decreases each filtered count by the elements'
+own contribution — the bookkeeping step of `exists_pairs_of_card_symm`. -/
+theorem card_filter_erase_two {T : Type*} [DecidableEq T] (p : T → Prop)
+    [DecidablePred p] {S : Finset T} {x y : T} (hx : x ∈ S) (hy : y ∈ S.erase x) :
+    (S.filter p).card
+      = (((S.erase x).erase y).filter p).card
+        + (if p y then 1 else 0) + (if p x then 1 else 0) := by
+  simp only [Finset.card_filter]
+  rw [Finset.sum_erase_add _ _ hy, Finset.sum_erase_add _ _ hx]
+
+/-- **Complementary pairing**: if, for every value `v ≤ B`, as many elements
+of `S` carry the value `v` as carry `B - v`, and the self-complementary value
+`B / 2` is carried an even number of times, then `S` splits into pairs whose
+values sum to `B`.
+
+The two hypotheses are exactly what a value multiset needs: outside the
+self-complementary value the counts must match across the involution
+`v ↦ B - v`, and at it they must be even. -/
+theorem exists_pairs_of_card_symm {T : Type*} (g : T → ℕ)
+    (B : ℕ) (S : Finset T) (hle : ∀ x ∈ S, g x ≤ B)
+    (hsymm : ∀ v ≤ B, (S.filter fun x ↦ g x = v).card
+      = (S.filter fun x ↦ g x = B - v).card)
+    (heven : ∀ v, 2 * v = B → Even (S.filter fun x ↦ g x = v).card) :
+    ∃ pairs : Finset (Finset T),
+      (∀ x ∈ S, ∃! P, P ∈ pairs ∧ x ∈ P) ∧
+        ∀ P ∈ pairs, P ⊆ S ∧ P.card = 2 ∧ ∑ x ∈ P, g x = B := by
+  classical
+  induction S using Finset.strongInduction with
+  | _ S ih =>
+    rcases S.eq_empty_or_nonempty with rfl | ⟨x, hx⟩
+    · exact ⟨∅, by simp, by simp⟩
+    -- the partner of `x`, and the value bookkeeping its removal causes
+    obtain ⟨y, hyx, hgy⟩ : ∃ y, y ∈ S.erase x ∧ g x + g y = B := by
+      have hxv : x ∈ S.filter fun z ↦ g z = g x := Finset.mem_filter.mpr ⟨hx, rfl⟩
+      by_cases hhalf : 2 * g x = B
+      · obtain ⟨c, hc⟩ := heven (g x) hhalf
+        have h2 : 2 ≤ (S.filter fun z ↦ g z = g x).card := by
+          have := Finset.card_pos.mpr ⟨x, hxv⟩
+          omega
+        obtain ⟨y, hyf, hyne⟩ := Finset.exists_mem_ne h2 x
+        obtain ⟨hyS, hyg⟩ := Finset.mem_filter.mp hyf
+        exact ⟨y, Finset.mem_erase.mpr ⟨hyne, hyS⟩, by omega⟩
+      · have hxle : g x ≤ B := hle x hx
+        have hcard : 0 < (S.filter fun z ↦ g z = B - g x).card := by
+          rw [← hsymm (g x) (hle x hx)]
+          exact Finset.card_pos.mpr ⟨x, hxv⟩
+        obtain ⟨y, hyf⟩ := Finset.card_pos.mp hcard
+        obtain ⟨hyS, hyg⟩ := Finset.mem_filter.mp hyf
+        have hne : y ≠ x := by
+          intro h
+          rw [h] at hyg
+          omega
+        exact ⟨y, Finset.mem_erase.mpr ⟨hne, hyS⟩, by omega⟩
+    obtain ⟨hyne, hyS⟩ := Finset.mem_erase.mp hyx
+    set S' := (S.erase x).erase y with hS'
+    have hsub : S' ⊂ S :=
+      lt_of_le_of_lt (Finset.erase_subset _ _)
+        (Finset.erase_ssubset hx)
+    have hxS' : x ∉ S' := fun h ↦
+      (Finset.mem_erase.mp (Finset.mem_of_mem_erase h)).1 rfl
+    have hyS' : y ∉ S' := fun h ↦ (Finset.mem_erase.mp h).1 rfl
+    -- the hypotheses survive the removal
+    have hle' : ∀ z ∈ S', g z ≤ B := fun z hz ↦
+      hle z (Finset.mem_of_mem_erase (Finset.mem_of_mem_erase hz))
+    have hsymm' : ∀ v ≤ B, (S'.filter fun z ↦ g z = v).card
+        = (S'.filter fun z ↦ g z = B - v).card := by
+      intro v hv
+      have h1 := card_filter_erase_two (fun z ↦ g z = v) hx hyx
+      have h2 := card_filter_erase_two (fun z ↦ g z = B - v) hx hyx
+      rw [← hS'] at h1 h2
+      have h3 := hsymm v hv
+      have hxv : g x ≤ B := hle x hx
+      split_ifs at h1 h2 <;> omega
+    have heven' : ∀ v, 2 * v = B → Even (S'.filter fun z ↦ g z = v).card := by
+      intro v hv
+      have hc := heven v hv
+      rw [Nat.even_iff] at hc ⊢
+      have h1 := card_filter_erase_two (fun z ↦ g z = v) hx hyx
+      rw [← hS'] at h1
+      have hxv : g x ≤ B := hle x hx
+      split_ifs at h1 <;> omega
+    obtain ⟨pairs, hcov, hpair⟩ := ih S' hsub hle' hsymm' heven'
+    refine ⟨insert {x, y} pairs, ?_, ?_⟩
+    · intro z hz
+      have hnotin : ∀ P ∈ pairs, x ∉ P ∧ y ∉ P := fun P hP ↦
+        ⟨fun h ↦ hxS' ((hpair P hP).1 h), fun h ↦ hyS' ((hpair P hP).1 h)⟩
+      by_cases hzxy : z = x ∨ z = y
+      · refine ⟨{x, y}, ⟨Finset.mem_insert_self _ _, ?_⟩, ?_⟩
+        · rcases hzxy with rfl | rfl
+          · exact Finset.mem_insert_self _ _
+          · exact Finset.mem_insert_of_mem (Finset.mem_singleton_self _)
+        · rintro P ⟨hP, hzP⟩
+          rcases Finset.mem_insert.mp hP with rfl | hP'
+          · rfl
+          · exact absurd hzP (by
+              rcases hzxy with rfl | rfl
+              · exact (hnotin P hP').1
+              · exact (hnotin P hP').2)
+      · push Not at hzxy
+        have hzS' : z ∈ S' :=
+          Finset.mem_erase.mpr ⟨hzxy.2, Finset.mem_erase.mpr ⟨hzxy.1, hz⟩⟩
+        obtain ⟨P, ⟨hP, hzP⟩, huniq⟩ := hcov z hzS'
+        refine ⟨P, ⟨Finset.mem_insert_of_mem hP, hzP⟩, ?_⟩
+        rintro Q ⟨hQ, hzQ⟩
+        rcases Finset.mem_insert.mp hQ with rfl | hQ'
+        · rcases Finset.mem_insert.mp hzQ with rfl | hz2
+          · exact absurd rfl hzxy.1
+          · exact absurd (Finset.mem_singleton.mp hz2) hzxy.2
+        · exact huniq Q ⟨hQ', hzQ⟩
+    · intro P hP
+      rcases Finset.mem_insert.mp hP with rfl | hP'
+      · refine ⟨?_, ?_, ?_⟩
+        · intro z hz
+          rcases Finset.mem_insert.mp hz with rfl | hz2
+          · exact hx
+          · rw [Finset.mem_singleton.mp hz2]; exact hyS
+        · rw [Finset.card_insert_of_notMem (by simpa using fun h ↦ hyne h.symm),
+            Finset.card_singleton]
+        · rw [Finset.sum_insert (by simpa using fun h ↦ hyne h.symm),
+            Finset.sum_singleton]
+          exact hgy
+      · exact ⟨(hpair P hP').1.trans hsub.subset, (hpair P hP').2.1,
+          (hpair P hP').2.2⟩
 
 /-! ## Digit arithmetic
 
