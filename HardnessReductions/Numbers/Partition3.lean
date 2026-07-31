@@ -40,4 +40,8 @@ def ThreePartitionWindow (x : NumberTargetInstance) : Prop :=
   (∀ a ∈ x.nums, x.target < 4 * a ∧ 2 * a < x.target) ∧
     3 * x.nums.sum = x.nums.length * x.target
 
+instance : DecidablePred ThreePartitionWindow := fun x ↦ by
+  unfold ThreePartitionWindow
+  infer_instance
+
 end Hardness

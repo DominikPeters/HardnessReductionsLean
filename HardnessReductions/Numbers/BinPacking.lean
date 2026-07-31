@@ -55,6 +55,38 @@ def BIN_PACKING : Problem BinPackingInstance := fun x ↦
   ∃ a : Fin x.sizes.length → Fin x.bins,
     IsPacking (fun i ↦ x.sizes[i.1]) x.capacity x.bins a
 
+/-! ### Exactly-full bins
+
+The counting behind every reduction *from* BIN PACKING: what a packing must look
+like when the items fill the available capacity exactly. -/
+
+namespace IsPacking
+
+variable {α : Type} [Fintype α] {f : α → ℕ} {cap k : ℕ} {a : α → Fin k}
+
+/-- **The capacity bound**: everything packed fits in the total capacity. -/
+theorem sum_le (h : IsPacking f cap k a) : ∑ i, f i ≤ k * cap := by
+  classical
+  rw [← Finset.sum_fiberwise Finset.univ a f]
+  calc ∑ b : Fin k, ∑ i ∈ Finset.univ.filter fun i ↦ a i = b, f i
+      ≤ ∑ _b : Fin k, cap := Finset.sum_le_sum fun b _ ↦ h b
+    _ = k * cap := by
+        rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
+
+/-- **Rigidity**: if the items exactly exhaust the available capacity, every bin
+is exactly full — no bin can be short, because the others cannot make up for
+it. -/
+theorem sum_fiber_eq (h : IsPacking f cap k a) (htotal : ∑ i, f i = k * cap)
+    (b : Fin k) : ∑ i ∈ Finset.univ.filter (fun i ↦ a i = b), f i = cap := by
+  classical
+  have heq : ∑ b : Fin k, ∑ i ∈ Finset.univ.filter (fun i ↦ a i = b), f i
+      = ∑ _b : Fin k, cap := by
+    rw [Finset.sum_fiberwise Finset.univ a f, htotal, Finset.sum_const,
+      Finset.card_univ, Fintype.card_fin, smul_eq_mul]
+  exact (Finset.sum_eq_sum_iff_of_le fun b _ ↦ h b).mp heq b (Finset.mem_univ b)
+
+end IsPacking
+
 /-! ### Transport of packings across reindexings
 
 The renaming-invariance lemmas the entry owes its future gadgets, in the two
@@ -98,6 +130,14 @@ theorem exists_isPacking_ofFn_iff {n : ℕ} (g : Fin n → ℕ) (cap k : ℕ) :
     rw [List.getElem_ofFn]
     exact congrArg g (Fin.ext rfl)
   rw [this]
+
+/-- Packability only depends on the *number* of bins — the bookkeeping step for
+a construction that produces its bins with one count and must deliver them with
+another. -/
+theorem exists_isPacking_congr_bins {α : Type} [Fintype α] (f : α → ℕ) (cap : ℕ)
+    {k k' : ℕ} (hk : k = k') :
+    (∃ a : α → Fin k, IsPacking f cap k a) ↔ ∃ a : α → Fin k', IsPacking f cap k' a := by
+  subst hk; rfl
 
 /-- Packing the positions of a *mapped* list is the same as packing the
 positions of the original with the mapped sizes. The form a reduction whose
