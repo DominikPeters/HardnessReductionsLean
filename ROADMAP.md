@@ -58,11 +58,10 @@ line per problem once the domain's encoding exists.
    number, two "pairing" elements per pair of numbers, and `8n²−3n` "filler"
    elements, with bound `64B + 4`. Residues mod `4` classify the parts;
    Garey–Johnson's exchange argument for the backward direction is replaced
-   by a multiplicity count on the pairing elements' matched values. Still
-   owed with it: the representation pairs for the unary avatars, the
-   certified unary → binary program, and `no_binary_to_unary` in
-   `Numbers/Representation.lean` — the blanket theorem read as a lower bound,
-   proving that binary → unary is not a `Code` program.
+   by a multiplicity count on the pairing elements' matched values. The unary
+   avatar's own scaffolding — the representation pair, the certified
+   unary → binary program, and `no_binary_to_unary` — is in place
+   (`Numbers/Representation.lean`), so what is left is the construction.
 4. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
    the signed-number decision (a `Ty` extension vs. an inequality normal
    form avoiding negatives). Defer until a second client for signed weights

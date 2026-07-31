@@ -87,6 +87,18 @@ catalog carries its representation pair**, one `Representation.lean` per
 domain, and the pairs of different domains compose — VERTEX COVER → SET COVER
 is recovered abstract-to-abstract with nothing but certificates in between.
 
+**Unary avatars, and strong hardness.** A number problem has two concrete
+counterparts: the numbers written in binary, and the numbers written in unary
+(a unary `n` is a list of length `n`, so the existing size model *is* the
+unary model — no second size function). Hardness proved against the unary
+avatar is the formal content of "strongly NP-hard", and the two avatars are
+not symmetric. Unary → binary is a program, so hardness transfers along it;
+binary → unary is not a program at all, and that is a theorem here rather
+than a convention — `no_binary_to_unary`
+([`Numbers/Representation.lean`](HardnessReductions/Numbers/Representation.lean))
+reads the blanket cost bound as a lower bound, with an explicit input size at
+which any monomial bound is exceeded.
+
 **The deferred bridge.** What this library does not contain is a theorem
 connecting the cost model to a machine model of polynomial time — mathlib does
 not yet have one to connect to. The interface is deliberately a single point:
