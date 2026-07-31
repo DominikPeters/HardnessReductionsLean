@@ -87,6 +87,16 @@ theorem sum_fiber_eq (h : IsPacking f cap k a) (htotal : ∑ i, f i = k * cap)
 
 end IsPacking
 
+/-- With no bins, packing is possible only when there is nothing to pack. -/
+theorem exists_isPacking_zero_iff {n : ℕ} (l : Fin n → ℕ) (cap : ℕ) :
+    (∃ a : Fin n → Fin 0, IsPacking l cap 0 a) ↔ n = 0 := by
+  constructor
+  · rintro ⟨a, -⟩
+    by_contra hn
+    exact (a ⟨0, Nat.pos_of_ne_zero hn⟩).elim0
+  · rintro rfl
+    exact ⟨id, fun b ↦ b.elim0⟩
+
 /-! ### Transport of packings across reindexings
 
 The renaming-invariance lemmas the entry owes its future gadgets, in the two

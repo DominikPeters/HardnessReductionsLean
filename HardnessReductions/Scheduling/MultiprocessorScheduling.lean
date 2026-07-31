@@ -51,22 +51,9 @@ def MULTIPROCESSOR_SCHEDULING : Problem MultiprocessorInstance := fun x ↦
 
 The renaming-invariance lemmas the entry owes its future gadgets, in the two
 forms the library uses them: along an equivalence of task types, and for the
-passage from an indexed family of lengths to its explicit listing. -/
-
-/-- Renaming the tasks renames the set running at an instant. -/
-theorem running_equiv [Fintype α] [Fintype β] (e : α ≃ β)
-    (σ l : α → ℕ) (u : ℕ) :
-    running (fun b ↦ σ (e.symm b)) (fun b ↦ l (e.symm b)) Finset.univ u
-      = (running σ l Finset.univ u).map e.toEmbedding := by
-  ext b
-  rw [mem_running, Finset.mem_map]
-  constructor
-  · rintro ⟨-, hocc⟩
-    exact ⟨e.symm b, mem_running.mpr ⟨Finset.mem_univ _, hocc⟩, e.apply_symm_apply b⟩
-  · rintro ⟨a, ha, rfl⟩
-    refine ⟨Finset.mem_univ _, ?_⟩
-    simpa only [Occupies, Equiv.coe_toEmbedding, Equiv.symm_apply_apply]
-      using (mem_running.mp ha).2
+passage from an indexed family of lengths to its explicit listing. The
+underlying fact about the running set is `running_equiv`
+(`Scheduling/Timing.lean`). -/
 
 /-- A schedule transports along an equivalence of task types. -/
 theorem IsSchedule.map [Fintype α] [Fintype β] (e : α ≃ β)

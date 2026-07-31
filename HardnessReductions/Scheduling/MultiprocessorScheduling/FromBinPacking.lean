@@ -38,49 +38,11 @@ yes-instance. Every other instance is carried across verbatim.
 
 namespace Hardness
 
-/-! ## A packing gives a schedule -/
+/-! ## A packing gives a schedule
 
-/-- The **sequential schedule** of a bin assignment: a task starts when every
-earlier task of its own bin has finished. -/
-def prefixStart {n k : ℕ} (l : Fin n → ℕ) (a : Fin n → Fin k) (i : Fin n) : ℕ :=
-  ∑ j ∈ Finset.univ.filter (fun j ↦ a j = a i ∧ j < i), l j
-
-/-- A task and its predecessors in its own bin are among the bin's items, so the
-sequential schedule finishes every task within its bin's total. -/
-theorem prefixStart_add_le {n k : ℕ} (l : Fin n → ℕ) (a : Fin n → Fin k) (i : Fin n) :
-    prefixStart l a i + l i
-      ≤ ∑ j ∈ Finset.univ.filter (fun j ↦ a j = a i), l j := by
-  classical
-  have hnot : i ∉ Finset.univ.filter (fun j ↦ a j = a i ∧ j < i) := by simp
-  have hsub : insert i (Finset.univ.filter (fun j ↦ a j = a i ∧ j < i))
-      ⊆ Finset.univ.filter (fun j ↦ a j = a i) := by
-    intro x hx
-    rcases Finset.mem_insert.mp hx with rfl | hx
-    · exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩
-    · exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hx).2.1⟩
-  calc prefixStart l a i + l i
-      = ∑ j ∈ insert i (Finset.univ.filter (fun j ↦ a j = a i ∧ j < i)), l j := by
-        rw [Finset.sum_insert hnot, prefixStart]; omega
-    _ ≤ _ := Finset.sum_le_sum_of_subset hsub
-
-/-- Within one bin the sequential schedule is genuinely sequential: an earlier
-task has finished before a later one starts. -/
-theorem prefixStart_add_le_of_lt {n k : ℕ} (l : Fin n → ℕ) (a : Fin n → Fin k)
-    {i j : Fin n} (hij : i < j) (hbin : a i = a j) :
-    prefixStart l a i + l i ≤ prefixStart l a j := by
-  classical
-  have hnot : i ∉ Finset.univ.filter (fun x ↦ a x = a i ∧ x < i) := by simp
-  have hsub : insert i (Finset.univ.filter (fun x ↦ a x = a i ∧ x < i))
-      ⊆ Finset.univ.filter (fun x ↦ a x = a j ∧ x < j) := by
-    intro x hx
-    rcases Finset.mem_insert.mp hx with rfl | hx
-    · exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hbin, hij⟩
-    · obtain ⟨-, hxa, hxi⟩ := Finset.mem_filter.mp hx
-      exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hxa.trans hbin, hxi.trans hij⟩
-  calc prefixStart l a i + l i
-      = ∑ x ∈ insert i (Finset.univ.filter (fun x ↦ a x = a i ∧ x < i)), l x := by
-        rw [Finset.sum_insert hnot, prefixStart]; omega
-    _ ≤ prefixStart l a j := Finset.sum_le_sum_of_subset hsub
+The sequential start times `prefixStart` and their two bounds are domain-level
+(`Scheduling/Timing.lean`); what this file adds is that they schedule a
+packing. -/
 
 /-- **The forward construction.** The sequential schedule of a packing is a
 schedule: bins bound the finishing times, and at each instant the running tasks
@@ -127,17 +89,11 @@ theorem exists_isPacking_iff_exists_isSchedule {n : ℕ} (l : Fin n → ℕ) (ca
   ⟨fun ⟨a, ha⟩ ↦ ⟨_, isSchedule_prefixStart l cap a ha⟩,
     fun ⟨_, hσ⟩ ↦ isPacking_of_isSchedule l cap hk hσ⟩
 
-/-! ## No bins, and no processors -/
+/-! ## No bins, and no processors
 
-/-- With no bins, packing is possible only when there is nothing to pack. -/
-theorem exists_isPacking_zero_iff {n : ℕ} (l : Fin n → ℕ) (cap : ℕ) :
-    (∃ a : Fin n → Fin 0, IsPacking l cap 0 a) ↔ n = 0 := by
-  constructor
-  · rintro ⟨a, -⟩
-    by_contra hn
-    exact (a ⟨0, Nat.pos_of_ne_zero hn⟩).elim0
-  · rintro rfl
-    exact ⟨id, fun b ↦ b.elim0⟩
+That packing into no bins needs an empty item list is `exists_isPacking_zero_iff`
+(`Numbers/BinPacking.lean`), shared with the sequencing entry, which meets the
+same degeneracy. -/
 
 /-- With no processors, tasks of positive length cannot be scheduled at all: a
 task would be running at its own start instant. -/

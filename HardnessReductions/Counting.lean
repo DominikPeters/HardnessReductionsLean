@@ -291,4 +291,17 @@ theorem exists_fin_two_mul {n : ℕ} (P : ℕ → Prop) :
     · exact ⟨⟨2 * i, by omega⟩, hP⟩
     · exact ⟨⟨2 * i + 1, by omega⟩, hP⟩
 
+/-- Dropping the zero from `range m` leaves the shifted `range (m - 1)`. The
+identity behind an annex that enumerates `1, …, m - 1` by filtering the indices
+of a list of length `m`. -/
+theorem filter_pos_range (m : ℕ) :
+    (List.range m).filter (fun j ↦ decide (0 < j)) = (List.range (m - 1)).map (· + 1) := by
+  cases m with
+  | zero => simp
+  | succ k =>
+    rw [List.range_succ_eq_map, Nat.add_sub_cancel, List.filter_cons_of_neg (by simp)]
+    refine List.filter_eq_self.mpr fun a ha ↦ ?_
+    obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
+    simp
+
 end Hardness
