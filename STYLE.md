@@ -598,6 +598,15 @@ dependent proof mentions, and the fix is term mode.
 - Projections left unreduced (`(c, d).1`) are likewise separate atoms from
   `c`; `dsimp only at h` before the arithmetic, or destructure the pair in the
   `rintro` pattern.
+- **So is a beta-redex.** A predicate whose argument is a *family* —
+  `IsPacking (fun i ↦ 2 * l[i.1]) cap k a` — unfolds to a goal containing
+  `∑ i ∈ …, (fun i ↦ 2 * l[i.1]) i`, and the same predicate *instantiated*
+  (`ha 0`) keeps the redex while a `have` stated by hand does not. The two
+  spellings are one atom to `exact` and two to `omega` and `rw`. Normalize with
+  `simp only [h]` rather than `rw [h]` — simp beta-reduces before matching,
+  which is exactly the step `rw` skips — and state the bridging lemma
+  (`∀ t, ∑ i ∈ t, 2 * l[i.1] = 2 * ∑ i ∈ t, l[i.1]`) redex-free, so it can
+  serve as a simp lemma in both directions of the proof.
 
 ### Instance mismatches, not term mismatches
 

@@ -160,6 +160,7 @@ flowchart LR
     SS["SUBSET SUM"]
     PART["PARTITION"]
     KNAP["KNAPSACK"]
+    BP["BIN PACKING"]
     P4["4-PARTITION"]
     P3["3-PARTITION"]
   end
@@ -185,6 +186,7 @@ flowchart LR
   HC --> TSP
   SS --> PART
   SS --> KNAP
+  PART --> BP
   M3D --> P4
   P4 --> P3
   SAT3 --> NAE3
@@ -355,6 +357,12 @@ flowchart LR
 - **KNAPSACK** ([`Numbers/Knapsack.lean`](HardnessReductions/Numbers/Knapsack.lean))
   — hard from SUBSET SUM (sizes and values both the given numbers, so the
   capacity bounds from above exactly what the goal bounds from below).
+- **BIN PACKING** ([`Numbers/BinPacking.lean`](HardnessReductions/Numbers/BinPacking.lean))
+  — hard from PARTITION (double every number and ask for two bins of capacity
+  the undoubled total: the doubled sizes total exactly twice the capacity, so
+  both bins are exactly full and one bin's items are an even split). Doubling
+  is how the reduction halves the total in a language with no division, and it
+  dissolves the odd-total case rather than excluding it.
 - **4-PARTITION** ([`Numbers/Partition4.lean`](HardnessReductions/Numbers/Partition4.lean))
   — hard from 3-DIMENSIONAL MATCHING, even inside the Garey–Johnson window
   (every size strictly between `B/5` and `B/3`, sizes totalling `m·B`): four
@@ -380,7 +388,7 @@ flowchart LR
   division primitive: the language has none, and the enumerated positions `i`
   with `4i < m` are exactly `⌈m/4⌉` many.
 
-Thirty problems and forty-six reductions, every one certified end to
+Thirty-one problems and forty-seven reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
