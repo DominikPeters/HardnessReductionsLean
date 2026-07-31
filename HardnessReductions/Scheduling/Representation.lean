@@ -1,5 +1,6 @@
 import HardnessReductions.Numbers.Representation
 import HardnessReductions.Scheduling.MultiprocessorScheduling.FromBinPacking.Certified
+import HardnessReductions.Scheduling.Sequencing.FromBinPacking.Adequacy
 
 /-!
 # Representation: the bundled scheduling problems are their concrete encodings
@@ -7,10 +8,12 @@ import HardnessReductions.Scheduling.MultiprocessorScheduling.FromBinPacking.Cer
 The `Scheduling/` instalment of the representation theorems, and a degenerate
 one for the same reason the number domain's are
 (`Numbers/Representation.lean` explains it at length): a scheduling instance is
-a list of numbers and two numbers, which is already first-order data, so there
-is no carrier type to name and encoding is repackaging. Both round trips are
-`rfl`, and stating them is the point — the encoding is a bijection, so a
-degenerate decoder has nowhere to hide.
+a list of numbers, or of triples of numbers, which is already first-order data,
+so there is no carrier type to name and encoding is repackaging. In the binary
+encodings both round trips are `rfl`, and stating them is the point — the
+encoding is a bijection, so a degenerate decoder has nowhere to hide. The unary
+avatars keep only the round trip through a bundled instance, decoding reading
+lengths and forgetting entries.
 -/
 
 namespace Hardness
@@ -40,6 +43,54 @@ def concreteToMultiprocessor :
     Concrete.MULTIPROCESSOR_SCHEDULING ⟶ᵣ MULTIPROCESSOR_SCHEDULING :=
   ⟨decodeMultiprocessor, fun _ ↦ Iff.rfl⟩
 
+/-! ## SEQUENCING WITH RELEASE TIMES AND DEADLINES -/
+
+/-- Encode a bundled SEQUENCING instance: its list of triples. -/
+def encodeSequencing (x : SequencingInstance) : SequencingTy.denote := x.tasks
+
+/-- **The round trip**: decoding the encoding returns the very same instance. -/
+theorem decodeSequencing_encodeSequencing (x : SequencingInstance) :
+    decodeSequencing (encodeSequencing x) = x := rfl
+
+/-- The other round trip: the encoding is a bijection here too. -/
+theorem encodeSequencing_decodeSequencing (y : SequencingTy.denote) :
+    encodeSequencing (decodeSequencing y) = y := rfl
+
+/-- SEQUENCING is faithfully represented by its concrete encoding. -/
+def sequencingToConcrete : SEQUENCING ⟶ᵣ Concrete.SEQUENCING :=
+  ⟨encodeSequencing, fun _ ↦ Iff.rfl⟩
+
+/-- Concrete SEQUENCING interprets back: definitional. -/
+def concreteToSequencing : Concrete.SEQUENCING ⟶ᵣ SEQUENCING :=
+  ⟨decodeSequencing, fun _ ↦ Iff.rfl⟩
+
+/-! ### The unary avatar -/
+
+/-- Encode a bundled SEQUENCING instance in unary: every number a numeral. -/
+def encodeSequencingUnary (x : SequencingInstance) : SequencingUnaryTy.denote :=
+  x.tasks.map fun t ↦ (encodeUnary t.1, (encodeUnary t.2.1, encodeUnary t.2.2))
+
+/-- **The round trip**: decoding the unary encoding returns the very same
+instance. -/
+theorem decodeSequencingUnary_encodeSequencingUnary (x : SequencingInstance) :
+    decodeSequencingUnary (encodeSequencingUnary x) = x := by
+  unfold decodeSequencingUnary encodeSequencingUnary
+  rw [List.map_map]
+  refine congrArg SequencingInstance.mk ?_
+  rw [show ((fun t ↦ (unaryVal t.1, unaryVal t.2.1, unaryVal t.2.2)) ∘
+      fun t : ℕ × ℕ × ℕ ↦ (encodeUnary t.1, encodeUnary t.2.1, encodeUnary t.2.2))
+      = id from funext fun t ↦ by simp, List.map_id]
+
+/-- SEQUENCING is faithfully represented by its concrete *unary* encoding. -/
+def sequencingToConcreteUnary : SEQUENCING ⟶ᵣ Concrete.SEQUENCING_UNARY :=
+  ⟨encodeSequencingUnary, fun x ↦ by
+    change _ ↔ SEQUENCING (decodeSequencingUnary (encodeSequencingUnary x))
+    rw [decodeSequencingUnary_encodeSequencingUnary]⟩
+
+/-- Concrete unary SEQUENCING interprets back: definitional. -/
+def concreteUnaryToSequencing : Concrete.SEQUENCING_UNARY ⟶ᵣ SEQUENCING :=
+  ⟨decodeSequencingUnary, fun _ ↦ Iff.rfl⟩
+
 /-! ## The loop, closed -/
 
 /-- The abstract BIN PACKING → MULTIPROCESSOR SCHEDULING reduction, recovered
@@ -47,6 +98,14 @@ from the certified program. -/
 example : BIN_PACKING ⟶ᵣ MULTIPROCESSOR_SCHEDULING :=
   binPackingToConcrete.comp
     (bpToMpsCertified.toReduction.comp concreteToMultiprocessor)
+
+/-- **Garey–Johnson's statement, abstract**: windowed 3-PARTITION reduces to
+SEQUENCING WITH RELEASE TIMES AND DEADLINES, recovered from the certified chain
+that is unary at every step — the strong hardness of [SS1]. -/
+noncomputable example :
+    THREE_PARTITION.restrict ThreePartitionWindow ⟶ᵣ SEQUENCING :=
+  threePartitionWindowToConcreteUnary.comp
+    (threePartitionToSequencingCertified.toReduction.comp concreteUnaryToSequencing)
 
 /-- The abstract PARTITION → MULTIPROCESSOR SCHEDULING reduction, recovered from
 the composite certified program — the whole chain from a number problem into the

@@ -156,4 +156,8 @@ import HardnessReductions.Scheduling.MultiprocessorScheduling
 import HardnessReductions.Scheduling.Encoding
 import HardnessReductions.Scheduling.MultiprocessorScheduling.FromBinPacking
 import HardnessReductions.Scheduling.MultiprocessorScheduling.FromBinPacking.Certified
+import HardnessReductions.Scheduling.Sequencing
+import HardnessReductions.Scheduling.Sequencing.FromBinPacking
+import HardnessReductions.Scheduling.Sequencing.FromBinPacking.Code
+import HardnessReductions.Scheduling.Sequencing.FromBinPacking.Adequacy
 import HardnessReductions.Scheduling.Representation

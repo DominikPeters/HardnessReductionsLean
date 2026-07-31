@@ -6,7 +6,7 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-31.
 
-Current state: thirty-two problems and fifty-one reductions, every one
+Current state: thirty-three problems and fifty-four reductions, every one
 certified end to end. Every problem carries its representation pair
 (one `Representation.lean` per domain): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
@@ -36,10 +36,10 @@ line per problem once the domain's encoding exists.
 
 ## P1 — the big constructions
 
-1. **The packing–scheduling axis.** `Scheduling/` exists, BIN PACKING is
-   strongly hard from 3-PARTITION, and the time-line accounting
-   (`Scheduling/Timing.lean`) is in place for the rest of the section. What
-   remains:
+1. **The packing–scheduling axis.** `Scheduling/` holds MULTIPROCESSOR
+   SCHEDULING and SEQUENCING WITH RELEASE TIMES AND DEADLINES, the latter
+   strongly hard from 3-PARTITION by composition — Garey–Johnson's [SS1]
+   statement. One thing remains:
    - **Strong hardness for MULTIPROCESSOR SCHEDULING.** The 3-PARTITION → BIN
      PACKING certificate does not deliver it by composition: that certificate
      targets the *unary* bin-packing avatar, while BIN PACKING →
@@ -48,13 +48,6 @@ line per problem once the domain's encoding exists.
      `MultiprocessorUnaryTy` with its decoder and representation pair, and the
      same instance map at unary type, where the `bins = 0` branch test becomes
      `Code.isNil` on the bin numeral in place of `natEq … 0`.
-   - **SEQUENCING WITH RELEASE TIMES AND DEADLINES** [SS1] ← 3-PARTITION
-     (Garey–Johnson 1977b, §4.2): the real gadget of the group. `m - 1`
-     unit-length enforcer tasks with release `i(B+1) - 1` and deadline
-     `i(B+1)` cut the line into `m` blocks of length `B`, and the window
-     condition forces three size-tasks per block. Karp's JOB SEQUENCING node,
-     and the first certificate whose emitted numbers depend arithmetically on
-     a task's index.
 2. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
    degree-3 graphs, `= 3` rather than the `≤ 3` now in the catalog. A separate
    padding reduction with its own source: Garey–Johnson–Stockmeyer's Theorem

@@ -200,6 +200,23 @@ def concreteUnaryToThreePartition :
     Concrete.THREE_PARTITION_UNARY ⟶ᵣ THREE_PARTITION :=
   ⟨decodeNumberTargetUnary, fun _ ↦ Iff.rfl⟩
 
+/-- Windowed 3-PARTITION is faithfully represented by its concrete *unary*
+encoding: the round trip returns the very same instance, so the window transfers
+with the question. The form the strong-hardness chain's descendants consume. -/
+def threePartitionWindowToConcreteUnary :
+    THREE_PARTITION.restrict ThreePartitionWindow ⟶ᵣ
+      Concrete.THREE_PARTITION_UNARY_WINDOW :=
+  ⟨encodeNumberTargetUnary, fun x ↦ by
+    change _ ↔ (THREE_PARTITION.restrict ThreePartitionWindow)
+      (decodeNumberTargetUnary (encodeNumberTargetUnary x))
+    rw [decodeNumberTargetUnary_encodeNumberTargetUnary]⟩
+
+/-- Concrete windowed unary 3-PARTITION interprets back: definitional. -/
+def concreteUnaryToThreePartitionWindow :
+    Concrete.THREE_PARTITION_UNARY_WINDOW ⟶ᵣ
+      THREE_PARTITION.restrict ThreePartitionWindow :=
+  ⟨decodeNumberTargetUnary, fun _ ↦ Iff.rfl⟩
+
 /-! ### Unary → binary, certified -/
 
 /-- Read every unary number off as a binary one: `unaryToNat` under the list,

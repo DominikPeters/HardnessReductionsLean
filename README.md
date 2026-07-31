@@ -113,7 +113,7 @@ for a cost model designed to be honest (see the size discipline below).
 
 Reductions are filed under their **target** problem — each is a proof that the
 target is hard, and every reduction in the catalog is certified in the `Code`
-layer. The picture keeps one arrow per construction; seventeen
+layer. The picture keeps one arrow per construction; nineteen
 further edges
 exist in the library as one-line derivations — composites, and the weakening
 3SAT → SAT (an instance of `CertifiedReduction.ofRestrict`, whose width test
@@ -151,6 +151,7 @@ flowchart LR
   end
   subgraph Scheduling
     MPS["MULTIPROCESSOR SCHEDULING"]
+    SS1["SEQUENCING WITH RELEASE<br>TIMES AND DEADLINES"]
   end
   subgraph Sets
     SC["SET COVER"]
@@ -192,6 +193,7 @@ flowchart LR
   PART --> BP
   P3 --> BP
   BP --> MPS
+  BP --> SS1
   M3D --> P4
   P4 --> P3
   SAT3 --> NAE3
@@ -416,7 +418,22 @@ flowchart LR
   stating it as a partition into groups would have been stating BIN PACKING,
   and would have made the reduction true by `rfl`.
 
-Thirty-two problems and fifty-one reductions, every one certified end to
+- **SEQUENCING WITH RELEASE TIMES AND DEADLINES** ([`Scheduling/Sequencing.lean`](HardnessReductions/Scheduling/Sequencing.lean))
+  — hard from BIN PACKING, and hence in the **strong** sense from 3-PARTITION
+  inside its window, which is Garey–Johnson's own statement. The bins become
+  blocks of the time line: `m − 1` unit *enforcer* tasks, each released one
+  instant before its deadline, can only run in the single instant separating two
+  consecutive blocks, and the item tasks share the deadline where the last block
+  ends. An item task can then neither straddle two blocks — it would run through
+  an enforcer's instant — nor overrun the horizon, so a feasible schedule and a
+  packing are interchangeable. Garey–Johnson reduce from 3-PARTITION directly;
+  nothing in the construction uses the window, so the catalog reduces from BIN
+  PACKING and recovers their statement by composition. The certificate takes the
+  enforcer indices `1, …, m − 1` as the positions of the bin numeral with the
+  zero filtered out, and crosses each index back to unary against that same
+  numeral.
+
+Thirty-three problems and fifty-four reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or

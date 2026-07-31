@@ -452,6 +452,18 @@ list. Two moves keep the passage cheap (precedent: the 4-PARTITION annex).
   Convert to `L[i] = size (E.symm i)` at the end via
   `List.getElem?_eq_getElem` and `Option.some_inj`; the sum and the
   membership arguments both want that form.
+- **A `getElem` index cannot be rewritten — so state the enumeration at the
+  coerced index, and reindex with the entry's transport lemma.** `L[↑(e a)]`
+  carries a bound proof mentioning the index, so `rw` on `e (e.symm i) = i`
+  fails the motive check and `simp only` unfolding the *list* rebuilds a
+  differently-typed equiv around it. The phrasing that works is an enumeration
+  hypothesis `∀ a, L[↑(e a)] = <the triple of families at a>` (no rewriting
+  needed to *use* it) plus the entry's `exists_…_iff_map e.symm` to move the
+  question from positions to tagged names (`sequencing_iff_of_enum`). Two
+  supporting habits: reach the append form with `change`, which is defeq and
+  leaves the surrounding types alone, and note that
+  `List.getElem_append_left/right` take the bound as an *irrelevant implicit*,
+  so they rewrite freely once the index is a plain numeral.
 - **A pool of pairs is a filtered `Code.cross` of `listEnum` with itself, and
   it needs no dedup.** Crossing the *enumerated* list rather than
   `Code.indices` makes each entry carry its payload beside its index, so a
