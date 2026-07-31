@@ -42,28 +42,15 @@ with its position. Carrying the numeral alongside the position is what spares
 the program a lookup when it needs the pair's value. -/
 abbrev PoolTy : Ty := .pair (.pair Ty.unary .nat) (.pair Ty.unary .nat)
 
-/-! ## Reading the instance -/
+/-! ## Reading the instance
 
-/-- The list of unary input numbers. -/
-def numsOf : Code NumberTargetUnaryTy (.list .unary) := .fst
-
-/-- The unary bound `B`. -/
-def tgtOf : Code NumberTargetUnaryTy .unary := .snd
-
-/-- The bound, in binary — for the comparisons of the branch test. Reading a
-unary numeral's length is the certified direction (`unaryToNat`). -/
-def tgtVal : Code NumberTargetUnaryTy .nat := .comp tgtOf unaryToNat
-
-/-- The number of input numbers, `m`. -/
-def lenOf : Code NumberTargetUnaryTy .nat := .comp numsOf .listLen
-
-/-- The total of the input numbers, in binary. -/
-def sumOf : Code NumberTargetUnaryTy .nat :=
-  .comp (.comp numsOf (.listMap unaryToNat)) .listSum
+The instance readers themselves are domain-level (`Numbers/Encoding.lean`,
+the `ntu*` programs); what belongs here is only the environment-threaded form
+this gadget's per-element passes need. -/
 
 /-- The bound, read from an environment that carries the instance in its first
 component — the form every per-element and per-pool-entry program needs. -/
-def envTgt {τ : Ty} : Code (.pair NumberTargetUnaryTy τ) .unary := .comp .fst tgtOf
+def envTgt {τ : Ty} : Code (.pair NumberTargetUnaryTy τ) .unary := .comp .fst ntuTarget
 
 /-! ## The part count, without a division primitive -/
 
@@ -77,7 +64,7 @@ The language has no division or remainder primitive, and needs none: a
 quarter is taken by enumerating and filtering, and the surviving *length* is
 the quotient. -/
 def quarterList : Code NumberTargetUnaryTy (.list (.pair Ty.unary .nat)) :=
-  .comp (.pair lenOf (.comp numsOf .listEnum)) (Code.filterEnv quarterTest)
+  .comp (.pair ntuLen (.comp ntuNums .listEnum)) (Code.filterEnv quarterTest)
 
 /-- The number of parts a 4-partition of the source must have. -/
 def partCount : Code NumberTargetUnaryTy .nat := .comp quarterList .listLen
@@ -126,7 +113,7 @@ def distinctTest : Code (.pair (.pair Ty.unary .nat) (.pair Ty.unary .nat)) .boo
 carrying its own unary numeral. -/
 def poolList : Code NumberTargetUnaryTy (.list PoolTy) :=
   .comp
-    (.comp (.pair (.comp numsOf .listEnum) (.comp numsOf .listEnum)) Code.cross)
+    (.comp (.pair (.comp ntuNums .listEnum) (.comp ntuNums .listEnum)) Code.cross)
     (.listFilter distinctTest)
 
 /-- The pool candidates before the diagonal is dropped. -/
@@ -179,7 +166,7 @@ def regSize : Code (.pair NumberTargetUnaryTy .unary) .unary :=
 
 /-- The regular block. -/
 def regsCode : Code NumberTargetUnaryTy (.list .unary) :=
-  .comp (.pair .id numsOf) (.listMapEnv regSize)
+  .comp (.pair .id ntuNums) (.listMapEnv regSize)
 
 /-- A pool entry's value `v = s p₁ + s p₂`, read straight off the entry. -/
 def poolVal : Code (.pair NumberTargetUnaryTy PoolTy) .unary :=
@@ -217,7 +204,7 @@ def numsCode : Code NumberTargetUnaryTy (.list .unary) :=
 
 /-- The bound: `64B + 4`. -/
 def targetCode : Code NumberTargetUnaryTy .unary :=
-  uadd (umul (unaryConst 64) tgtOf) (unaryConst 4)
+  uadd (umul (unaryConst 64) ntuTarget) (unaryConst 4)
 
 /-! ## What the blocks are worth
 
@@ -305,25 +292,25 @@ both hold. -/
 def outOfWindow : Code (.pair NumberTargetUnaryTy .unary) .bool :=
   .comp
     (Code.and
-      (Code.lt (.comp .fst tgtVal)
+      (Code.lt (.comp .fst ntuTargetVal)
         (Code.mul (.const .nat 5) (.comp .snd unaryToNat)))
       (Code.lt (Code.mul (.const .nat 3) (.comp .snd unaryToNat))
-        (.comp .fst tgtVal)))
+        (.comp .fst ntuTargetVal)))
     .boolNot
 
 /-- The input numbers violating the window. -/
 def offenders : Code NumberTargetUnaryTy (.list .unary) :=
-  .comp (.pair .id numsOf) (Code.filterEnv outOfWindow)
+  .comp (.pair .id ntuNums) (Code.filterEnv outOfWindow)
 
 /-- The window's second half: `4·sum = m·B`. -/
 def totalTest : Code NumberTargetUnaryTy .bool :=
-  .comp (.pair (Code.mul (.const .nat 4) sumOf) (Code.mul lenOf tgtVal)) .natEq
+  .comp (.pair (Code.mul (.const .nat 4) ntuTotal) (Code.mul ntuLen ntuTargetVal)) .natEq
 
 /-- Divisibility of the number count by four, tested as `m = 4n` against the
 part count — the language has no remainder primitive, and this is what stands
 in for one. -/
 def divTest : Code NumberTargetUnaryTy .bool :=
-  .comp (.pair lenOf (Code.mul (.const .nat 4) partCount)) .natEq
+  .comp (.pair ntuLen (Code.mul (.const .nat 4) partCount)) .natEq
 
 /-- The branch condition: the Garey–Johnson window on the source, and a number
 count divisible by four. -/

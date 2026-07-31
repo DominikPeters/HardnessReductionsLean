@@ -70,6 +70,17 @@ repackaging. -/
 def decodeBinPacking (x : BinPackingTy.denote) : BinPackingInstance :=
   ⟨x.1, x.2.1, x.2.2⟩
 
+/-- Concrete *unary* BIN PACKING instances: the sizes, the capacity and the bin
+count all unary-encoded. The avatar the strong-hardness chain targets — and the
+bin count is unary too, which costs nothing and spares the program a crossing:
+the count arises as the length of a list it has already built. -/
+abbrev BinPackingUnaryTy : Ty := .pair (.list Ty.unary) (.pair Ty.unary Ty.unary)
+
+/-- Decode a concrete unary BIN PACKING instance: every number is read off as a
+length. Total, and junk-free. -/
+def decodeBinPackingUnary (x : BinPackingUnaryTy.denote) : BinPackingInstance :=
+  ⟨x.1.map unaryVal, unaryVal x.2.1, unaryVal x.2.2⟩
+
 /-- Decode a concrete unary number-target instance: every number is read off
 as a length (`unaryVal`). Total, and junk-free: any list of any lists of
 booleans means something. -/
@@ -87,6 +98,28 @@ def ntTarget : Code NumberTargetTy .nat := .snd
 
 /-- The total of the numbers, via the aggregate combinator `Code.listSum`. -/
 def ntTotal : Code NumberTargetTy .nat := .comp ntNums .listSum
+
+/-! ### Readers for the unary avatar
+
+The unary counterparts of the readers above, shared by every annex that takes a
+unary number-target instance apart. A number's *value* is read with
+`unaryToNat` — the certified direction; the reverse is `no_binary_to_unary`. -/
+
+/-- The list of unary numbers. -/
+def ntuNums : Code NumberTargetUnaryTy (.list .unary) := .fst
+
+/-- The unary target. -/
+def ntuTarget : Code NumberTargetUnaryTy .unary := .snd
+
+/-- The target's value, in binary — the form comparisons need. -/
+def ntuTargetVal : Code NumberTargetUnaryTy .nat := .comp ntuTarget unaryToNat
+
+/-- How many numbers there are. -/
+def ntuLen : Code NumberTargetUnaryTy .nat := .comp ntuNums .listLen
+
+/-- The total of the numbers, in binary. -/
+def ntuTotal : Code NumberTargetUnaryTy .nat :=
+  .comp (.comp ntuNums (.listMap unaryToNat)) .listSum
 
 /-- The item sizes of a concrete BIN PACKING instance. -/
 def bpSizes : Code BinPackingTy (.list .nat) := .fst
@@ -141,6 +174,10 @@ def FOUR_PARTITION_UNARY_WINDOW : Problem NumberTargetUnaryTy.denote :=
 chain, and the shape every descendant of 3-PARTITION will reduce from. -/
 def THREE_PARTITION_UNARY : Problem NumberTargetUnaryTy.denote :=
   Hardness.THREE_PARTITION.comap decodeNumberTargetUnary
+
+/-- BIN PACKING on concrete *unary* instances — the strong-hardness target. -/
+def BIN_PACKING_UNARY : Problem BinPackingUnaryTy.denote :=
+  Hardness.BIN_PACKING.comap decodeBinPackingUnary
 
 /-- 3-PARTITION on concrete unary instances, restricted to the Garey–Johnson
 window — the sharp target, as `FOUR_PARTITION_UNARY_WINDOW` is for its
