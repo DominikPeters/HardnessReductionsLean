@@ -6,9 +6,8 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-31.
 
-Current state: twenty-seven problems and forty-three reductions, all
-certified end to end except 4-PARTITION → 3-PARTITION, whose certificate is
-item 1 below. Every problem carries its representation pair
+Current state: twenty-seven problems and forty-three reductions, every one
+certified end to end. Every problem carries its representation pair
 (one `Representation.lean` per domain): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
 the abstract problems by composition, across domains as well as within one.
@@ -37,34 +36,12 @@ line per problem once the domain's encoding exists.
 
 ## P1 — the big constructions
 
-1. **The 3-PARTITION certificate.** The reduction 4-PARTITION → 3-PARTITION
-   is in the catalog (`Numbers/Partition3/FromPartition4.lean`) but not yet
-   certified, which is the one gap between the correctness catalog and the
-   certified catalog — close it before starting another entry. The program
-   emits, in unary against `NumberTargetUnaryTy`: one regular number per
-   input number, two pairing numbers per *ordered pair* of distinct inputs
-   (a `Code.cross` of the input list with itself, diagonal filtered out), and
-   one filler per pool entry beyond the first `n` (the enumerate-and-filter
-   idiom `unarySub` already uses). The adequacy proof's shape is the
-   4-PARTITION annex's: designate the tagged element type
-   `α ⊕ (pool × Bool) ⊕ Fin F`, number it with `Cert/Numbering.lean`, and
-   transport.
-
-   One thing to know before starting: the construction needs `n = len / 4`
-   (the part count, which fixes the filler count `|pool| − n`), and the
-   language has **no division or remainder primitive** — deliberately, since
-   neither is needed to express a reduction. It is not needed here either:
-   cross the enumerated input list with itself and keep the entries whose
-   indices satisfy `4 * i = j`, and the surviving list has length exactly
-   `⌈len / 4⌉`. The same list decides the branch condition `4 ∣ len`, as
-   `len = 4 * (that list's length)`. Reach for that idiom rather than for a
-   new primitive.
-2. **STEINER TREE** [ND12] ← X3C: the second tenant of `Networks/`, which now
+1. **STEINER TREE** [ND12] ← X3C: the second tenant of `Networks/`, which now
    has a weights convention to reuse (`Networks/Encoding.lean`: an association
    list keyed by an index pair, absent means the junk default). Needs edge
    weights on a *graph* rather than a full matrix, and subtree/connectivity
    predicates (`SimpleGraph.Connected` exists).
-3. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
+2. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
    degree-3 graphs, `= 3` rather than the `≤ 3` now in the catalog. A separate
    padding reduction with its own source: Garey–Johnson–Stockmeyer's Theorem
    2.6 delivers the bound, not the regularity (half its circuit vertices have
@@ -72,11 +49,11 @@ line per problem once the domain's encoding exists.
    citation cluster ([GJS 1976] + [GJ 1977a] + [Maier–Storer 1977]) that the
    primary construction does not support by itself. Land it when a descendant
    needs regularity, and settle the citation question then.
-4. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
+3. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
    the signed-number decision (a `Ty` extension vs. an inequality normal
    form avoiding negatives). Defer until a second client for signed weights
    appears.
-5. **The digraph domain: FEEDBACK VERTEX SET and FEEDBACK ARC SET**
+4. **The digraph domain: FEEDBACK VERTEX SET and FEEDBACK ARC SET**
    [GT7, GT8] ← VERTEX COVER (Karp), and **DIRECTED HAMILTONIAN CIRCUIT**
    [GT38]. A separate project, and *not* a prerequisite for HC: the
    constructions themselves are small, but mathlib's `Digraph/` is a

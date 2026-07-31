@@ -387,6 +387,15 @@ list. Two moves keep the passage cheap (precedent: the 4-PARTITION annex).
   Convert to `L[i] = size (E.symm i)` at the end via
   `List.getElem?_eq_getElem` and `Option.some_inj`; the sum and the
   membership arguments both want that form.
+- **A pool of pairs is a filtered `Code.cross` of `listEnum` with itself, and
+  it needs no dedup.** Crossing the *enumerated* list rather than
+  `Code.indices` makes each entry carry its payload beside its index, so a
+  value read off the pair costs no lookup; and the cross of two
+  repetition-free lists is repetition-free (`List.nodup_flatMap`), which is
+  what `idxOf` needs to be a bijection onto positions. Membership, an
+  injectivity and a lift are then all `Equiv.ofBijective` wants
+  (`poolList` and `srcPair_idx_bijective`, the 3-PARTITION annex; the same
+  three feed the dedup'd survivor list of the 4-PARTITION one).
 
 ### Combinators to reach for
 
@@ -414,12 +423,13 @@ list. Two moves keep the passage cheap (precedent: the 4-PARTITION annex).
   already in hand (`length_cross_eval`); the language has no `range`, and
   `Code.indices` gets the positions when the numbers themselves are wanted.
 - **Division and remainder are not primitives, and do not need to be.** A
-  gadget that wants `len / k` wants a *list* of that length, and a list of
-  length `⌈len / k⌉` is the cross of the enumerated input with itself, kept
-  where `k * i = j` — arithmetic the language already has. The same list
-  decides `k ∣ len`, as `len = k * (its length)`. Adding a division
-  primitive to charge a bit-length would be the wrong trade: the list is what
-  the construction consumes anyway.
+  gadget that wants `len / k` wants a *list* of that length, and the
+  enumerated input filtered by `k * i < len` has length exactly `⌈len / k⌉` —
+  `length_filter_zipIdx_lt` closes it after a `List.filter_congr` restating
+  the test as `i < (len + k - 1) / k` (`quarterList`, the 3-PARTITION annex).
+  The same list decides `k ∣ len`, as `len = k * (its length)`. Adding a
+  division primitive to charge a bit-length would be the wrong trade: the
+  list is what the construction consumes anyway.
 
 ## Representation theorems
 
@@ -546,6 +556,14 @@ visible structure helps.
   goal* — `refine Iff.trans ?_ (lemma e _ 4 _).symm` leaves them to
   unification — and rewrite only with hypotheses whose statement the same
   elaboration produced.
+- **A defeq-but-not-syntactic type argument poisons `rw` and `omega`.** When
+  one index type reaches a proof by two routes — from destructuring the
+  problem, and from the gadget's own spelling of it — a term like
+  `parts.card` elaborates with two different implicit arguments, and the
+  tactics see two atoms however identical the display. Re-type the problem
+  *once*, at the boundary, with an `Iff.rfl` lemma over the gadget's spelling
+  and destructure through it (`fourPartition_decode_iff`, the 3-PARTITION
+  annex); every hypothesis downstream then carries one elaboration.
 - `set_option maxHeartbeats N in` goes **before** the docstring (the same
   placement trap as `omit`), and the mathlib linter wants the explanatory
   comment *after* the `set_option` line.

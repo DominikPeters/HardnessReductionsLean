@@ -341,11 +341,13 @@ flowchart LR
   pairing element, or two pairing elements with a filler. Where Garey–Johnson
   finish by repeatedly *exchanging* equal-sized pairing elements, the backward
   direction here counts value multiplicities instead
-  (`exists_pairs_of_card_symm`), which needs no termination argument.
+  (`exists_pairs_of_card_symm`), which needs no termination argument. The
+  certificate, unary at both ends, computes the part count `m/4` without a
+  division primitive: the language has none, and the enumerated positions `i`
+  with `4i < m` are exactly `⌈m/4⌉` many.
 
-Twenty-seven problems and forty-three reductions, all but one certified end
-to end — 4-PARTITION → 3-PARTITION is the exception, and closing that gap is
-the head of the queue. Keeping the correctness catalog and the certified catalog equal is the
+Twenty-seven problems and forty-three reductions, every one certified end to
+end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
 acquires one before the next entry starts. Certified reductions compose (the
