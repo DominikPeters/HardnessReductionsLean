@@ -2,6 +2,7 @@ import HardnessReductions.Cert.Language
 import HardnessReductions.Numbers.SubsetSum
 import HardnessReductions.Numbers.Partition
 import HardnessReductions.Numbers.Partition4
+import HardnessReductions.Numbers.Partition3
 import HardnessReductions.Numbers.Knapsack
 import HardnessReductions.Numbers.Unary.Code
 
@@ -90,6 +91,10 @@ def PARTITION : Problem PartitionTy.denote :=
 def KNAPSACK : Problem KnapsackTy.denote :=
   Hardness.KNAPSACK.comap decodeKnapsack
 
+/-- 3-PARTITION on concrete instances. -/
+def THREE_PARTITION : Problem NumberTargetTy.denote :=
+  Hardness.THREE_PARTITION.comap decodeNumberTarget
+
 /-- 4-PARTITION on concrete instances. -/
 def FOUR_PARTITION : Problem NumberTargetTy.denote :=
   Hardness.FOUR_PARTITION.comap decodeNumberTarget
@@ -106,6 +111,18 @@ agree definitionally, so this is at once "the concrete avatar of
 restricted to instances whose decoding sits in the window". -/
 def FOUR_PARTITION_UNARY_WINDOW : Problem NumberTargetUnaryTy.denote :=
   (Hardness.FOUR_PARTITION.restrict FourPartitionWindow).comap
+    decodeNumberTargetUnary
+
+/-- 3-PARTITION on concrete unary instances — the end of the strong hardness
+chain, and the shape every descendant of 3-PARTITION will reduce from. -/
+def THREE_PARTITION_UNARY : Problem NumberTargetUnaryTy.denote :=
+  Hardness.THREE_PARTITION.comap decodeNumberTargetUnary
+
+/-- 3-PARTITION on concrete unary instances, restricted to the Garey–Johnson
+window — the sharp target, as `FOUR_PARTITION_UNARY_WINDOW` is for its
+predecessor. -/
+def THREE_PARTITION_UNARY_WINDOW : Problem NumberTargetUnaryTy.denote :=
+  (Hardness.THREE_PARTITION.restrict ThreePartitionWindow).comap
     decodeNumberTargetUnary
 
 end Concrete

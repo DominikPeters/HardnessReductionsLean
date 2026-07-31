@@ -126,4 +126,5 @@ import HardnessReductions.Numbers.Partition4.FromMatching3D.Code
 import HardnessReductions.Numbers.Partition4.FromMatching3D.Adequacy
 import HardnessReductions.Numbers.Partition3
 import HardnessReductions.Numbers.Partition3.FromPartition4
+import HardnessReductions.Numbers.Partition3.FromPartition4.Code
 import HardnessReductions.Numbers.Representation
