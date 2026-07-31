@@ -30,7 +30,13 @@ precedent, so the next reader can go look at working code.
 
 A catalog entry owes its *future* gadgets two lemmas. Both get crossed twice by
 every reduction into the problem, so stating them once at the entry is what
-keeps them out of the annexes.
+keeps them out of the annexes. What it does *not* owe them is a third one on
+spec: a transport lemma with no client is not infrastructure but a claim about
+what the next gadget will want, and the claim is usually wrong. Three entries
+of the packing–scheduling axis each carried an `exists_…_ofFn_iff` that nothing
+ever called, while what their reductions actually needed was the enumeration
+form (`sequencing_iff_of_enum`). Add the lemma with the reduction that consumes
+it, as the engine adds a combinator with the certificate that needs it.
 
 - **A renaming-invariance lemma**, whenever a gadget will *tag* the problem's
   elements (`matching3D_iff_of_equiv`, `colorable_iff_of_equiv`). This is what
@@ -771,7 +777,19 @@ the list). The recurring failure mode is the implementing session writing its
 own entry: the agent that lands a big construction is the one most tempted to
 write it a big entry, with the emphasis on what was hard to *do* rather than
 what is useful to *know*. Entry length should track what a reader needs, not
-what the construction cost.
+what the construction cost. Program mechanics are the reliable tell — "takes
+the count as the length of the enumerated positions with `3i + 2 < n`" is a
+sentence about the annex, and each of BIN PACKING and 3-PARTITION once carried
+its own copy of it.
+
+**One thing an entry docstring must carry.** The `Hardness proof (in …)` line
+names each reduction *and* its certificate annex, because that line is where a
+reader checks the standing milestone — correctness catalog equals certified
+catalog — one problem at a time. An entry naming the reduction but not the
+certificate reads as an uncertified entry, and the line goes stale silently:
+seven of them said less than the library had proved, and the Bin Packing entry
+still listed one source after a second had landed. Update it in the batch that
+lands the reduction, not later.
 
 The same standard governs *this* file: a lesson lands here only when it is a
 pattern of the library, stated as rule + why + precedent, not as the story of

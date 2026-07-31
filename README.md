@@ -367,18 +367,13 @@ flowchart LR
 - **BIN PACKING** ([`Numbers/BinPacking.lean`](HardnessReductions/Numbers/BinPacking.lean))
   — hard from PARTITION (double every number and ask for two bins of capacity
   the undoubled total: the doubled sizes total exactly twice the capacity, so
-  both bins are exactly full and one bin's items are an even split). Doubling
-  is how the reduction halves the total in a language with no division, and it
-  dissolves the odd-total case rather than excluding it. Hard in the **strong**
-  sense from 3-PARTITION inside its window: the numbers and the bound cross over
-  untouched and there are `n/3` bins, and the window is what forces a bin to hold
-  exactly three items — a bin is exactly full, and `k` numbers each between `B/4`
-  and `B/2` summing to `B` leave `2 < k < 4`. Divisibility of `n` by three is
-  derived rather than assumed, since otherwise the numbers outgrow the bins. The
-  certificate is unary at both ends, and takes the bin count as the length of the
-  enumerated positions `i` with `3i + 2 < n` — a quotient without a division
-  primitive, and, the count being emitted in unary, that same list *is* the
-  numeral.
+  both bins are exactly full and one bin's items are an even split), and in the
+  **strong** sense from 3-PARTITION inside its window (the numbers and the bound
+  cross over untouched, with `n/3` bins). Doubling is how the first reduction
+  halves a total in a language with no division, and it dissolves the odd-total
+  case rather than excluding it; in the second, the window is what forces a bin
+  to hold exactly three items, since a bin is exactly full and `k` numbers each
+  between `B/4` and `B/2` summing to `B` leave `2 < k < 4`.
 - **4-PARTITION** ([`Numbers/Partition4.lean`](HardnessReductions/Numbers/Partition4.lean))
   — hard from 3-DIMENSIONAL MATCHING, even inside the Garey–Johnson window
   (every size strictly between `B/5` and `B/3`, sizes totalling `m·B`): four
@@ -389,7 +384,6 @@ flowchart LR
   available to a part, which forces its three copies to be all actual or all
   dummy. The certificate targets the *unary* encoding of numbers, so the
   generic cost bound is a bound in the emitted numbers' values.
-
 - **3-PARTITION** ([`Numbers/Partition3.lean`](HardnessReductions/Numbers/Partition3.lean))
   — hard from 4-PARTITION inside its window, and inside a window of its own
   (sizes strictly between `B'/4` and `B'/2`, totalling `m·B'`): one "regular"
@@ -400,38 +394,27 @@ flowchart LR
   finish by repeatedly *exchanging* equal-sized pairing elements, the backward
   direction here counts value multiplicities instead
   (`exists_pairs_of_card_symm`), which needs no termination argument. The
-  certificate, unary at both ends, computes the part count `m/4` without a
-  division primitive: the language has none, and the enumerated positions `i`
-  with `4i < m` are exactly `⌈m/4⌉` many.
-
+  certificate is unary at both ends, so the hardness it carries is strong.
 - **MULTIPROCESSOR SCHEDULING** ([`Scheduling/MultiprocessorScheduling.lean`](HardnessReductions/Scheduling/MultiprocessorScheduling.lean))
-  — hard from BIN PACKING, and hence from PARTITION. The instance data crosses
-  over almost unchanged (sizes become task lengths, bins become processors,
-  the capacity becomes the deadline), so the reduction *is* the theorem that
-  the two questions coincide: tasks meet a deadline on `m` processors iff they
-  split into `m` groups of total length within it. A packing becomes a schedule
-  by running each bin's items back to back; a schedule becomes a packing by
+  — hard from BIN PACKING, and hence from PARTITION (sizes become task lengths,
+  bins processors, the capacity the deadline; a packing becomes a schedule by
+  running each bin's items back to back, and a schedule becomes a packing by
   interval colouring — paint the last-starting task last, and everything it
-  conflicts with is running at its own start instant, so at most `m − 1`
-  colours are blocked. The problem is stated as Garey–Johnson state it, with
-  start times and a load bound and no mention of which processor runs what;
-  stating it as a partition into groups would have been stating BIN PACKING,
-  and would have made the reduction true by `rfl`.
-
+  conflicts with is running at its own start instant, so at most `m − 1` colours
+  are blocked). The problem is stated as Garey–Johnson state it, with start
+  times and a load bound and no mention of which processor runs what; stating it
+  as a partition into groups would have been stating BIN PACKING, and would have
+  made the reduction true by `rfl`.
 - **SEQUENCING WITH RELEASE TIMES AND DEADLINES** ([`Scheduling/Sequencing.lean`](HardnessReductions/Scheduling/Sequencing.lean))
   — hard from BIN PACKING, and hence in the **strong** sense from 3-PARTITION
-  inside its window, which is Garey–Johnson's own statement. The bins become
+  inside its window, which is Garey–Johnson's own statement (the bins become
   blocks of the time line: `m − 1` unit *enforcer* tasks, each released one
   instant before its deadline, can only run in the single instant separating two
   consecutive blocks, and the item tasks share the deadline where the last block
-  ends. An item task can then neither straddle two blocks — it would run through
-  an enforcer's instant — nor overrun the horizon, so a feasible schedule and a
-  packing are interchangeable. Garey–Johnson reduce from 3-PARTITION directly;
-  nothing in the construction uses the window, so the catalog reduces from BIN
-  PACKING and recovers their statement by composition. The certificate takes the
-  enforcer indices `1, …, m − 1` as the positions of the bin numeral with the
-  zero filtered out, and crosses each index back to unary against that same
-  numeral.
+  ends, so an item task can neither straddle two blocks nor overrun the horizon).
+  Garey–Johnson reduce from 3-PARTITION directly; nothing in the construction
+  uses the window, so the catalog reduces from BIN PACKING and recovers their
+  statement by composition.
 
 Thirty-three problems and fifty-four reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
@@ -546,8 +529,8 @@ prioritized queue. The standing themes:
   an unrestricted fold would break the once-and-for-all polynomial theorem,
   since accumulators can grow exponentially. Instead, bounded aggregates are
   added one at a time, each paying for its own case of the polynomial theorem
-  (`listSum` and the length-indexed exponentiation `natPowLen` are the two
-  admitted so far). An operation is eligible exactly when its output size is
+  (the admitted ones are `listSum` and the length-indexed exponentiation
+  `natPowLen`). An operation is eligible exactly when its output size is
   bounded by the input's bit content, and it must carry its own case of the
   blanket theorem.
 - **More catalog entries and restrictions.** Garey–Johnson's "six basic
