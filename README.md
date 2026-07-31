@@ -156,6 +156,7 @@ flowchart LR
     PART["PARTITION"]
     KNAP["KNAPSACK"]
     P4["4-PARTITION"]
+    P3["3-PARTITION"]
   end
   SAT --> SAT3
   SAT --> OCC3
@@ -177,6 +178,7 @@ flowchart LR
   SS --> PART
   SS --> KNAP
   M3D --> P4
+  P4 --> P3
   SAT3 --> NAE3
   SAT3 --> M2SAT
   M2SAT --> SMC
@@ -330,8 +332,20 @@ flowchart LR
   dummy. The certificate targets the *unary* encoding of numbers, so the
   generic cost bound is a bound in the emitted numbers' values.
 
-Twenty-six problems and forty-two reductions, every one certified end to
-end. Keeping the correctness catalog and the certified catalog equal is the
+- **3-PARTITION** ([`Numbers/Partition3.lean`](HardnessReductions/Numbers/Partition3.lean))
+  — hard from 4-PARTITION inside its window, and inside a window of its own
+  (sizes strictly between `B'/4` and `B'/2`, totalling `m·B'`): one "regular"
+  element per number, two "pairing" elements of complementary size per ordered
+  pair of numbers, and enough "filler" elements to absorb the pairs no part
+  claims. Residues mod `4` force every part to be two regular elements with a
+  pairing element, or two pairing elements with a filler. Where Garey–Johnson
+  finish by repeatedly *exchanging* equal-sized pairing elements, the backward
+  direction here counts value multiplicities instead
+  (`exists_pairs_of_card_symm`), which needs no termination argument.
+
+Twenty-seven problems and forty-three reductions, all but one certified end
+to end — 4-PARTITION → 3-PARTITION is the exception, and closing that gap is
+the head of the queue. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
 acquires one before the next entry starts. Certified reductions compose (the

@@ -6,9 +6,9 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-31.
 
-Current state: twenty-six problems and forty-two reductions,
-**all certified end to end** — the correctness catalog and the certified
-catalog coincide. Every problem carries its representation pair
+Current state: twenty-seven problems and forty-three reductions, all
+certified end to end except 4-PARTITION → 3-PARTITION, whose certificate is
+item 1 below. Every problem carries its representation pair
 (one `Representation.lean` per domain): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
 the abstract problems by composition, across domains as well as within one.
@@ -37,12 +37,24 @@ line per problem once the domain's encoding exists.
 
 ## P1 — the big constructions
 
-1. **STEINER TREE** [ND12] ← X3C: the second tenant of `Networks/`, which now
+1. **The 3-PARTITION certificate.** The reduction 4-PARTITION → 3-PARTITION
+   is in the catalog (`Numbers/Partition3/FromPartition4.lean`) but not yet
+   certified, which is the one gap between the correctness catalog and the
+   certified catalog — close it before starting another entry. The program
+   emits, in unary against `NumberTargetUnaryTy`: one regular number per
+   input number, two pairing numbers per *ordered pair* of distinct inputs
+   (a `Code.cross` of the input list with itself, diagonal filtered out), and
+   one filler per pool entry beyond the first `n` (the enumerate-and-filter
+   idiom `unarySub` already uses). The adequacy proof's shape is the
+   4-PARTITION annex's: designate the tagged element type
+   `α ⊕ (pool × Bool) ⊕ Fin F`, number it with `Cert/Numbering.lean`, and
+   transport.
+2. **STEINER TREE** [ND12] ← X3C: the second tenant of `Networks/`, which now
    has a weights convention to reuse (`Networks/Encoding.lean`: an association
    list keyed by an index pair, absent means the junk default). Needs edge
    weights on a *graph* rather than a full matrix, and subtree/connectivity
    predicates (`SimpleGraph.Connected` exists).
-2. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
+3. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
    degree-3 graphs, `= 3` rather than the `≤ 3` now in the catalog. A separate
    padding reduction with its own source: Garey–Johnson–Stockmeyer's Theorem
    2.6 delivers the bound, not the regularity (half its circuit vertices have
@@ -50,18 +62,6 @@ line per problem once the domain's encoding exists.
    citation cluster ([GJS 1976] + [GJ 1977a] + [Maier–Storer 1977]) that the
    primary construction does not support by itself. Land it when a descendant
    needs regularity, and settle the citation question then.
-3. **3-PARTITION** [SP15] ← 4-PARTITION (GJ §4.2, Theorem 4.4), completing
-   the strong-hardness chain whose first half (3DM → 4-PARTITION, against the
-   unary concrete problem) is in the catalog. The source is
-   `FOUR_PARTITION.restrict FourPartitionWindow` — exactly what the 3DM
-   reduction delivers — and the construction is one "regular" element per
-   number, two "pairing" elements per pair of numbers, and `8n²−3n` "filler"
-   elements, with bound `64B + 4`. Residues mod `4` classify the parts;
-   Garey–Johnson's exchange argument for the backward direction is replaced
-   by a multiplicity count on the pairing elements' matched values. The unary
-   avatar's own scaffolding — the representation pair, the certified
-   unary → binary program, and `no_binary_to_unary` — is in place
-   (`Numbers/Representation.lean`), so what is left is the construction.
 4. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
    the signed-number decision (a `Ty` extension vs. an inequality normal
    form avoiding negatives). Defer until a second client for signed weights
