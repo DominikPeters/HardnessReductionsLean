@@ -80,6 +80,8 @@ import HardnessReductions.Digraph.Defs
 import HardnessReductions.Digraph.Acyclicity
 import HardnessReductions.Digraph.FeedbackVertexSet
 import HardnessReductions.Digraph.FeedbackVertexSet.FromVertexCover
+import HardnessReductions.Digraph.FeedbackArcSet
+import HardnessReductions.Digraph.FeedbackArcSet.FromVertexCover
 import HardnessReductions.Networks.Defs
 import HardnessReductions.Networks.TravelingSalesman
 import HardnessReductions.Networks.Encoding
