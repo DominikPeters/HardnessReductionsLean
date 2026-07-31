@@ -93,6 +93,23 @@ theorem map [DecidableEq β] (e : α ≃ β) (h : IsSizedPartition f c B parts) 
     exact Finset.sum_congr rfl fun a _ ↦ by
       rw [Equiv.coe_toEmbedding, e.symm_apply_apply]
 
+/-- Counting the index type by parts: a sized partition has exactly
+`card α / c` parts. -/
+theorem card_univ [Fintype α] (h : IsSizedPartition f c B parts) :
+    Fintype.card α = parts.card * c := by
+  classical
+  have hdisj : ∀ p ∈ parts, ∀ q ∈ parts, p ≠ q → Disjoint p q := by
+    intro p hp q hq hne
+    refine Finset.disjoint_left.mpr fun a hap haq ↦ hne ?_
+    exact h.eq_of_mem hp hq hap haq
+  have hcover : parts.biUnion (fun p ↦ p) = Finset.univ := by
+    refine Finset.eq_univ_of_forall fun a ↦ ?_
+    obtain ⟨p, hp, hap⟩ := h.exists_mem a
+    exact Finset.mem_biUnion.mpr ⟨p, hp, hap⟩
+  rw [← Finset.card_univ, ← hcover, Finset.card_biUnion hdisj]
+  rw [Finset.sum_congr rfl fun p hp ↦ (h.2 p hp).1, Finset.sum_const,
+    smul_eq_mul]
+
 end IsSizedPartition
 
 /-- Sized-partition solvability transports along an equivalence of index

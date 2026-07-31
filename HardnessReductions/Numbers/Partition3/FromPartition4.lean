@@ -1,5 +1,8 @@
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Tactic.Ring
 import HardnessReductions.Numbers.Partition3
 import HardnessReductions.Numbers.Partition4
+import HardnessReductions.Numbers.Partition4.FromMatching3D
 
 /-!
 # 4-PARTITION → 3-PARTITION
@@ -909,5 +912,322 @@ theorem exists_isSizedPartition_of_tpPartition (s : α → ℕ) {B : ℕ}
         Finset.sum_congr rfl hsum2, hPsum]
 
 end Backward
+
+/-! ## The window, and the total -/
+
+section Window
+
+variable {α : Type} {F : ℕ}
+
+/-- Every constructed size lies strictly between `B'/4` and `B'/2`. A filler
+is the one kind that carries no source number, so its bound needs to know
+that `B` is positive — which it is as soon as any element exists at all. -/
+theorem tp_window (s : α → ℕ) {B : ℕ} (hs : ∀ a, 3 * s a < B)
+    (hB : 0 < F → 0 < B) (x : TpElt α F) :
+    tpBound B < 4 * tpSize s B x ∧ 2 * tpSize s B x < tpBound B := by
+  match x with
+  | .inl a =>
+    have := hs a
+    simp only [tpSize_reg, tpBound]
+    omega
+  | .inr (.inl (p, false)) =>
+    have h := pairVal_lt s hs p
+    have := hs p.val.1
+    simp only [tpSize_pair_false, tpBound]
+    omega
+  | .inr (.inl (p, true)) =>
+    have h := pairVal_lt s hs p
+    have := hs p.val.1
+    simp only [tpSize_pair_true, tpBound]
+    omega
+  | .inr (.inr k) =>
+    have := hB (Nat.lt_of_le_of_lt (Nat.zero_le _) k.isLt)
+    simp only [tpSize_filler, tpBound]
+    omega
+
+variable [Fintype α] [DecidableEq α]
+
+/-- The constructed sizes total `(m' · B')/3` where `m'` is the number of
+parts — the second half of the window, and the arithmetic identity behind the
+count of fillers. -/
+theorem tp_total_sum (s : α → ℕ) {B n : ℕ} (hs : ∀ a, 3 * s a < B)
+    (hcard : Fintype.card α = 4 * n) (hF : F + n = Fintype.card (TpPair α))
+    (hsum : 4 * ∑ a, s a = Fintype.card α * B) :
+    3 * ∑ x : TpElt α F, tpSize s B x
+      = Fintype.card (TpElt α F) * tpBound B := by
+  have hcardE : Fintype.card (TpElt α F)
+      = Fintype.card α + 2 * Fintype.card (TpPair α) + F := by
+    simp only [TpElt, Fintype.card_sum, Fintype.card_prod, Fintype.card_bool,
+      Fintype.card_fin]
+    ring
+  have hsumE : ∑ x : TpElt α F, tpSize s B x
+      = (∑ a : α, tpSize (F := F) s B (Sum.inl a))
+        + ((∑ q : TpPair α × Bool, tpSize (F := F) s B (Sum.inr (Sum.inl q)))
+          + ∑ k : Fin F, tpSize (F := F) s B (Sum.inr (Sum.inr k))) := by
+    rw [Fintype.sum_sum_type, Fintype.sum_sum_type]
+  have h1 : ∑ a : α, tpSize (F := F) s B (Sum.inl a)
+      = Fintype.card α * (20 * B + 1) + 4 * ∑ a, s a := by
+    calc ∑ a : α, tpSize (F := F) s B (Sum.inl a)
+        = ∑ a : α, ((20 * B + 1) + 4 * s a) :=
+          Finset.sum_congr rfl fun a _ ↦ by simp only [tpSize_reg]; omega
+      _ = Fintype.card α * (20 * B + 1) + 4 * ∑ a, s a := by
+          rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ,
+            smul_eq_mul, Finset.mul_sum]
+  have h2 : ∑ q : TpPair α × Bool, tpSize (F := F) s B (Sum.inr (Sum.inl q))
+      = Fintype.card (TpPair α) * (44 * B + 4) := by
+    rw [Fintype.sum_prod_type]
+    have hb : ∀ p : TpPair α,
+        ∑ b : Bool, tpSize (F := F) s B (Sum.inr (Sum.inl (p, b)))
+          = 44 * B + 4 := by
+      intro p
+      rw [Fintype.sum_bool]
+      have := tpSize_matched (F := F) s hs p
+      omega
+    rw [Finset.sum_congr rfl fun p _ ↦ hb p, Finset.sum_const, Finset.card_univ,
+      smul_eq_mul]
+  have h3 : ∑ _k : Fin F, tpSize (F := F) s B (Sum.inr (Sum.inr _k))
+      = F * (20 * B) := by
+    simp only [tpSize_filler, Finset.sum_const, Finset.card_univ,
+      Fintype.card_fin, smul_eq_mul]
+  have hss : ∑ a, s a = n * B := by
+    refine Nat.eq_of_mul_eq_mul_left (show 0 < 4 by omega) ?_
+    rw [hsum, hcard]
+    ring
+  rw [hsumE, h1, h2, h3, hcardE, hcard, ← hF, hss, tpBound]
+  ring
+
+/-- A 4-partition injects into the pool of index pairs: each part offers one,
+and distinct parts offer distinct ones. This is what makes the filler count
+`|pool| − |parts|` honest. -/
+theorem card_le_card_tpPair (s : α → ℕ) {B : ℕ} {parts : Finset (Finset α)}
+    (h : IsSizedPartition s 4 B parts) :
+    parts.card ≤ Fintype.card (TpPair α) := by
+  classical
+  have hpick : ∀ X : {X : Finset α // X ∈ parts},
+      ∃ p : TpPair α, p.val.1 ∈ X.val ∧ p.val.2 ∈ X.val := by
+    rintro ⟨X, hX⟩
+    obtain ⟨hc, -⟩ := h.2 X hX
+    obtain ⟨a, ha, b, hb, hab⟩ := Finset.one_lt_card.mp (by omega : 1 < X.card)
+    exact ⟨⟨(a, b), hab⟩, ha, hb⟩
+  choose pick hpick1 hpick2 using hpick
+  have hinj : Function.Injective pick := by
+    rintro ⟨X, hX⟩ ⟨Y, hY⟩ hxy
+    have hx1 := hpick1 ⟨X, hX⟩
+    have hy1 := hpick1 ⟨Y, hY⟩
+    rw [hxy] at hx1
+    exact Subtype.ext (h.eq_of_mem hX hY hx1 hy1)
+  have hle := Fintype.card_le_of_injective pick hinj
+  rwa [Fintype.card_coe] at hle
+
+end Window
+
+/-! ## The reduction -/
+
+section Glue
+
+/-- The number of fillers a source instance needs: one for every pool entry
+that no 4-set can claim. -/
+def tpFillers (x : NumberTargetInstance) : ℕ :=
+  Fintype.card (TpPair (Fin x.nums.length)) - x.nums.length / 4
+
+/-- The constructed number list: the sizes of the tagged elements, listed
+along a numbering of them. -/
+noncomputable def tpNums (x : NumberTargetInstance) : List ℕ :=
+  List.ofFn fun j : Fin (Fintype.card (TpElt (Fin x.nums.length)
+      (tpFillers x))) ↦
+    tpSize (fun i : Fin x.nums.length ↦ x.nums[i.1]) x.target
+      ((Fintype.equivFin (TpElt (Fin x.nums.length) (tpFillers x))).symm j)
+
+/-- The branch condition: the Garey–Johnson window on the source, and a
+number count divisible by four — without which the source has no 4-partition
+at all, and with which the filler count comes out right. -/
+def ThreePartitionGood (x : NumberTargetInstance) : Prop :=
+  FourPartitionWindow x ∧ 4 ∣ x.nums.length
+
+instance : DecidablePred ThreePartitionGood := fun x ↦ by
+  unfold ThreePartitionGood
+  infer_instance
+
+/-- The fixed no-instance for the degenerate branch: all sizes even, bound
+odd — and windowed, so the branch lands inside the restriction too. -/
+theorem not_threePartition_parityNo :
+    ¬ THREE_PARTITION ⟨[4, 4, 4, 6, 6, 6], 15⟩ := by
+  intro h
+  unfold THREE_PARTITION at h
+  obtain ⟨parts, hcov, hprops⟩ := h
+  obtain ⟨p, ⟨hp, -⟩, -⟩ := hcov ⟨0, by decide⟩
+  obtain ⟨-, hsum⟩ := hprops p hp
+  have heven : (∑ i ∈ p, ([4, 4, 4, 6, 6, 6] : List ℕ)[i.1]) % 2 = 0 := by
+    have hz : ∀ a ∈ ([4, 4, 4, 6, 6, 6] : List ℕ), a % 2 = 0 := by decide
+    calc (∑ i ∈ p, ([4, 4, 4, 6, 6, 6] : List ℕ)[i.1]) % 2
+        = (∑ i ∈ p, ([4, 4, 4, 6, 6, 6] : List ℕ)[i.1] % 2) % 2 :=
+          Finset.sum_nat_mod p 2 _
+      _ = (∑ _i ∈ p, 0) % 2 := congrArg (· % 2)
+          (Finset.sum_congr rfl fun i _ ↦ hz _ (List.getElem_mem _))
+      _ = 0 := by simp
+  rw [hsum] at heven
+  exact absurd heven (by decide)
+
+/-- The instance map: the gadget when the branch condition holds, the parity
+no-instance otherwise. -/
+noncomputable def threePartitionInstance (x : NumberTargetInstance) :
+    NumberTargetInstance :=
+  if ThreePartitionGood x then ⟨tpNums x, tpBound x.target⟩
+  else ⟨[4, 4, 4, 6, 6, 6], 15⟩
+
+/-- Transport: 3-PARTITION of the emitted instance is the sized-partition
+question over the tagged element type. -/
+theorem threePartition_tpNums_iff (x : NumberTargetInstance) :
+    THREE_PARTITION ⟨tpNums x, tpBound x.target⟩ ↔
+      ∃ parts, IsSizedPartition
+        (tpSize (F := tpFillers x)
+          (fun i : Fin x.nums.length ↦ x.nums[i.1]) x.target) 3
+        (tpBound x.target) parts := by
+  unfold THREE_PARTITION tpNums
+  dsimp only
+  rw [exists_isSizedPartition_ofFn_iff]
+  exact (exists_isSizedPartition_iff_map
+    (Fintype.equivFin (TpElt (Fin x.nums.length) (tpFillers x))) _ 3 _).symm
+
+/-- On the gadget branch, the window's size bound holds pointwise; the
+positivity a filler needs comes from the pool being nonempty. -/
+theorem tp_pos_of_fillers {x : NumberTargetInstance}
+    (hs : ∀ i : Fin x.nums.length, 3 * x.nums[i.1] < x.target) :
+    0 < tpFillers x → 0 < x.target := by
+  intro hF
+  have hcard : 0 < Fintype.card (TpPair (Fin x.nums.length)) := by
+    unfold tpFillers at hF
+    omega
+  obtain ⟨p⟩ := Fintype.card_pos_iff.mp hcard
+  have := hs p.val.1
+  omega
+
+/-- Correctness of the instance map. -/
+theorem fourPartition_iff_threePartitionInstance (x : NumberTargetInstance) :
+    (FOUR_PARTITION.restrict FourPartitionWindow) x ↔
+      THREE_PARTITION (threePartitionInstance x) := by
+  unfold threePartitionInstance
+  by_cases hgood : ThreePartitionGood x
+  · rw [if_pos hgood, threePartition_tpNums_iff]
+    obtain ⟨hwin, n, hn⟩ := hgood
+    have hs : ∀ i : Fin x.nums.length, 3 * x.nums[i.1] < x.target := fun i ↦
+      (hwin.1 _ (List.getElem_mem i.isLt)).2
+    have hcardα : Fintype.card (Fin x.nums.length) = 4 * n := by
+      rw [Fintype.card_fin]; omega
+    constructor
+    · rintro ⟨-, parts, hparts⟩
+      have hpc : parts.card = n := by
+        have := hparts.card_univ
+        rw [hcardα] at this
+        omega
+      have hle := card_le_card_tpPair (fun i : Fin x.nums.length ↦ x.nums[i.1]) hparts
+      refine exists_tpPartition_of_isSizedPartition (F := tpFillers x)
+        (fun i : Fin x.nums.length ↦ x.nums[i.1]) hs hparts ?_
+      unfold tpFillers
+      rw [hpc] at hle ⊢
+      have hn4 : x.nums.length / 4 = n := by omega
+      rw [hn4]
+      omega
+    · rintro ⟨parts, hparts⟩
+      exact ⟨hwin, exists_isSizedPartition_of_tpPartition
+        (fun i : Fin x.nums.length ↦ x.nums[i.1]) hs hparts⟩
+  · rw [if_neg hgood]
+    refine iff_of_false ?_ not_threePartition_parityNo
+    rintro ⟨hwin, parts, hparts⟩
+    refine hgood ⟨hwin, ?_⟩
+    have := hparts.card_univ
+    rw [Fintype.card_fin] at this
+    exact ⟨parts.card, by omega⟩
+
+/-- The instance map lands inside the Garey–Johnson window on every input. -/
+theorem threePartitionWindow_threePartitionInstance
+    (x : NumberTargetInstance) :
+    ThreePartitionWindow (threePartitionInstance x) := by
+  unfold threePartitionInstance
+  by_cases hgood : ThreePartitionGood x
+  · rw [if_pos hgood]
+    obtain ⟨hwin, n, hn⟩ := hgood
+    have hs : ∀ i : Fin x.nums.length, 3 * x.nums[i.1] < x.target := fun i ↦
+      (hwin.1 _ (List.getElem_mem i.isLt)).2
+    have hcardα : Fintype.card (Fin x.nums.length) = 4 * n := by
+      rw [Fintype.card_fin]; omega
+    have hsum : 4 * ∑ i : Fin x.nums.length, x.nums[i.1]
+        = Fintype.card (Fin x.nums.length) * x.target := by
+      rw [Fintype.card_fin, ← hwin.2]
+      refine congrArg (4 * ·) ?_
+      conv_rhs => rw [← List.ofFn_getElem (xs := x.nums)]
+      exact (List.sum_ofFn).symm
+    have hFn : tpFillers x + n = Fintype.card (TpPair (Fin x.nums.length)) := by
+      unfold tpFillers
+      have hn4 : x.nums.length / 4 = n := by omega
+      rw [hn4]
+      have hle : n ≤ Fintype.card (TpPair (Fin x.nums.length)) := by
+        by_contra hc
+        push Not at hc
+        have hpool : Fintype.card (TpPair (Fin x.nums.length)) < n := hc
+        -- `n` pairs of indices exist as soon as there are `4n` indices
+        have h2 : 2 ≤ x.nums.length ∨ n = 0 := by omega
+        rcases h2 with h2 | rfl
+        · have : 0 < Fintype.card (TpPair (Fin x.nums.length)) := by
+            refine Fintype.card_pos_iff.mpr ⟨⟨(⟨0, by omega⟩, ⟨1, by omega⟩), ?_⟩⟩
+            simp [Fin.ext_iff]
+          -- with `n ≥ 1` the pool has at least `4n(4n−1) ≥ n` entries
+          have hinj : n ≤ Fintype.card (TpPair (Fin x.nums.length)) := by
+            have hmap : Function.Injective
+                (fun j : Fin n ↦ (⟨(⟨4 * j.val, by omega⟩,
+                  ⟨4 * j.val + 1, by omega⟩), by simp [Fin.ext_iff]⟩ :
+                    TpPair (Fin x.nums.length))) := by
+              intro a b hab
+              have := congrArg (fun p ↦ (p.val.1 : ℕ)) hab
+              simp only at this
+              exact Fin.ext (by omega)
+            have := Fintype.card_le_of_injective _ hmap
+            rwa [Fintype.card_fin] at this
+          omega
+        · omega
+      omega
+    unfold ThreePartitionWindow
+    dsimp only
+    constructor
+    · intro a ha
+      unfold tpNums at ha
+      rw [List.mem_ofFn] at ha
+      obtain ⟨j, rfl⟩ := ha
+      exact tp_window (fun i : Fin x.nums.length ↦ x.nums[i.1]) hs (tp_pos_of_fillers hs) _
+    · unfold tpNums
+      rw [List.sum_ofFn, List.length_ofFn]
+      have htot := tp_total_sum (F := tpFillers x) (fun i : Fin x.nums.length ↦ x.nums[i.1]) hs
+        hcardα hFn hsum
+      rw [← htot, Equiv.sum_comp
+        (Fintype.equivFin (TpElt (Fin x.nums.length) (tpFillers x))).symm
+        (tpSize (F := tpFillers x)
+          (fun i : Fin x.nums.length ↦ x.nums[i.1]) x.target)]
+  · rw [if_neg hgood]
+    exact ⟨by decide, by decide⟩
+
+/-- The reduction 4-PARTITION → 3-PARTITION, landing inside the Garey–Johnson
+window: 3-PARTITION is hard even when every size lies strictly between `B/4`
+and `B/2` and the sizes total `m·B`. The source is 4-PARTITION *inside its
+own window*, which is exactly what the 3-dimensional-matching reduction
+delivers. -/
+noncomputable def fourPartitionToThreePartition :
+    FOUR_PARTITION.restrict FourPartitionWindow ⟶ᵣ
+      THREE_PARTITION.restrict ThreePartitionWindow :=
+  Reduction.codRestrict
+    ⟨threePartitionInstance, fourPartition_iff_threePartitionInstance⟩
+    ThreePartitionWindow threePartitionWindow_threePartitionInstance
+
+/-- The same map, read against the unrestricted target. -/
+noncomputable def fourPartitionToThreePartitionPlain :
+    FOUR_PARTITION.restrict FourPartitionWindow ⟶ᵣ THREE_PARTITION :=
+  ⟨threePartitionInstance, fourPartition_iff_threePartitionInstance⟩
+
+/-- 3-DIMENSIONAL MATCHING reduces to 3-PARTITION, by composition through
+4-PARTITION — the Garey–Johnson chain, end to end. -/
+noncomputable def matching3DToThreePartition :
+    MATCHING_3D ⟶ᵣ THREE_PARTITION.restrict ThreePartitionWindow :=
+  matching3DToFourPartition.comp fourPartitionToThreePartition
+
+end Glue
 
 end Hardness
