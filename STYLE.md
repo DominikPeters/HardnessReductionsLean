@@ -369,6 +369,25 @@ element list). Whenever the certificate's numbering is not onto the target's
 positions from raw input alone, the program must filter first (`goodEdges`).
 The tell: the transport lemma's `↔` fails in the backward direction.
 
+### Transporting a tagged index type to list positions
+
+A gadget indexed by a tagged type (`↥T × Fin 4`, one block of numbers per
+surviving object) meets a target problem indexed by *positions* of the emitted
+list. Two moves keep the passage cheap (precedent: the 4-PARTITION annex).
+
+- **Introduce the bijection together with its defining formula**, not as a
+  bare term:
+  `obtain ⟨E, hE⟩ : ∃ e : Tagged ≃ Fin L.length, ∀ p, (e p).val = <formula> := ⟨…, fun _ ↦ rfl⟩`.
+  Every later step rewrites with `hE`; the numbering combinators
+  (`Numbering.prod`, `equivFin`) never appear again, and nothing downstream
+  can get stuck unfolding them.
+- **Prove the pointwise reading with `getElem?`, then convert once.**
+  `L[(E p).val]? = some (size p)` is motive-free — the index is a plain `ℕ`
+  and the block lemmas (`getElem?_flatMap_four`) speak `getElem?` anyway.
+  Convert to `L[i] = size (E.symm i)` at the end via
+  `List.getElem?_eq_getElem` and `Option.some_inj`; the sum and the
+  membership arguments both want that form.
+
 ### Combinators to reach for
 
 - Environment-dependent filtering is `Code.filterMapEnv` / `Code.filterEnv` —
@@ -493,6 +512,36 @@ dependent proof mentions, and the fix is term mode.
   bounded by it. When the function being applied is non-dependent in the
   argument to change, `congrArg` in term mode does the rewrite with no motive
   at all.
+
+### Instance mismatches, not term mismatches
+
+A tactic can fail on two terms that *print identically*. The mismatch is then
+in an implicit type or a `Decidable` instance, and no amount of rewriting the
+visible structure helps.
+
+- **`classical` at the top of a long proof is not free.** It installs
+  `Classical.propDecidable` locally, and any later `change`/`exact` that must
+  reproduce a `Decidable` argument already present in the goal (an `if` from
+  an unfolded gadget size) synthesizes the classical instance instead —
+  "synthesized type class instance is not definitionally equal". Add
+  `classical` where a proof needs it, not by reflex.
+- **Rewriting an `if`'s condition:** `if_congr` needs its second `Decidable`
+  argument *synthesized*, before unification can supply the one from the
+  goal, and fails outright. `simp only [h.symm]` with the condition
+  equivalence rewrites the condition and rebuilds the instance; feed it a
+  rfl-`show` for whatever projection defeq blocks the match
+  (`show (pval th).1 = ↑(↑th).1 from rfl`) and close with `rfl`, which
+  absorbs the two instances' difference.
+- **A `rw` whose pattern is displayed identically to the goal's subterm** is a
+  re-elaboration mismatch: spelling the lemma's arguments out again picks up
+  different implicit types than the goal carries (`Fin.val` at `(decode x).W`
+  versus at the `Fin` it definitionally is). Take the arguments *from the
+  goal* — `refine Iff.trans ?_ (lemma e _ 4 _).symm` leaves them to
+  unification — and rewrite only with hypotheses whose statement the same
+  elaboration produced.
+- `set_option maxHeartbeats N in` goes **before** the docstring (the same
+  placement trap as `omit`), and the mathlib linter wants the explanatory
+  comment *after* the `set_option` line.
 
 ### Stating things so `rw` does not have to
 

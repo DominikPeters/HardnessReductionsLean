@@ -4,9 +4,9 @@ The prioritized work queue. When an item lands, delete it here; distilled
 style rules go to `STYLE.md`, outward-facing summaries to `README.md`.
 Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
-are GJ appendix numbers. Last revised 2026-07-21.
+are GJ appendix numbers. Last revised 2026-07-31.
 
-Current state: twenty-three problems and thirty-nine reductions,
+Current state: twenty-six problems and forty-two reductions,
 **all certified end to end** — the correctness catalog and the certified
 catalog coincide. Every problem carries its representation pair
 (one `Representation.lean` per domain): each abstract problem provably
@@ -50,21 +50,19 @@ line per problem once the domain's encoding exists.
    citation cluster ([GJS 1976] + [GJ 1977a] + [Maier–Storer 1977]) that the
    primary construction does not support by itself. Land it when a descendant
    needs regularity, and settle the citation question then.
-3. **3-PARTITION** [SP15] ← 3DM via 4-PARTITION (GJ §4.2). The numbers in
-   the construction are polynomially bounded, so the reduction is honest in
-   the bit-charged size model. The *strong* NP-hardness statement (hardness
-   under unary encoding) is a theorem about a different encoding; the design
-   is fixed (`materials/unary-design-2026-07-21.md`): unary `n` is a list of
-   length `n` (`Ty.unary := .list .bool` abbrev, decoder `List.length`) — no
-   engine change, since `Ty.size` already charges lists by length. Derived
-   `unary*` combinators with `unaryVal`-phrased eval lemmas land in a
-   domain-level gadget pair `Numbers/Unary.lean` + `Numbers/Unary/Code.lean`
-   (strict rule: annexes build unary values only through the sugar, so the
-   eval simp set stays complete; override needs a recorded reason). The
-   certified reduction targets the unary concrete problem; the binary
-   statement follows by composing with the certified unary → binary program,
-   and the case-study artifact is `no_binary_to_unary`: the blanket theorem
-   as a lower bound, proving binary → unary is not a `Code` program.
+3. **3-PARTITION** [SP15] ← 4-PARTITION (GJ §4.2, Theorem 4.4), completing
+   the strong-hardness chain whose first half (3DM → 4-PARTITION, against the
+   unary concrete problem) is in the catalog. The source is
+   `FOUR_PARTITION.restrict FourPartitionWindow` — exactly what the 3DM
+   reduction delivers — and the construction is one "regular" element per
+   number, two "pairing" elements per pair of numbers, and `8n²−3n` "filler"
+   elements, with bound `64B + 4`. Residues mod `4` classify the parts;
+   Garey–Johnson's exchange argument for the backward direction is replaced
+   by a multiplicity count on the pairing elements' matched values. Still
+   owed with it: the representation pairs for the unary avatars, the
+   certified unary → binary program, and `no_binary_to_unary` in
+   `Numbers/Representation.lean` — the blanket theorem read as a lower bound,
+   proving that binary → unary is not a `Code` program.
 4. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
    the signed-number decision (a `Ty` extension vs. an inequality normal
    form avoiding negatives). Defer until a second client for signed weights

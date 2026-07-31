@@ -107,6 +107,8 @@ import HardnessReductions.Sets.ExactCover3.Encoding
 import HardnessReductions.Sets.ExactCover3.FromMatching3D
 import HardnessReductions.Sets.ExactCover3.FromMatching3D.Certified
 import HardnessReductions.Sets.Representation
+import HardnessReductions.Numbers.Unary
+import HardnessReductions.Numbers.Unary.Code
 import HardnessReductions.Numbers.Encoding
 import HardnessReductions.Numbers.SubsetSum
 import HardnessReductions.Numbers.SubsetSum.FromVertexCover
@@ -118,4 +120,8 @@ import HardnessReductions.Numbers.Partition.FromSubsetSum.Certified
 import HardnessReductions.Numbers.Knapsack
 import HardnessReductions.Numbers.Knapsack.FromSubsetSum
 import HardnessReductions.Numbers.Knapsack.FromSubsetSum.Certified
+import HardnessReductions.Numbers.Partition4
+import HardnessReductions.Numbers.Partition4.FromMatching3D
+import HardnessReductions.Numbers.Partition4.FromMatching3D.Code
+import HardnessReductions.Numbers.Partition4.FromMatching3D.Adequacy
 import HardnessReductions.Numbers.Representation

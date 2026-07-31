@@ -510,6 +510,8 @@ theorem goodInstance_eval_true_iff (x : Matching3DTy.denote) :
 /-! ## The good branch, assembled -/
 
 set_option maxHeartbeats 1000000 in
+-- the assembly below is long, not hard: the default budget runs out on its
+-- sheer length, not on any one step
 /-- The gadget branch, in full: with the branch condition satisfied, the
 decoded output is 4-partitionable exactly when the decoded input has a
 matching — and it sits inside the Garey–Johnson window. One proof serves
@@ -535,7 +537,7 @@ theorem good_branch (x : Matching3DTy.denote)
   have hvals_mem : ∀ th : ↥(decodeMatching3D x).triples,
       pval th ∈ dedupTriples.eval x := by
     intro th
-    show (Fin.val th.val.1, Fin.val th.val.2.1, Fin.val th.val.2.2)
+    change (Fin.val th.val.1, Fin.val th.val.2.1, Fin.val th.val.2.2)
       ∈ dedupTriples.eval x
     rw [mem_dedupTriples_eval]
     exact ⟨(mem_decodeMatching3D_triples x th.val).mp th.2, Fin.isLt th.val.1,
@@ -702,7 +704,7 @@ theorem good_branch (x : Matching3DTy.denote)
     · intro j
       obtain ⟨th, hth⟩ := hlift _ (List.getElem_mem j.isLt)
       refine ⟨th, Fin.ext ?_⟩
-      show (dedupTriples.eval x).idxOf (pval th) = Fin.val j
+      change (dedupTriples.eval x).idxOf (pval th) = Fin.val j
       rw [hth]
       exact hnodup.getElem_inj_iff.mp
         (List.getElem_idxOf

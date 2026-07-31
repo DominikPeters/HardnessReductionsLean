@@ -143,6 +143,7 @@ flowchart LR
     SS["SUBSET SUM"]
     PART["PARTITION"]
     KNAP["KNAPSACK"]
+    P4["4-PARTITION"]
   end
   SAT --> SAT3
   SAT --> OCC3
@@ -163,6 +164,7 @@ flowchart LR
   HC --> TSP
   SS --> PART
   SS --> KNAP
+  M3D --> P4
   SAT3 --> NAE3
   SAT3 --> M2SAT
   M2SAT --> SMC
@@ -305,8 +307,18 @@ flowchart LR
 - **KNAPSACK** ([`Numbers/Knapsack.lean`](HardnessReductions/Numbers/Knapsack.lean))
   — hard from SUBSET SUM (sizes and values both the given numbers, so the
   capacity bounds from above exactly what the goal bounds from below).
+- **4-PARTITION** ([`Numbers/Partition4.lean`](HardnessReductions/Numbers/Partition4.lean))
+  — hard from 3-DIMENSIONAL MATCHING, even inside the Garey–Johnson window
+  (every size strictly between `B/5` and `B/3`, sizes totalling `m·B`): four
+  base-`r` numbers per triple, the triple itself and one copy for each of its
+  three members, a copy being "actual" or "dummy" according to whether the
+  triple is that member's designated occurrence. The leading digits are
+  chosen so that `10 + 10 + 10 = 11 + 11 + 8` is the only alternative
+  available to a part, which forces its three copies to be all actual or all
+  dummy. The certificate targets the *unary* encoding of numbers, so the
+  generic cost bound is a bound in the emitted numbers' values.
 
-Twenty-five problems and forty-one reductions, every one certified end to
+Twenty-six problems and forty-two reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
