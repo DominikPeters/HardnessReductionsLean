@@ -75,7 +75,11 @@ Further rules for the statement:
   *equivalent* to `Gᶜ.Colorable k`; the second definition would have made the
   reduction from K-COLORABILITY true by `rfl` and proved nothing. The tell: a
   reduction whose correctness proof is `Iff.rfl` has a definition that
-  absorbed the theorem.
+  absorbed the theorem. MULTIPROCESSOR SCHEDULING is the same choice made
+  again: start times with a load bound, as Garey–Johnson state it, and *not* a
+  partition of the tasks into `m` groups — which would have been BIN PACKING
+  under another name, and would have thrown away the interval-colouring
+  argument that is the entry's whole content.
 - When several entries ask *different questions of the same Garey–Johnson
   instance*, they share one instance type and one encoding
   (`SetSystemInstance`; `GraphThresholdInstance`), and each entry file holds
@@ -103,6 +107,17 @@ interesting mathematics reusable.
   something the target rejects instead (`pad3`); the restriction is then
   *reflected* rather than assumed — the backward direction derives the bound
   (precedent: `naeSatisfiable_naeSplit_iff`).
+- **A data-preserving reduction still has to be checked on the degenerate
+  instances, and the `ℕ`-for-`Z⁺` convention is where they bite.** Bin packing
+  and multiprocessor scheduling ask the same question of the same data — but an
+  item of size *zero* still has to be put in some bin, while a task of length
+  zero is invisible to every load count, so at `bins = 0` the "identity"
+  reduction sends a no-instance to a yes-instance. Two habits follow: enumerate
+  the instances where a *count* field is zero before believing a map is the
+  identity, and fix the divergence by emitting different data in that branch
+  (here, unit lengths, which no processor can run) rather than by restricting
+  the source problem — a restriction would have to be justified, and this one
+  could not be.
 - The *direction* of a threshold decides what must be proved about the naming
   maps: minimization (`s.card ≤ k`) needs only `Finset.card_image_le`;
   maximization (`k ≤ s.card`) needs **injectivity**. One construction can

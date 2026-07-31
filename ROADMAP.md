@@ -6,7 +6,7 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-31.
 
-Current state: thirty-one problems and forty-seven reductions, every one
+Current state: thirty-two problems and forty-eight reductions, every one
 certified end to end. Every problem carries its representation pair
 (one `Representation.lean` per domain): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
@@ -36,23 +36,16 @@ line per problem once the domain's encoding exists.
 
 ## P1 — the big constructions
 
-1. **The packing–scheduling axis**, sharing one toolkit. The catalog holds
-   3-PARTITION — Garey–Johnson's own reason for it is the sequencing section —
-   and spends it nowhere; Garey–Johnson's A5 (*sequencing and scheduling*) is
-   absent. BIN PACKING has landed from PARTITION; what remains:
+1. **The packing–scheduling axis.** `Scheduling/` exists, with
+   MULTIPROCESSOR SCHEDULING in it and the time-line accounting
+   (`Scheduling/Timing.lean`) the rest of the section will reuse. What remains:
    - **BIN PACKING** [SR1] ← 3-PARTITION *inside* `ThreePartitionWindow`
      (bins = `n/3`, capacity `B`), which is where the window condition finally
-     earns its keep and where BIN PACKING becomes strongly hard.
-   - **MULTIPROCESSOR SCHEDULING** [SS8] ← BIN PACKING, the first tenant of
-     `Scheduling/`. Karp's JOB SEQUENCING neighbourhood, and the entry with
-     the actual mathematics: the data map is the identity up to re-pairing, so
-     the whole reduction *is* the theorem that a schedule for `m` processors
-     meeting deadline `D` exists iff the tasks split into `m` groups of total
-     length `≤ D`. Forward is prefix-sum packing; backward is interval
-     colouring (remove the last-starting task; its conflicts all run at its
-     own start time, so `≤ m - 1` colours are blocked). PARTITION →
-     MULTIPROCESSOR SCHEDULING then exists by composition, and the strong
-     version follows from the 3-PARTITION bin-packing entry the same way.
+     earns its keep. It makes BIN PACKING strongly hard, and MULTIPROCESSOR
+     SCHEDULING with it, by the certificate already in place. The obstacle is
+     arithmetic, not combinatorial: the bin count `n/3` is a division, and the
+     4-PARTITION → 3-PARTITION annex's trick for `m/4` (enumerate the positions
+     `i` with `4i < m`) is the pattern to copy.
    - **SEQUENCING WITH RELEASE TIMES AND DEADLINES** [SS1] ← 3-PARTITION
      (Garey–Johnson 1977b, §4.2): the real gadget of the group. `m - 1`
      unit-length enforcer tasks with release `i(B+1) - 1` and deadline

@@ -113,7 +113,7 @@ for a cost model designed to be honest (see the size discipline below).
 
 Reductions are filed under their **target** problem — each is a proof that the
 target is hard, and every reduction in the catalog is certified in the `Code`
-layer. The picture keeps one arrow per construction; fifteen
+layer. The picture keeps one arrow per construction; sixteen
 further edges
 exist in the library as one-line derivations — composites, and the weakening
 3SAT → SAT (an instance of `CertifiedReduction.ofRestrict`, whose width test
@@ -148,6 +148,9 @@ flowchart LR
   subgraph Networks
     TSP["TRAVELING SALESMAN"]
     ST["STEINER TREE"]
+  end
+  subgraph Scheduling
+    MPS["MULTIPROCESSOR SCHEDULING"]
   end
   subgraph Sets
     SC["SET COVER"]
@@ -187,6 +190,7 @@ flowchart LR
   SS --> PART
   SS --> KNAP
   PART --> BP
+  BP --> MPS
   M3D --> P4
   P4 --> P3
   SAT3 --> NAE3
@@ -388,13 +392,27 @@ flowchart LR
   division primitive: the language has none, and the enumerated positions `i`
   with `4i < m` are exactly `⌈m/4⌉` many.
 
-Thirty-one problems and forty-seven reductions, every one certified end to
+- **MULTIPROCESSOR SCHEDULING** ([`Scheduling/MultiprocessorScheduling.lean`](HardnessReductions/Scheduling/MultiprocessorScheduling.lean))
+  — hard from BIN PACKING, and hence from PARTITION. The instance data crosses
+  over almost unchanged (sizes become task lengths, bins become processors,
+  the capacity becomes the deadline), so the reduction *is* the theorem that
+  the two questions coincide: tasks meet a deadline on `m` processors iff they
+  split into `m` groups of total length within it. A packing becomes a schedule
+  by running each bin's items back to back; a schedule becomes a packing by
+  interval colouring — paint the last-starting task last, and everything it
+  conflicts with is running at its own start instant, so at most `m − 1`
+  colours are blocked. The problem is stated as Garey–Johnson state it, with
+  start times and a load bound and no mention of which processor runs what;
+  stating it as a partition into groups would have been stating BIN PACKING,
+  and would have made the reduction true by `rfl`.
+
+Thirty-two problems and forty-eight reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
 acquires one before the next entry starts. Certified reductions compose (the
 certificate of a composite is the composite program), and every entry carries
-its representation theorems (`<Domain>/Representation.lean`, all six
+its representation theorems (`<Domain>/Representation.lean`, all seven
 domains): each abstract problem reduces to its concrete encoding and back, so
 the certified pipeline's conclusions transfer to the abstract problems by
 composition.

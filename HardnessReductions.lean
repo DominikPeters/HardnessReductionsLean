@@ -147,3 +147,10 @@ import HardnessReductions.Numbers.Partition3.FromPartition4
 import HardnessReductions.Numbers.Partition3.FromPartition4.Code
 import HardnessReductions.Numbers.Partition3.FromPartition4.Adequacy
 import HardnessReductions.Numbers.Representation
+import HardnessReductions.Scheduling.Defs
+import HardnessReductions.Scheduling.Timing
+import HardnessReductions.Scheduling.MultiprocessorScheduling
+import HardnessReductions.Scheduling.Encoding
+import HardnessReductions.Scheduling.MultiprocessorScheduling.FromBinPacking
+import HardnessReductions.Scheduling.MultiprocessorScheduling.FromBinPacking.Certified
+import HardnessReductions.Scheduling.Representation
