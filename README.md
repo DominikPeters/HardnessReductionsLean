@@ -147,6 +147,7 @@ flowchart LR
   end
   subgraph Networks
     TSP["TRAVELING SALESMAN"]
+    ST["STEINER TREE"]
   end
   subgraph Sets
     SC["SET COVER"]
@@ -166,6 +167,7 @@ flowchart LR
   SAT --> OCC3
   SAT --> M3D
   M3D --> X3C
+  X3C --> ST
   SAT --> CLIQUE
   CLIQUE --> IS
   IS --> CLIQUE
@@ -308,6 +310,16 @@ flowchart LR
   quantifies over walks, bridged once by
   `exists_isHamiltonianCycle_iff_exists_equiv`
   ([`Hamiltonicity.lean`](HardnessReductions/Hamiltonicity.lean)).
+- **STEINER TREE IN GRAPHS** ([`Networks/SteinerTree.lean`](HardnessReductions/Networks/SteinerTree.lean))
+  — hard from EXACT COVER BY 3-SETS (Garey–Johnson [ND12]: a root joined to a
+  vertex per available 3-set, each 3-set joined to its three elements, all
+  weights `1`, the root and the ground elements required, budget `4q` for
+  `|Z| = 3q`). Unit weights make a subtree cost one less than the number of
+  vertices it spans, so the budget bounds how many 3-set vertices a subtree can
+  touch, while covering the elements bounds it from below; the two bounds meet
+  exactly at an exact cover. A subtree is presented as its own carrier
+  (`W : Finset V`) with a tree on it, which is what lets mathlib's `IsTree`
+  state a predicate about spanning `R` rather than spanning `V`.
 - **SET COVER** ([`Sets/SetCover.lean`](HardnessReductions/Sets/SetCover.lean))
   — hard from VERTEX COVER (cover the edges by vertex stars: a vertex's set
   is its incident edges, and `k` stars cover the ground set iff the `k`
@@ -368,7 +380,7 @@ flowchart LR
   division primitive: the language has none, and the enumerated positions `i`
   with `4i < m` are exactly `⌈m/4⌉` many.
 
-Twenty-nine problems and forty-five reductions, every one certified end to
+Thirty problems and forty-six reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
@@ -488,7 +500,6 @@ prioritized queue. The standing themes:
 - **More catalog entries and restrictions.** Garey–Johnson's "six basic
   problems" (3SAT, 3DM, VERTEX COVER, PARTITION, HAMILTONIAN CIRCUIT, CLIQUE)
   are all present; the queue now favours entries that stress something new —
-  a new instance shape, domain folder, combinator, or proof pattern — with
-  STEINER TREE and the weighted problems of the `Networks/` domain next.
+  a new instance shape, domain folder, combinator, or proof pattern.
 - **The machine-model bridge**, once mathlib has a formalization of
   polynomial-time computation to bridge to.

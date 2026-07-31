@@ -92,7 +92,10 @@ import HardnessReductions.Networks.TravelingSalesman
 import HardnessReductions.Networks.Encoding
 import HardnessReductions.Networks.TravelingSalesman.FromHamiltonianCircuit
 import HardnessReductions.Networks.TravelingSalesman.FromHamiltonianCircuit.Certified
-import HardnessReductions.Networks.Representation
+import HardnessReductions.Networks.SteinerTree
+import HardnessReductions.Networks.SteinerTree.FromExactCover3
+import HardnessReductions.Networks.SteinerTree.FromExactCover3.Code
+import HardnessReductions.Networks.SteinerTree.FromExactCover3.Adequacy
 import HardnessReductions.Graph.Representation
 import HardnessReductions.Sets.Defs
 import HardnessReductions.Sets.Encoding
@@ -118,6 +121,7 @@ import HardnessReductions.Sets.ExactCover3.Encoding
 import HardnessReductions.Sets.ExactCover3.FromMatching3D
 import HardnessReductions.Sets.ExactCover3.FromMatching3D.Certified
 import HardnessReductions.Sets.Representation
+import HardnessReductions.Networks.Representation
 import HardnessReductions.Numbers.Unary
 import HardnessReductions.Numbers.Unary.Code
 import HardnessReductions.Numbers.Encoding

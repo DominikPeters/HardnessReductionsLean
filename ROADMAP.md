@@ -6,7 +6,7 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-31.
 
-Current state: twenty-nine problems and forty-five reductions, every one
+Current state: thirty problems and forty-six reductions, every one
 certified end to end. Every problem carries its representation pair
 (one `Representation.lean` per domain): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
@@ -36,12 +36,7 @@ line per problem once the domain's encoding exists.
 
 ## P1 — the big constructions
 
-1. **STEINER TREE** [ND12] ← X3C: the second tenant of `Networks/`, which now
-   has a weights convention to reuse (`Networks/Encoding.lean`: an association
-   list keyed by an index pair, absent means the junk default). Needs edge
-   weights on a *graph* rather than a full matrix, and subtree/connectivity
-   predicates (`SimpleGraph.Connected` exists).
-2. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
+1. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
    degree-3 graphs, `= 3` rather than the `≤ 3` now in the catalog. A separate
    padding reduction with its own source: Garey–Johnson–Stockmeyer's Theorem
    2.6 delivers the bound, not the regularity (half its circuit vertices have
@@ -49,11 +44,11 @@ line per problem once the domain's encoding exists.
    citation cluster ([GJS 1976] + [GJ 1977a] + [Maier–Storer 1977]) that the
    primary construction does not support by itself. Land it when a descendant
    needs regularity, and settle the citation question then.
-3. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
+2. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
    the signed-number decision (a `Ty` extension vs. an inequality normal
    form avoiding negatives). Defer until a second client for signed weights
    appears.
-4. **DIRECTED HAMILTONIAN CIRCUIT** [GT38] ← HAMILTONIAN CIRCUIT, by
+3. **DIRECTED HAMILTONIAN CIRCUIT** [GT38] ← HAMILTONIAN CIRCUIT, by
    bidirection (`Digraph.ofSimpleGraph` again: directed Hamiltonian circuits
    of a bidirected graph are its undirected Hamiltonian cycles), which
    supersedes Karp's own VERTEX COVER → DIRECTED HC now that undirected HC is

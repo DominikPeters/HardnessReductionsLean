@@ -222,6 +222,18 @@ Beyond that:
   and the walk API that looked like a prerequisite is never built. The tell
   that this applies: no proof needs to *quantify over* the objects, only to
   produce one or to rule them all out at once.
+- **A witness with a carrier of its own transports along `SimpleGraph.Iso.map`.**
+  When a predicate quantifies over a graph on a *subset* of the vertices — a
+  subtree spanning only the required vertices — the entry's renaming-invariance
+  lemma has to move the carrier too: send `W` to `W.image e`, the graph to
+  `T.map (e.subtypeEquiv …).toEmbedding`, and read `IsTree` off
+  `Iso.isTree_iff` and the edge sum off `Finset.sum_nbij'` through
+  `Sym2.map`. Nothing about trees is reproved (precedent:
+  `steinerTree_of_equiv`). The companion decision at the entry: state weight
+  agreement only *on edges of the graph*, since that is where a weight is read
+  — a gadget with a constant weight function disagrees with a decoder's junk
+  default everywhere else, and requiring agreement there would make the
+  invariance lemma unusable.
 - **Carry the position data the certificate will need.** The language has no
   prefix-sum scan, so anything a chained gadget needs to know about an
   occurrence — its position within its clause, its clause's width — must ride
@@ -275,6 +287,17 @@ needed, so prove that and nothing more.
   one bridge lemma "the arithmetic is the layout" (`extIdx_eq_num` — a
   constructor case split, `simp only` on the faces, then `ring`). Either way
   state the layout's `_size` lemma once and `rw` with it.
+- A gadget with a distinguished **root** vertex has tag type `Option _`, and
+  `Numbering.option` is its block: the root takes position `0` and the rest
+  shifts by one. Order the *program's* output to match the numbering's blocks
+  rather than the other way round — the layout is then read off the
+  combinators, and the face lemmas are `rfl` (precedent: the Steiner annex,
+  laid out root, elements, 3-sets).
+- **State a numbering's face lemmas in the type the tag actually has.** When
+  the tag type is a projection (`(decode x).Z`, definitionally `Fin n`), a face
+  lemma stated over `Fin n` will not `rw` against a goal built from the
+  projection: the two are defeq but not syntactic, and `rw` matches
+  syntactically. Bind the projection.
 - For **occurrence-indexed** tag types (a sigma of `Fin`s, clauses differing
   in width), the bijection is mathlib's `finSigmaFinEquiv`, wrapped as a
   block via `Numbering.ofEquiv`; the residue is one indexing lemma matching
