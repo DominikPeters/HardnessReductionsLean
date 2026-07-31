@@ -158,6 +158,63 @@ multiplicities are symmetric under `v ↦ B - v` splits into pairs summing to
 equal-sized elements; the multiplicity count below is the same fact without
 the iteration, and so without its termination argument. -/
 
+/-- A finset carried into itself by a fixed-point-free involution has even
+cardinality — the parity half of a multiplicity count. -/
+theorem even_card_of_involution {T : Type*} (ι : T → T) :
+    ∀ S : Finset T, (∀ x ∈ S, ι x ∈ S) → (∀ x ∈ S, ι x ≠ x) →
+      (∀ x ∈ S, ι (ι x) = x) → Even S.card := by
+  classical
+  intro S
+  induction S using Finset.strongInduction with
+  | _ S ih =>
+    intro hmem hne hinv
+    rcases S.eq_empty_or_nonempty with rfl | ⟨x, hx⟩
+    · simp
+    · have hix : ι x ∈ S := hmem x hx
+      have hixne : ι x ≠ x := hne x hx
+      have hixe : ι x ∈ S.erase x := Finset.mem_erase.mpr ⟨hixne, hix⟩
+      have hsub : (S.erase x).erase (ι x) ⊂ S :=
+        lt_of_le_of_lt (Finset.erase_subset _ _) (Finset.erase_ssubset hx)
+      have hmemS : ∀ y ∈ (S.erase x).erase (ι x), y ∈ S := fun y hy ↦
+        Finset.mem_of_mem_erase (Finset.mem_of_mem_erase hy)
+      have hstep : ∀ y ∈ (S.erase x).erase (ι x),
+          ι y ∈ (S.erase x).erase (ι x) := by
+        intro y hy
+        have hyS := hmemS y hy
+        have hy1 : y ≠ ι x := (Finset.mem_erase.mp hy).1
+        have hy2 : y ≠ x := (Finset.mem_erase.mp (Finset.mem_of_mem_erase hy)).1
+        refine Finset.mem_erase.mpr ⟨fun hc ↦ ?_,
+          Finset.mem_erase.mpr ⟨fun hc ↦ ?_, hmem y hyS⟩⟩
+        · exact hy2 (by rw [← hinv y hyS, hc, hinv x hx])
+        · exact hy1 (by rw [← hinv y hyS, hc])
+      obtain ⟨c, hc⟩ := ih _ hsub hstep (fun y hy ↦ hne y (hmemS y hy))
+        (fun y hy ↦ hinv y (hmemS y hy))
+      refine ⟨c + 1, ?_⟩
+      rw [Finset.card_erase_of_mem hixe, Finset.card_erase_of_mem hx] at hc
+      have h1 : 1 ≤ S.card := Finset.card_pos.mpr ⟨x, hx⟩
+      have h2 : 2 ≤ S.card := by
+        have := Finset.card_pos.mpr ⟨ι x, hixe⟩
+        rw [Finset.card_erase_of_mem hx] at this
+        omega
+      omega
+
+/-- Two filtered counts agree when an involution of the ambient finset swaps
+the two predicates. -/
+theorem card_filter_eq_of_involution {T : Type*} (S : Finset T)
+    (p q : T → Prop) [DecidablePred p] [DecidablePred q] (ι : T → T)
+    (hmem : ∀ x ∈ S, ι x ∈ S) (hinv : ∀ x ∈ S, ι (ι x) = x)
+    (hpq : ∀ x ∈ S, p x → q (ι x)) (hqp : ∀ x ∈ S, q x → p (ι x)) :
+    (S.filter p).card = (S.filter q).card := by
+  refine Finset.card_nbij' ι ι ?_ ?_ ?_ ?_
+  · intro x hx
+    obtain ⟨hxS, hxp⟩ := Finset.mem_filter.mp hx
+    exact Finset.mem_filter.mpr ⟨hmem x hxS, hpq x hxS hxp⟩
+  · intro x hx
+    obtain ⟨hxS, hxq⟩ := Finset.mem_filter.mp hx
+    exact Finset.mem_filter.mpr ⟨hmem x hxS, hqp x hxS hxq⟩
+  · exact fun x hx ↦ hinv x (Finset.mem_filter.mp hx).1
+  · exact fun x hx ↦ hinv x (Finset.mem_filter.mp hx).1
+
 /-- Removing two elements decreases each filtered count by the elements'
 own contribution — the bookkeeping step of `exists_pairs_of_card_symm`. -/
 theorem card_filter_erase_two {T : Type*} [DecidableEq T] (p : T → Prop)

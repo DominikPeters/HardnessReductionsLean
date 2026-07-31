@@ -611,8 +611,8 @@ theorem exists_tpPartition_of_isSizedPartition (s : α → ℕ) {B : ℕ}
       · rintro (⟨Y, c⟩ | u) hmem
         · exfalso
           cases c
-          · simpa using hmem
-          · simpa using hmem
+          · simp at hmem
+          · simp at hmem
         · refine congrArg Sum.inr ?_
           have hk : k = e u := by simpa using hmem
           rw [hk, Equiv.symm_apply_apply]
@@ -631,5 +631,283 @@ theorem exists_tpPartition_of_isSizedPartition (s : α → ℕ) {B : ℕ}
     · exact tpPartFill_sum s hs _ _
 
 end Forward
+
+/-! ## A 3-partition becomes a 4-partition -/
+
+section Backward
+
+variable {α : Type} [Finite α] {F : ℕ}
+
+/-- **The backward direction**: from a 3-partition of the constructed
+instance back to a 4-partition of the source. The regular parts pair up
+because the pairing elements they use still have complementary-value
+multiplicities — the pool splits into matched pairs, and so do the pairing
+elements sitting in filler parts. -/
+theorem exists_isSizedPartition_of_tpPartition (s : α → ℕ) {B : ℕ}
+    (hs : ∀ a, 3 * s a < B) {π : Finset (Finset (TpElt α F))}
+    (h3 : IsSizedPartition (tpSize s B) 3 (tpBound B) π) :
+    ∃ parts : Finset (Finset α), IsSizedPartition s 4 B parts := by
+  classical
+  have : Fintype α := Fintype.ofFinite α
+  -- every index sits in a part with one other index and one pairing element
+  have hreg : ∀ a : α, ∃ (b : α) (q : TpPair α × Bool), a ≠ b ∧
+      ({Sum.inl a, Sum.inl b, Sum.inr (Sum.inl q)} : Finset (TpElt α F)) ∈ π ∧
+        tpBeta (F := F) s B (Sum.inr (Sum.inl q)) = s a + s b := by
+    intro a
+    obtain ⟨P, ⟨hP, haP⟩, -⟩ := h3.1 (Sum.inl a)
+    obtain ⟨hcard, hsum⟩ := h3.2 P hP
+    obtain ⟨b, q, hab, hPeq, hbeta⟩ := tp_part_of_mem_reg s hs hcard hsum haP
+    exact ⟨b, q, hab, hPeq ▸ hP, hbeta⟩
+  choose partner pe hpne hpπ hpbeta using hreg
+  -- a pairing element determines its part's two indices
+  have hpe_eq : ∀ a c : α, pe c = pe a → c = a ∨ c = partner a := by
+    intro a c hac
+    have heq := h3.eq_of_mem (a := Sum.inr (Sum.inl (pe c))) (hpπ c) (hpπ a)
+      (by simp) (by rw [hac]; simp)
+    have hmem : (Sum.inl c : TpElt α F)
+        ∈ ({Sum.inl a, Sum.inl (partner a), Sum.inr (Sum.inl (pe a))} :
+          Finset (TpElt α F)) := heq ▸ (by simp)
+    simpa using hmem
+  -- the partner relation is an involution, and shares the pairing element
+  have hpartner : ∀ a : α, pe (partner a) = pe a ∧ partner (partner a) = a := by
+    intro a
+    have heq := h3.eq_of_mem (a := Sum.inl (partner a)) (hpπ (partner a))
+      (hpπ a) (by simp) (by simp)
+    have h1 : (Sum.inr (Sum.inl (pe (partner a))) : TpElt α F)
+        ∈ ({Sum.inl a, Sum.inl (partner a), Sum.inr (Sum.inl (pe a))} :
+          Finset (TpElt α F)) := heq ▸ (by simp)
+    have h2 : (Sum.inl (partner (partner a)) : TpElt α F)
+        ∈ ({Sum.inl a, Sum.inl (partner a), Sum.inr (Sum.inl (pe a))} :
+          Finset (TpElt α F)) := heq ▸ (by simp)
+    refine ⟨by simpa using h1, ?_⟩
+    have h3' : partner (partner a) = a ∨ partner (partner a) = partner a := by
+      simpa using h2
+    rcases h3' with h | h
+    · exact h
+    · exact absurd h (hpne (partner a)).symm
+  -- the pairing elements of filler parts, and their partners there
+  have hfill : ∀ q : TpPair α × Bool, ∃ q' : TpPair α × Bool,
+      (¬ ∃ a, pe a = q) → (q' ≠ q ∧
+        tpBeta (F := F) s B (Sum.inr (Sum.inl q))
+            + tpBeta (F := F) s B (Sum.inr (Sum.inl q')) = B ∧
+          ∃ k : Fin F, ({Sum.inr (Sum.inl q), Sum.inr (Sum.inl q'),
+            Sum.inr (Sum.inr k)} : Finset (TpElt α F)) ∈ π) := by
+    intro q
+    by_cases hq : ∃ a, pe a = q
+    · exact ⟨q, fun h ↦ absurd hq h⟩
+    · obtain ⟨P, ⟨hP, hqP⟩, -⟩ := h3.1 (Sum.inr (Sum.inl q))
+      obtain ⟨hcard, hsum⟩ := h3.2 P hP
+      rcases tp_part_of_mem_pair s hs hcard hsum hqP with
+        ⟨a, b, hab, hPeq, -⟩ | ⟨q', k, hPeq, hbeta⟩
+      · exfalso
+        refine hq ⟨a, ?_⟩
+        have heq := h3.eq_of_mem (a := Sum.inl a) (hpπ a) hP (by simp)
+          (by rw [hPeq]; simp)
+        have hmem : (Sum.inr (Sum.inl (pe a)) : TpElt α F) ∈ P :=
+          heq ▸ (by simp)
+        rw [hPeq] at hmem
+        simpa using hmem
+      · refine ⟨q', fun _ ↦ ⟨?_, hbeta, k, hPeq ▸ hP⟩⟩
+        rintro rfl
+        rw [hPeq] at hcard
+        rw [Finset.insert_idem] at hcard
+        rw [Finset.card_insert_of_notMem (by simp), Finset.card_singleton]
+          at hcard
+        omega
+  choose J hJ using hfill
+  -- the value function on pool elements, and the two involutions on it
+  set g : (TpPair α × Bool) → ℕ :=
+    fun q ↦ tpBeta (F := F) s B (Sum.inr (Sum.inl q)) with hgdef
+  have hgapp : ∀ q, g q = tpBeta (F := F) s B (Sum.inr (Sum.inl q)) :=
+    fun _ ↦ rfl
+  have hgle : ∀ q, g q ≤ B := by
+    rintro ⟨p, b⟩
+    have := pairVal_lt s hs p
+    cases b <;> simp only [hgdef, tpBeta_pair_false, tpBeta_pair_true] <;> omega
+  have hflipne : ∀ q : TpPair α × Bool, (q.1, !q.2) ≠ q := by
+    intro q hc
+    have h2 : (!q.2) = q.2 := congrArg Prod.snd hc
+    cases hq2 : q.2 <;> rw [hq2] at h2 <;> simp at h2
+  have hflip : ∀ q : TpPair α × Bool, g q + g (q.1, !q.2) = B := by
+    rintro ⟨p, b⟩
+    have := pairVal_lt s hs p
+    cases b <;>
+      simp only [hgdef, tpBeta_pair_false, tpBeta_pair_true, Bool.not_false,
+        Bool.not_true] <;> omega
+  -- the filler-part involution is one, and stays outside the regular pool
+  have hJmem : ∀ q, (¬ ∃ a, pe a = q) → ¬ ∃ a, pe a = J q := by
+    rintro q hq ⟨a, ha⟩
+    obtain ⟨-, -, k, hk⟩ := hJ q hq
+    have heq := h3.eq_of_mem (a := Sum.inr (Sum.inl (J q))) (hpπ a) hk
+      (by rw [← ha]; simp) (by simp)
+    have hmem : (Sum.inl a : TpElt α F)
+        ∈ ({Sum.inr (Sum.inl q), Sum.inr (Sum.inl (J q)),
+          Sum.inr (Sum.inr k)} : Finset (TpElt α F)) := heq ▸ (by simp)
+    simp at hmem
+  have hJinv : ∀ q, (¬ ∃ a, pe a = q) → J (J q) = q := by
+    intro q hq
+    obtain ⟨hne, -, k, hk⟩ := hJ q hq
+    obtain ⟨hne', -, k', hk'⟩ := hJ (J q) (hJmem q hq)
+    have heq := h3.eq_of_mem (a := Sum.inr (Sum.inl (J q))) hk' hk (by simp)
+      (by simp)
+    have hmem : (Sum.inr (Sum.inl (J (J q))) : TpElt α F)
+        ∈ ({Sum.inr (Sum.inl q), Sum.inr (Sum.inl (J q)),
+          Sum.inr (Sum.inr k)} : Finset (TpElt α F)) := heq ▸ (by simp)
+    have : J (J q) = q ∨ J (J q) = J q := by simpa using hmem
+    rcases this with h | h
+    · exact h
+    · exact absurd h hne'
+  -- the multiplicity count, and the pairing it yields
+  set S : Finset (TpPair α × Bool) :=
+    Finset.univ.filter (fun q ↦ ∃ a, pe a = q) with hSdef
+  have hsplit : ∀ v : ℕ,
+      (Finset.univ.filter fun q ↦ g q = v).card
+        = (S.filter fun q ↦ g q = v).card
+          + ((Finset.univ.filter fun q ↦ ¬ ∃ a, pe a = q).filter
+              fun q ↦ g q = v).card := by
+    intro v
+    have h := Finset.card_filter_add_card_filter_not
+      (s := Finset.univ.filter fun q : TpPair α × Bool ↦ g q = v)
+      (p := fun q ↦ ∃ a, pe a = q)
+    have e1 : (Finset.univ.filter fun q : TpPair α × Bool ↦ g q = v).filter
+        (fun q ↦ ∃ a, pe a = q) = S.filter (fun q ↦ g q = v) := by
+      rw [hSdef]
+      ext q
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+      tauto
+    have e2 : (Finset.univ.filter fun q : TpPair α × Bool ↦ g q = v).filter
+        (fun q ↦ ¬ ∃ a, pe a = q)
+        = (Finset.univ.filter fun q ↦ ¬ ∃ a, pe a = q).filter
+            (fun q ↦ g q = v) := by
+      ext q
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+      tauto
+    rw [e1, e2] at h
+    omega
+  have hsymm : ∀ v ≤ B, (S.filter fun q ↦ g q = v).card
+      = (S.filter fun q ↦ g q = B - v).card := by
+    intro v hv
+    have huniv : (Finset.univ.filter fun q : TpPair α × Bool ↦ g q = v).card
+        = (Finset.univ.filter fun q ↦ g q = B - v).card := by
+      refine card_filter_eq_of_involution _ _ _ (fun q ↦ (q.1, !q.2))
+        (fun _ _ ↦ Finset.mem_univ _) (fun q _ ↦ by simp) ?_ ?_
+      · intro q _ hq
+        have := hflip q
+        omega
+      · intro q _ hq
+        have := hflip q
+        have := hgle q
+        omega
+    have hfillc : ((Finset.univ.filter fun q : TpPair α × Bool ↦
+          ¬ ∃ a, pe a = q).filter fun q ↦ g q = v).card
+        = ((Finset.univ.filter fun q : TpPair α × Bool ↦
+          ¬ ∃ a, pe a = q).filter fun q ↦ g q = B - v).card := by
+      refine card_filter_eq_of_involution _ _ _ J ?_ ?_ ?_ ?_
+      · intro q hq
+        exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,
+          hJmem q (Finset.mem_filter.mp hq).2⟩
+      · exact fun q hq ↦ hJinv q (Finset.mem_filter.mp hq).2
+      · intro q hq hgq
+        obtain ⟨-, hsum, -⟩ := hJ q (Finset.mem_filter.mp hq).2
+        rw [← hgapp q, ← hgapp (J q)] at hsum
+        omega
+      · intro q hq hgq
+        obtain ⟨-, hsum, -⟩ := hJ q (Finset.mem_filter.mp hq).2
+        rw [← hgapp q, ← hgapp (J q)] at hsum
+        have := hgle q
+        omega
+    have h1 := hsplit v
+    have h2 := hsplit (B - v)
+    omega
+  have heven : ∀ v, 2 * v = B → Even (S.filter fun q ↦ g q = v).card := by
+    intro v hv
+    have huniv : Even (Finset.univ.filter fun q : TpPair α × Bool ↦
+        g q = v).card := by
+      refine even_card_of_involution (fun q ↦ (q.1, !q.2)) _
+        (fun q hq ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩)
+        (fun q _ ↦ hflipne q) (fun q _ ↦ by simp)
+      have hgq := (Finset.mem_filter.mp hq).2
+      have := hflip q
+      omega
+    have hfille : Even ((Finset.univ.filter fun q : TpPair α × Bool ↦
+        ¬ ∃ a, pe a = q).filter fun q ↦ g q = v).card := by
+      refine even_card_of_involution J _ (fun q hq ↦ ?_) (fun q hq ↦ ?_)
+        (fun q hq ↦ hJinv q (Finset.mem_filter.mp
+          (Finset.mem_filter.mp hq).1).2)
+      · obtain ⟨hq1, hgq⟩ := Finset.mem_filter.mp hq
+        obtain ⟨-, hsum, -⟩ := hJ q (Finset.mem_filter.mp hq1).2
+        rw [← hgapp q, ← hgapp (J q)] at hsum
+        exact Finset.mem_filter.mpr ⟨Finset.mem_filter.mpr
+          ⟨Finset.mem_univ _, hJmem q (Finset.mem_filter.mp hq1).2⟩, by omega⟩
+      · exact (hJ q (Finset.mem_filter.mp (Finset.mem_filter.mp hq).1).2).1
+    have h1 := hsplit v
+    rw [Nat.even_iff] at huniv hfille ⊢
+    omega
+  obtain ⟨pairs, hcov, hpairs⟩ := exists_pairs_of_card_symm g B S
+    (fun q _ ↦ hgle q) hsymm heven
+  -- the 4-sets: the indices of the two regular parts a pair joins
+  set regsOf : (TpPair α × Bool) → Finset α :=
+    fun q ↦ Finset.univ.filter (fun a ↦ pe a = q) with hregdef
+  have hregsOf : ∀ a : α, regsOf (pe a) = {a, partner a} := by
+    intro a
+    ext c
+    simp only [hregdef, Finset.mem_filter, Finset.mem_univ, true_and,
+      Finset.mem_insert, Finset.mem_singleton]
+    constructor
+    · exact hpe_eq a c
+    · rintro (rfl | rfl)
+      · rfl
+      · exact (hpartner a).1
+  have hregsOf_card : ∀ a : α, (regsOf (pe a)).card = 2 := by
+    intro a
+    rw [hregsOf a, Finset.card_insert_of_notMem (by simpa using hpne a),
+      Finset.card_singleton]
+  have hregsOf_sum : ∀ a : α, ∑ c ∈ regsOf (pe a), s c = g (pe a) := by
+    intro a
+    rw [hregsOf a, Finset.sum_insert (by simpa using hpne a),
+      Finset.sum_singleton, hgapp]
+    exact (hpbeta a).symm
+  have hregsOf_disj : ∀ q q' : TpPair α × Bool, q ≠ q' →
+      Disjoint (regsOf q) (regsOf q') := by
+    intro q q' hne
+    refine Finset.disjoint_left.mpr fun a ha ha' ↦ hne ?_
+    have h1 : pe a = q := (Finset.mem_filter.mp ha).2
+    have h2 : pe a = q' := (Finset.mem_filter.mp ha').2
+    rw [← h1, h2]
+  refine ⟨pairs.image fun P ↦ P.biUnion regsOf, ?_, ?_⟩
+  · -- every index lies in exactly one 4-set
+    intro a
+    have haS : pe a ∈ S :=
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, ⟨a, rfl⟩⟩
+    obtain ⟨P, ⟨hP, hpeP⟩, huniq⟩ := hcov (pe a) haS
+    refine ⟨P.biUnion regsOf, ⟨Finset.mem_image_of_mem _ hP, ?_⟩, ?_⟩
+    · exact Finset.mem_biUnion.mpr ⟨pe a, hpeP, by
+        rw [hregsOf a]; simp⟩
+    · rintro X ⟨hX, haX⟩
+      obtain ⟨Q, hQ, rfl⟩ := Finset.mem_image.mp hX
+      obtain ⟨q, hqQ, haq⟩ := Finset.mem_biUnion.mp haX
+      have : pe a = q := (Finset.mem_filter.mp haq).2
+      rw [huniq Q ⟨hQ, this ▸ hqQ⟩]
+  · -- and every 4-set has four indices totalling `B`
+    intro X hX
+    obtain ⟨P, hP, rfl⟩ := Finset.mem_image.mp hX
+    obtain ⟨hPS, hPcard, hPsum⟩ := hpairs P hP
+    have hmemS : ∀ q ∈ P, ∃ a, pe a = q := fun q hq ↦
+      (Finset.mem_filter.mp (hPS hq)).2
+    have hcard2 : ∀ q ∈ P, (regsOf q).card = 2 := by
+      intro q hq
+      obtain ⟨a, rfl⟩ := hmemS q hq
+      exact hregsOf_card a
+    have hsum2 : ∀ q ∈ P, ∑ c ∈ regsOf q, s c = g q := by
+      intro q hq
+      obtain ⟨a, rfl⟩ := hmemS q hq
+      exact hregsOf_sum a
+    constructor
+    · rw [Finset.card_biUnion (fun x _ y _ hxy ↦ hregsOf_disj x y hxy),
+        Finset.sum_congr rfl hcard2, Finset.sum_const, hPcard, smul_eq_mul]
+    · rw [Finset.sum_biUnion (fun x _ y _ hxy ↦ hregsOf_disj x y hxy),
+        Finset.sum_congr rfl hsum2, hPsum]
+
+end Backward
 
 end Hardness
