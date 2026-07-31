@@ -107,6 +107,37 @@ def ofEquiv {n : ℕ} (e : α ≃ Fin n) : Numbering α where
 
 /-! ## The block combinators -/
 
+/-- One distinguished name in front of a block: `none` takes position `0` and
+the `α` block is shifted by one. The layout of a gadget with a *root* vertex,
+whose tag type is `Option _`. -/
+def option (A : Numbering α) : Numbering (Option α) where
+  num := fun o ↦ o.elim 0 fun a ↦ A.num a + 1
+  size := A.size + 1
+  num_lt := by
+    rintro (_ | a)
+    · exact Nat.succ_pos _
+    · exact Nat.succ_lt_succ (A.num_lt a)
+  num_inj := by
+    rintro (_ | a) (_ | a') h <;> simp only [Option.elim] at h
+    · rfl
+    · exact absurd h (by omega)
+    · exact absurd h (by omega)
+    · exact congrArg some (A.num_inj (by omega))
+  num_surj i hi := by
+    match i with
+    | 0 => exact ⟨none, rfl⟩
+    | j + 1 =>
+      obtain ⟨a, ha⟩ := A.num_surj j (by omega)
+      exact ⟨some a, by simp only [Option.elim, ha]⟩
+
+@[simp] theorem option_num_none (A : Numbering α) : A.option.num none = 0 := rfl
+
+@[simp] theorem option_num_some (A : Numbering α) (a : α) :
+    A.option.num (some a) = A.num a + 1 := rfl
+
+@[simp] theorem option_size (A : Numbering α) : A.option.size = A.size + 1 := rfl
+
+
 /-- Two blocks laid end to end: the `α` block first, then the `β` block at
 offset `A.size`. -/
 def sum (A : Numbering α) (B : Numbering β) : Numbering (α ⊕ β) where

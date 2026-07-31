@@ -31,11 +31,13 @@ puts each triple in canonical form before it can serve as a name:
 
 ## The layout, and the budget
 
-Positions of the emitted vertex list are laid out root, sets, elements: the
-root is `0`, the `i`-th canonical 3-set is `1 + i`, and the `j`-th ground
-element is `1 + k + j`. Each emitted key is therefore already normalized —
-`0 < 1 + i < 1 + k + j` — which is what the decoder's weight lookup at
-`(min, max)` asks for.
+Positions of the emitted vertex list are laid out root, elements, sets: the
+root is `0`, the `j`-th ground element is `1 + j`, and the `i`-th canonical
+3-set is `1 + n + i`. This is the order the numbering kit lays a
+`Option (Fin n ⊕ _)` out in (`Numbering.option`, `Numbering.sum`), so the
+certificate's layout is read off the combinators rather than hand-rolled. Each
+emitted key has its smaller position first — `0 < 1 + j ≤ n < 1 + n + i` —
+which is what the decoder's weight lookup at `(min, max)` asks for.
 
 The budget is `4 * (n / 3)`, and the language has no division. The standing
 workaround applies (`STYLE.md`): the quotient is the *length of a list*, here
@@ -192,72 +194,64 @@ element. Labels are irrelevant under the decoding — only the length is — so
 they are all `0`. -/
 def verticesCode : Code ExactCover3Ty (.list .nat) :=
   Code.cons (.const .nat 0)
-    (Code.append (.comp setsCode (.listMap (.const .nat 0)))
-      (.comp .fst (.listMap (.const .nat 0))))
+    (Code.append (.comp .fst (.listMap (.const .nat 0)))
+      (.comp setsCode (.listMap (.const .nat 0))))
 
 theorem length_verticesCode_eval (x : ExactCover3Ty.denote) :
-    (verticesCode.eval x).length = 1 + (canonSets x).length + x.1.length := by
+    (verticesCode.eval x).length = x.1.length + (canonSets x).length + 1 := by
   have h : verticesCode.eval x =
-      0 :: ((setsCode.eval x).map (fun _ ↦ 0) ++ x.1.map fun _ ↦ 0) := rfl
+      0 :: (x.1.map (fun _ ↦ 0) ++ (setsCode.eval x).map fun _ ↦ 0) := rfl
   rw [h, List.length_cons, List.length_append, List.length_map, List.length_map,
     setsCode_eval]
-  omega
 
 /-- The four edges of one canonical 3-set: to the root, and to its three
-elements. The environment carries the number of 3-sets, the element is the
-3-set paired with its position. -/
+elements. The environment carries the number of ground elements, the element is
+the 3-set paired with its position. -/
 def edgeBlock : Code (.pair .nat (.pair Set3Ty .nat))
     (.list (.pair (.pair .nat .nat) .nat)) :=
   Code.cons
-    (.pair (.pair (.const .nat 0) (Code.add (.const .nat 1) (.comp .snd .snd)))
-      (.const .nat 1))
+    (.pair (.pair (.const .nat 0)
+      (Code.add (Code.add (.const .nat 1) .fst) (.comp .snd .snd))) (.const .nat 1))
     (Code.cons
-      (.pair (.pair (Code.add (.const .nat 1) (.comp .snd .snd))
-        (Code.add (Code.add (.const .nat 1) .fst) (.comp (.comp .snd .fst) tripleFst)))
-        (.const .nat 1))
+      (.pair (.pair (Code.add (.const .nat 1) (.comp (.comp .snd .fst) tripleFst))
+        (Code.add (Code.add (.const .nat 1) .fst) (.comp .snd .snd))) (.const .nat 1))
       (Code.cons
-        (.pair (.pair (Code.add (.const .nat 1) (.comp .snd .snd))
-          (Code.add (Code.add (.const .nat 1) .fst) (.comp (.comp .snd .fst) tripleSnd)))
-          (.const .nat 1))
+        (.pair (.pair (Code.add (.const .nat 1) (.comp (.comp .snd .fst) tripleSnd))
+          (Code.add (Code.add (.const .nat 1) .fst) (.comp .snd .snd))) (.const .nat 1))
         (.comp
-          (.pair (.pair (Code.add (.const .nat 1) (.comp .snd .snd))
-            (Code.add (Code.add (.const .nat 1) .fst) (.comp (.comp .snd .fst) tripleTrd)))
-            (.const .nat 1))
+          (.pair (.pair (Code.add (.const .nat 1) (.comp (.comp .snd .fst) tripleTrd))
+            (Code.add (Code.add (.const .nat 1) .fst) (.comp .snd .snd))) (.const .nat 1))
           .listSingle)))
 
 /-- The four edges of one canonical 3-set, at the `ℕ` level. -/
-def edgeBlockOf (k : ℕ) (q : (ℕ × ℕ × ℕ) × ℕ) : List ((ℕ × ℕ) × ℕ) :=
-  [((0, 1 + q.2), 1), ((1 + q.2, 1 + k + q.1.1), 1),
-    ((1 + q.2, 1 + k + q.1.2.1), 1), ((1 + q.2, 1 + k + q.1.2.2), 1)]
+def edgeBlockOf (n : ℕ) (q : (ℕ × ℕ × ℕ) × ℕ) : List ((ℕ × ℕ) × ℕ) :=
+  [((0, 1 + n + q.2), 1), ((1 + q.1.1, 1 + n + q.2), 1),
+    ((1 + q.1.2.1, 1 + n + q.2), 1), ((1 + q.1.2.2, 1 + n + q.2), 1)]
 
-theorem edgeBlock_eval (k : ℕ) (q : (ℕ × ℕ × ℕ) × ℕ) :
-    edgeBlock.eval (k, q) = edgeBlockOf k q := rfl
+theorem edgeBlock_eval (n : ℕ) (q : (ℕ × ℕ × ℕ) × ℕ) :
+    edgeBlock.eval (n, q) = edgeBlockOf n q := rfl
 
 /-- The weighted-edge list. -/
 def edgesCode : Code ExactCover3Ty (.list (.pair (.pair .nat .nat) .nat)) :=
-  .comp (.pair numSets (.comp setsCode .listEnum)) (.comp (.listMapEnv edgeBlock) .listJoin)
+  .comp (.pair numElems (.comp setsCode .listEnum)) (.comp (.listMapEnv edgeBlock) .listJoin)
 
 theorem edgesCode_eval (x : ExactCover3Ty.denote) :
     edgesCode.eval x =
-      ((canonSets x).zipIdx.map (edgeBlockOf (canonSets x).length)).flatten := by
+      ((canonSets x).zipIdx.map (edgeBlockOf x.1.length)).flatten := by
   have h : edgesCode.eval x =
-      ((setsCode.eval x).zipIdx.map
-        fun q ↦ edgeBlock.eval ((setsCode.eval x).length, q)).flatten := rfl
+      ((setsCode.eval x).zipIdx.map fun q ↦ edgeBlock.eval (x.1.length, q)).flatten := rfl
   rw [h, setsCode_eval]
   exact congrArg List.flatten (List.map_congr_left fun q _ ↦ edgeBlock_eval _ q)
 
 /-- The required vertices: the root, and every ground element. -/
 def requiredCode : Code ExactCover3Ty (.list .nat) :=
   Code.cons (.const .nat 0)
-    (.comp (.pair (Code.add (.const .nat 1) numSets) (.comp .fst Code.indices))
-      (.listMapEnv .natAdd))
+    (.comp (.pair (.const .nat 1) (.comp .fst Code.indices)) (.listMapEnv .natAdd))
 
 theorem requiredCode_eval (x : ExactCover3Ty.denote) :
-    requiredCode.eval x =
-      0 :: (List.range x.1.length).map fun j ↦ 1 + (canonSets x).length + j := by
-  have h : requiredCode.eval x =
-      0 :: (Code.indices.eval x.1).map fun j ↦ 1 + (setsCode.eval x).length + j := rfl
-  rw [h, indices_eval, setsCode_eval]
+    requiredCode.eval x = 0 :: (List.range x.1.length).map fun j ↦ 1 + j := by
+  have h : requiredCode.eval x = 0 :: (Code.indices.eval x.1).map fun j ↦ 1 + j := rfl
+  rw [h, indices_eval]
 
 /-- The element positions `j` with `3 * j + 3 ≤ n`: exactly `n / 3` of them,
 which is how a program without division computes a quotient. -/
@@ -301,11 +295,11 @@ out root, 3-sets, elements. -/
 def steinerCode : Code ExactCover3Ty SteinerTy :=
   .pair verticesCode (.pair edgesCode (.pair requiredCode budgetCode))
 
-/-- One available 3-set `{0, 1, 2}` over three elements: four vertices, four
+/-- One available 3-set `{0, 1, 2}` over three elements: five vertices, four
 unit edges, the root and the three elements required, budget `4`. -/
 example : steinerCode.eval ([9, 9, 9], [(2, 0, 1)]) =
     ([0, 0, 0, 0, 0],
-      ([((0, 1), 1), ((1, 2), 1), ((1, 3), 1), ((1, 4), 1)], ([0, 2, 3, 4], 4))) := by
+      ([((0, 4), 1), ((1, 4), 1), ((2, 4), 1), ((3, 4), 1)], ([0, 1, 2, 3], 4))) := by
   rfl
 
 /-- Junk is dropped: a triple with a repeated index and a triple naming a
@@ -313,7 +307,7 @@ position that does not exist name no 3-set, and the permuted duplicate of a
 kept triple is deduplicated away. -/
 example : steinerCode.eval ([9, 9, 9], [(0, 0, 1), (0, 1, 7), (1, 0, 2), (0, 1, 2)]) =
     ([0, 0, 0, 0, 0],
-      ([((0, 1), 1), ((1, 2), 1), ((1, 3), 1), ((1, 4), 1)], ([0, 2, 3, 4], 4))) := by
+      ([((0, 4), 1), ((1, 4), 1), ((2, 4), 1), ((3, 4), 1)], ([0, 1, 2, 3], 4))) := by
   rfl
 
 end Cert
