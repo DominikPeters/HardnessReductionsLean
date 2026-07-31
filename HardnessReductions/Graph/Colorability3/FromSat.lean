@@ -26,7 +26,7 @@ the triangle forces exactly the OR:
   two, leaving `w` wearing `F`'s colour (`or_forcing`);
 * conversely every combination of input colours extends, with `w` wearing
   `T`'s colour iff some input does (`colorOf`, and the case check inside
-  `colorOf_valid`).
+  `colorable_of_sat`).
 
 The chain of a clause starts at a fourth special vertex `S`, joined to `T` and
 `B` and so forced to wear `F`'s colour, and its final output is joined to `F`

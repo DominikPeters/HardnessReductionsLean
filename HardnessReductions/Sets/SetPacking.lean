@@ -23,7 +23,7 @@ Hardness proofs (in `SetPacking/`): from INDEPENDENT SET
 `FromIndepSet/Certified.lean`) and from CLIQUE (`FromClique.lean`, by
 composition with complementation — this composite is Karp's original
 reduction, whose sets are the stars of the *complement* graph; certified in
-`FromClique/Certified.lean`).
+`FromIndepSet/Certified.lean`, where one program serves both sources).
 -/
 
 namespace Hardness

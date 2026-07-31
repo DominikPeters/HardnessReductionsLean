@@ -18,7 +18,8 @@ subject.)
 
 Mathlib carries undirected Hamiltonicity in full
 (`Walk.IsHamiltonianCycle`) and the 2-factor theory under the name
-`SimpleGraph.IsCycles` (developed for Tutte's theorem, in `Matching.lean`).
+`SimpleGraph.IsCycles` (developed for Tutte's theorem, in mathlib's
+`Combinatorics/SimpleGraph/Matching.lean`).
 What is missing is the *bridge* in each direction between that global theory
 and the two things a gadget argument needs:
 
