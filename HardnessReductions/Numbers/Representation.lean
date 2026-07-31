@@ -2,6 +2,7 @@ import HardnessReductions.Numbers.Encoding
 import HardnessReductions.Numbers.Partition.FromSubsetSum.Certified
 import HardnessReductions.Numbers.Knapsack.FromSubsetSum.Certified
 import HardnessReductions.Numbers.BinPacking.FromPartition.Certified
+import HardnessReductions.Numbers.BinPacking.FromPartition3.Adequacy
 import HardnessReductions.Numbers.Partition4.FromMatching3D.Adequacy
 import HardnessReductions.Numbers.Partition3.FromPartition4.Adequacy
 import HardnessReductions.Sets.Representation
@@ -293,6 +294,33 @@ theorem no_binary_to_unary :
   rw [hin] at h
   omega
 
+/-! ### The unary avatar of BIN PACKING -/
+
+/-- Encode a bundled BIN PACKING instance in unary: sizes, capacity and bin
+count all as numerals. -/
+def encodeBinPackingUnary (x : BinPackingInstance) : BinPackingUnaryTy.denote :=
+  (x.sizes.map encodeUnary, (encodeUnary x.capacity, encodeUnary x.bins))
+
+/-- **The round trip**: decoding the unary encoding returns the very same
+instance. As for the number-target type, the reverse composite is idempotent
+rather than the identity — decoding reads lengths and forgets entries. -/
+theorem decodeBinPackingUnary_encodeBinPackingUnary (x : BinPackingInstance) :
+    decodeBinPackingUnary (encodeBinPackingUnary x) = x := by
+  unfold decodeBinPackingUnary encodeBinPackingUnary
+  rw [List.map_map]
+  have h : (unaryVal ∘ encodeUnary) = id := funext fun n ↦ unaryVal_encodeUnary n
+  rw [h, List.map_id, unaryVal_encodeUnary, unaryVal_encodeUnary]
+
+/-- BIN PACKING is faithfully represented by its concrete *unary* encoding. -/
+def binPackingToConcreteUnary : BIN_PACKING ⟶ᵣ Concrete.BIN_PACKING_UNARY :=
+  ⟨encodeBinPackingUnary, fun x ↦ by
+    change _ ↔ BIN_PACKING (decodeBinPackingUnary (encodeBinPackingUnary x))
+    rw [decodeBinPackingUnary_encodeBinPackingUnary]⟩
+
+/-- Concrete unary BIN PACKING interprets back: definitional. -/
+def concreteUnaryToBinPacking : Concrete.BIN_PACKING_UNARY ⟶ᵣ BIN_PACKING :=
+  ⟨decodeBinPackingUnary, fun _ ↦ Iff.rfl⟩
+
 /-! ## The loop, closed -/
 
 /-- The abstract SUBSET SUM → PARTITION reduction, recovered from the certified
@@ -312,6 +340,13 @@ certified doubling program. -/
 example : PARTITION ⟶ᵣ BIN_PACKING :=
   partitionToConcrete.comp
     (partitionToBinPackingCertified.toReduction.comp concreteToBinPacking)
+
+/-- The abstract 3-DIMENSIONAL MATCHING → BIN PACKING reduction, recovered from
+the strong chain: every step is a program, and every number the chain emits is
+unary until the last decoding. -/
+noncomputable example : MATCHING_3D ⟶ᵣ BIN_PACKING :=
+  matching3DToConcrete.comp
+    (matching3DToBinPackingCertified.toReduction.comp concreteUnaryToBinPacking)
 
 /-- The abstract 3-DIMENSIONAL MATCHING → 4-PARTITION reduction, recovered
 from the certified program that targets the *unary* avatar: the loop closes

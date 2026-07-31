@@ -494,7 +494,12 @@ list. Two moves keep the passage cheap (precedent: the 4-PARTITION annex).
   the test as `i < (len + k - 1) / k` (`quarterList`, the 3-PARTITION annex).
   The same list decides `k ∣ len`, as `len = k * (its length)`. Adding a
   division primitive to charge a bit-length would be the wrong trade: the
-  list is what the construction consumes anyway.
+  list is what the construction consumes anyway. Two riders. The *floor*
+  `⌊len / k⌋` is the same idiom with the test `k * i + (k - 1) < len`
+  (`thirdList`, the bin-packing annex) — pick the rounding the construction
+  needs and let `List.filter_congr` restate the test. And when the quotient is
+  to be *emitted* in unary, the filtered list already **is** the numeral: map
+  its entries away with `unaryOfList` and no crossing happens at all.
 
 ## Representation theorems
 

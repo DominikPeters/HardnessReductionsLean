@@ -138,6 +138,9 @@ import HardnessReductions.Numbers.Knapsack.FromSubsetSum.Certified
 import HardnessReductions.Numbers.BinPacking
 import HardnessReductions.Numbers.BinPacking.FromPartition
 import HardnessReductions.Numbers.BinPacking.FromPartition.Certified
+import HardnessReductions.Numbers.BinPacking.FromPartition3
+import HardnessReductions.Numbers.BinPacking.FromPartition3.Code
+import HardnessReductions.Numbers.BinPacking.FromPartition3.Adequacy
 import HardnessReductions.Numbers.Partition4
 import HardnessReductions.Numbers.Partition4.FromMatching3D
 import HardnessReductions.Numbers.Partition4.FromMatching3D.Code

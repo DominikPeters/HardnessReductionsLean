@@ -113,7 +113,7 @@ for a cost model designed to be honest (see the size discipline below).
 
 Reductions are filed under their **target** problem — each is a proof that the
 target is hard, and every reduction in the catalog is certified in the `Code`
-layer. The picture keeps one arrow per construction; sixteen
+layer. The picture keeps one arrow per construction; seventeen
 further edges
 exist in the library as one-line derivations — composites, and the weakening
 3SAT → SAT (an instance of `CertifiedReduction.ofRestrict`, whose width test
@@ -190,6 +190,7 @@ flowchart LR
   SS --> PART
   SS --> KNAP
   PART --> BP
+  P3 --> BP
   BP --> MPS
   M3D --> P4
   P4 --> P3
@@ -366,7 +367,16 @@ flowchart LR
   the undoubled total: the doubled sizes total exactly twice the capacity, so
   both bins are exactly full and one bin's items are an even split). Doubling
   is how the reduction halves the total in a language with no division, and it
-  dissolves the odd-total case rather than excluding it.
+  dissolves the odd-total case rather than excluding it. Hard in the **strong**
+  sense from 3-PARTITION inside its window: the numbers and the bound cross over
+  untouched and there are `n/3` bins, and the window is what forces a bin to hold
+  exactly three items — a bin is exactly full, and `k` numbers each between `B/4`
+  and `B/2` summing to `B` leave `2 < k < 4`. Divisibility of `n` by three is
+  derived rather than assumed, since otherwise the numbers outgrow the bins. The
+  certificate is unary at both ends, and takes the bin count as the length of the
+  enumerated positions `i` with `3i + 2 < n` — a quotient without a division
+  primitive, and, the count being emitted in unary, that same list *is* the
+  numeral.
 - **4-PARTITION** ([`Numbers/Partition4.lean`](HardnessReductions/Numbers/Partition4.lean))
   — hard from 3-DIMENSIONAL MATCHING, even inside the Garey–Johnson window
   (every size strictly between `B/5` and `B/3`, sizes totalling `m·B`): four
@@ -406,7 +416,7 @@ flowchart LR
   stating it as a partition into groups would have been stating BIN PACKING,
   and would have made the reduction true by `rfl`.
 
-Thirty-two problems and forty-eight reductions, every one certified end to
+Thirty-two problems and fifty-one reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
