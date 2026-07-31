@@ -1,4 +1,7 @@
 import HardnessReductions.Digraph.Encoding
+import HardnessReductions.Digraph.FeedbackVertexSet.FromVertexCover.Certified
+import HardnessReductions.Digraph.FeedbackArcSet.FromVertexCover.Adequacy
+import HardnessReductions.Graph.Representation
 
 /-!
 # Representation: the bundled digraph problems are their concrete encodings
@@ -96,6 +99,20 @@ noncomputable def feedbackArcSetToConcrete :
 /-- Concrete FEEDBACK ARC SET interprets back: definitional. -/
 def concreteToFeedbackArcSet : Concrete.FEEDBACK_ARC_SET ⟶ᵣ FEEDBACK_ARC_SET :=
   ⟨decodeDigraph, fun _ ↦ Iff.rfl⟩
+
+/-! ## The loop, closed across two domains
+
+The representation pairs of different domains compose, so a certificate is
+enough to recover a reduction between bundled problems of *different* domains:
+these two go from a graph problem to a digraph problem with nothing but the
+graph domain's encode direction, the certified program, and this domain's
+decode direction in between. -/
+
+noncomputable example : VERTEX_COVER ⟶ᵣ FEEDBACK_VERTEX_SET :=
+  vertexCoverToConcrete.comp (vcToFvsCertified.toReduction.comp concreteToFeedbackVertexSet)
+
+noncomputable example : VERTEX_COVER ⟶ᵣ FEEDBACK_ARC_SET :=
+  vertexCoverToConcrete.comp (vcToFasCertified.toReduction.comp concreteToFeedbackArcSet)
 
 end Cert
 end Hardness

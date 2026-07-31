@@ -80,6 +80,14 @@ Further rules for the statement:
   instance*, they share one instance type and one encoding
   (`SetSystemInstance`; `GraphThresholdInstance`), and each entry file holds
   only its question.
+- **Dot notation does not see the `Hardness` namespace.** An operation on a
+  mathlib type declared inside it is `Hardness.Digraph.Acyclic`, and
+  `D.Acyclic` fails to elaborate — generalized field notation resolves against
+  the type's root name only. Dot notation on a *hypothesis* still works
+  (`h.mono`, for `h : Digraph.Acyclic D`), so pick names that read prefix-style
+  and spell them out in statements. Declaring into mathlib's own namespace buys
+  the notation at the price of a collision with whatever mathlib adds there
+  later, which for an API their TODOs already ask for is not a remote risk.
 
 ## Stating a reduction
 
@@ -204,6 +212,16 @@ Beyond that:
   set** (`cutSize_eq_of_equiv`, via `Sym2.map e` and `Finset.card_nbij'`) —
   same statement shape as the set versions, so the representation pair stays
   one line.
+- **A property of a *global* object is refuted locally and established by a
+  rank.** Before building the theory of an object a predicate quantifies over
+  (a cycle, a path), check which way each direction of the reduction crosses
+  it. Acyclicity of a digraph is the model case: refuting it means exhibiting
+  one short closed chain, which a gadget always knows explicitly, and
+  establishing it means exhibiting a function to `ℕ` that every arc increases
+  (`Digraph.acyclic_of_rank`) — so neither direction ever takes a cycle apart,
+  and the walk API that looked like a prerequisite is never built. The tell
+  that this applies: no proof needs to *quantify over* the objects, only to
+  produce one or to rule them all out at once.
 - **Carry the position data the certificate will need.** The language has no
   prefix-sum scan, so anything a chained gadget needs to know about an
   occurrence — its position within its clause, its clause's width — must ride
@@ -369,6 +387,15 @@ element list). Whenever the certificate's numbering is not onto the target's
 positions from raw input alone, the program must filter first (`goodEdges`).
 The tell: the transport lemma's `↔` fails in the backward direction.
 
+**Sanitize when the two decoders disagree about junk**, even where the tag
+spaces match. Two problems may share a `Ty` and read it differently:
+`decodeGraph` ignores a diagonal index pair, `decodeDigraph` reads one as a
+self-loop. A program copying raw pairs across then invents structure — here a
+loop, hence a cycle — that the decoded input does not have, so it is *wrong*
+on junk inputs rather than untidy. Whenever a program forwards raw data
+between domains, compare the two decoders' junk rules first, and filter to the
+intersection.
+
 ### Transporting a tagged index type to list positions
 
 A gadget indexed by a tagged type (`↥T × Fin 4`, one block of numbers per
@@ -529,6 +556,25 @@ dependent proof mentions, and the fix is term mode.
   bounded by it. When the function being applied is non-dependent in the
   argument to change, `congrArg` in term mode does the rewrite with no motive
   at all.
+
+### `omega`, and where its hypotheses go missing
+
+- **`omega` silently drops a goal whose equality does not live in `ℕ`
+  syntactically.** An arithmetic goal `a = b` at `Ty.nat.denote` — which is
+  `ℕ`, but not spelled so — is discarded, and `omega` then tries to derive a
+  contradiction from the hypotheses alone and reports a counterexample with
+  the goal's atoms missing. That missing-atom report *is* the diagnosis. The
+  fix belongs in the statement: bind plain `ℕ`s in the membership lemma
+  (`∃ c d : ℕ, (c, d) ∈ …`) rather than one element of a list whose element
+  type is `Ty`-flavored. Hypotheses in the same types are read fine, which is
+  what makes the failure look arbitrary.
+- **Reduce `Bool.toNat` after the case split, not before.** A `simp only` on
+  the tag bits placed ahead of `cases b` fires on nothing, and `omega`
+  afterwards sees `Bool.toNat false` as an opaque atom with no value. Case
+  first, then reduce — `cases b <;> simp only [Bool.toNat_false, …]`.
+- Projections left unreduced (`(c, d).1`) are likewise separate atoms from
+  `c`; `dsimp only at h` before the arithmetic, or destructure the pair in the
+  `rintro` pattern.
 
 ### Instance mismatches, not term mismatches
 

@@ -141,6 +141,10 @@ flowchart LR
     HC["HAMILTONIAN CIRCUIT"]
     HP["HAMILTONIAN PATH"]
   end
+  subgraph Digraphs
+    FVS["FEEDBACK VERTEX SET"]
+    FAS["FEEDBACK ARC SET"]
+  end
   subgraph Networks
     TSP["TRAVELING SALESMAN"]
   end
@@ -172,6 +176,8 @@ flowchart LR
   VC --> HS
   IS --> SP
   VC --> SS
+  VC --> FVS
+  VC --> FAS
   VC --> HC
   HC --> HP
   HC --> TSP
@@ -276,6 +282,22 @@ flowchart LR
   between the pendants glues back into a circuit). The gluing is sound only
   with three or more vertices, so the reduction branches, the degenerate side
   answering with the empty graph.
+- **FEEDBACK VERTEX SET** ([`Digraph/FeedbackVertexSet.lean`](HardnessReductions/Digraph/FeedbackVertexSet.lean))
+  — hard from VERTEX COVER (Karp: orient every edge of the graph both ways,
+  keeping the vertex set and the threshold; a bidirected edge is a two-cycle,
+  so removing a set of vertices leaves an acyclic digraph exactly when that
+  set covers every edge). Acyclicity is irreflexivity of the arc relation's
+  transitive closure, which is what lets the domain state and prove both
+  feedback problems without a directed walk API: a cycle is refuted by
+  exhibiting one short closed chain, and ruled out by exhibiting a rank
+  function that every arc increases.
+- **FEEDBACK ARC SET** ([`Digraph/FeedbackArcSet.lean`](HardnessReductions/Digraph/FeedbackArcSet.lean))
+  — hard from VERTEX COVER (Karp: split each vertex into an in-node and an
+  out-node joined by an internal arc, and route each edge from out-node to
+  in-node in both orientations, so that cutting a vertex's internal arc is
+  what covering that vertex costs). Garey–Johnson's [GT8] and [GT7] ask
+  different questions of one instance — a digraph and a bound — so the two
+  entries share an instance type and an encoding.
 - **TRAVELING SALESMAN** ([`Networks/TravelingSalesman.lean`](HardnessReductions/Networks/TravelingSalesman.lean))
   — hard from HAMILTONIAN CIRCUIT (Garey–Johnson [ND22], and Karp's: distance
   `1` along an edge, `2` across a non-edge, budget the number of cities, so a
@@ -346,13 +368,13 @@ flowchart LR
   division primitive: the language has none, and the enumerated positions `i`
   with `4i < m` are exactly `⌈m/4⌉` many.
 
-Twenty-seven problems and forty-three reductions, every one certified end to
+Twenty-nine problems and forty-five reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
 acquires one before the next entry starts. Certified reductions compose (the
 certificate of a composite is the composite program), and every entry carries
-its representation theorems (`<Domain>/Representation.lean`, all five
+its representation theorems (`<Domain>/Representation.lean`, all six
 domains): each abstract problem reduces to its concrete encoding and back, so
 the certified pipeline's conclusions transfer to the abstract problems by
 composition.

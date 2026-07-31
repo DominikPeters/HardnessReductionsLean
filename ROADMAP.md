@@ -6,7 +6,7 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-07-31.
 
-Current state: twenty-seven problems and forty-three reductions, every one
+Current state: twenty-nine problems and forty-five reductions, every one
 certified end to end. Every problem carries its representation pair
 (one `Representation.lean` per domain): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
@@ -53,13 +53,15 @@ line per problem once the domain's encoding exists.
    the signed-number decision (a `Ty` extension vs. an inequality normal
    form avoiding negatives). Defer until a second client for signed weights
    appears.
-4. **The digraph domain: FEEDBACK VERTEX SET and FEEDBACK ARC SET**
-   [GT7, GT8] ← VERTEX COVER (Karp), and **DIRECTED HAMILTONIAN CIRCUIT**
-   [GT38]. A separate project, and *not* a prerequisite for HC: the
-   constructions themselves are small, but mathlib's `Digraph/` is a
-   lattice-theory file with no walk, cycle, or connectivity API, so the real
-   cost is building a directed walk stack (upstreamable — mathlib's own TODOs
-   ask for it). Undertake when digraphs are wanted for their own sake.
+4. **DIRECTED HAMILTONIAN CIRCUIT** [GT38] ← HAMILTONIAN CIRCUIT, by
+   bidirection (`Digraph.ofSimpleGraph` again: directed Hamiltonian circuits
+   of a bidirected graph are its undirected Hamiltonian cycles), which
+   supersedes Karp's own VERTEX COVER → DIRECTED HC now that undirected HC is
+   in the catalog. This is where the directed walk stack the feedback problems
+   avoid becomes unavoidable: a Hamiltonicity predicate has to speak about
+   walks, and mathlib's `Digraph/` has none. Scope that first — list-based
+   closed walks, or an upstreamable `Digraph.Walk` — since the rest is small.
+   DIRECTED HAMILTONIAN PATH then follows as HC → HP did.
 
 ## Engine and convenience features (each lands with its first client)
 
@@ -95,6 +97,13 @@ with all six annex numberings migrated onto it):
   mathlib acquiring a formalization of polynomial-time computation.
 - **Planar restrictions** (planar VC, planar 3-COLORABILITY) — blocked on
   planarity in mathlib; crossover gadgets are a major undertaking anyway.
+- **FEEDBACK ARC SET on tournaments** — `Problem.restrict` with the tournament
+  condition (exactly one arc per unordered pair, decidable, so weakening
+  works). Hardness is not in Karp or Garey–Johnson: the literature route runs
+  through Ailon–Charikar–Newman / Alon / Charbit–Thomassé–Yeo, whose
+  constructions use randomization or blow-ups and need real scoping before
+  formalization. The catalog-side anchor for weighted-tournament questions
+  (Kemeny is weighted FAS on the majority tournament).
 - **Prior-art mining** — the Isabelle poly-reductions repository has the
   largest comparable catalog; mine it for reduction inventory and for how
   they scale certification (pointers in the prototype notes).
