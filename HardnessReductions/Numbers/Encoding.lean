@@ -4,6 +4,7 @@ import HardnessReductions.Numbers.Partition
 import HardnessReductions.Numbers.Partition4
 import HardnessReductions.Numbers.Partition3
 import HardnessReductions.Numbers.Knapsack
+import HardnessReductions.Numbers.BinPacking
 import HardnessReductions.Numbers.Unary.Code
 
 /-!
@@ -59,6 +60,16 @@ abbrev KnapsackTy : Ty := .pair (.pair (.list (.pair .nat .nat)) .nat) .nat
 repackaging. -/
 def decodeKnapsack (x : KnapsackTy.denote) : KnapsackInstance := ⟨x.1.1, x.1.2, x.2⟩
 
+/-- Concrete BIN PACKING instances: `(sizes, (capacity, bins))`. Junk-free:
+every value of this type is a meaningful instance, `bins = 0` included (a
+no-instance as soon as there is an item to place). -/
+abbrev BinPackingTy : Ty := .pair (.list .nat) (.pair .nat .nat)
+
+/-- Decode a concrete BIN PACKING instance. Total, and junk-free: a plain
+repackaging. -/
+def decodeBinPacking (x : BinPackingTy.denote) : BinPackingInstance :=
+  ⟨x.1, x.2.1, x.2.2⟩
+
 /-- Decode a concrete unary number-target instance: every number is read off
 as a length (`unaryVal`). Total, and junk-free: any list of any lists of
 booleans means something. -/
@@ -90,6 +101,10 @@ def PARTITION : Problem PartitionTy.denote :=
 /-- KNAPSACK on concrete instances. -/
 def KNAPSACK : Problem KnapsackTy.denote :=
   Hardness.KNAPSACK.comap decodeKnapsack
+
+/-- BIN PACKING on concrete instances. -/
+def BIN_PACKING : Problem BinPackingTy.denote :=
+  Hardness.BIN_PACKING.comap decodeBinPacking
 
 /-- 3-PARTITION on concrete instances. -/
 def THREE_PARTITION : Problem NumberTargetTy.denote :=

@@ -1,6 +1,7 @@
 import HardnessReductions.Numbers.Encoding
 import HardnessReductions.Numbers.Partition.FromSubsetSum.Certified
 import HardnessReductions.Numbers.Knapsack.FromSubsetSum.Certified
+import HardnessReductions.Numbers.BinPacking.FromPartition.Certified
 import HardnessReductions.Numbers.Partition4.FromMatching3D.Adequacy
 import HardnessReductions.Numbers.Partition3.FromPartition4.Adequacy
 import HardnessReductions.Sets.Representation
@@ -104,6 +105,30 @@ def knapsackToConcrete : KNAPSACK ⟶ᵣ Concrete.KNAPSACK :=
 /-- Concrete KNAPSACK interprets back: definitional. -/
 def concreteToKnapsack : Concrete.KNAPSACK ⟶ᵣ KNAPSACK :=
   ⟨decodeKnapsack, fun _ ↦ Iff.rfl⟩
+
+/-! ## BIN PACKING -/
+
+/-- Encode a bundled BIN PACKING instance: repackage the sizes, the capacity and
+the number of bins. -/
+def encodeBinPacking (x : BinPackingInstance) : BinPackingTy.denote :=
+  (x.sizes, (x.capacity, x.bins))
+
+/-- **The round trip**: decoding the encoding returns the very same
+instance. -/
+theorem decodeBinPacking_encodeBinPacking (x : BinPackingInstance) :
+    decodeBinPacking (encodeBinPacking x) = x := rfl
+
+/-- The other round trip: the encoding is a bijection here too. -/
+theorem encodeBinPacking_decodeBinPacking (y : BinPackingTy.denote) :
+    encodeBinPacking (decodeBinPacking y) = y := rfl
+
+/-- BIN PACKING is faithfully represented by its concrete encoding. -/
+def binPackingToConcrete : BIN_PACKING ⟶ᵣ Concrete.BIN_PACKING :=
+  ⟨encodeBinPacking, fun _ ↦ Iff.rfl⟩
+
+/-- Concrete BIN PACKING interprets back: definitional. -/
+def concreteToBinPacking : Concrete.BIN_PACKING ⟶ᵣ BIN_PACKING :=
+  ⟨decodeBinPacking, fun _ ↦ Iff.rfl⟩
 
 /-! ## The unary avatar
 
@@ -281,6 +306,12 @@ duplication program. -/
 example : SUBSET_SUM ⟶ᵣ KNAPSACK :=
   subsetSumToConcrete.comp
     (ssToKnapsackCertified.toReduction.comp concreteToKnapsack)
+
+/-- The abstract PARTITION → BIN PACKING reduction, recovered from the
+certified doubling program. -/
+example : PARTITION ⟶ᵣ BIN_PACKING :=
+  partitionToConcrete.comp
+    (partitionToBinPackingCertified.toReduction.comp concreteToBinPacking)
 
 /-- The abstract 3-DIMENSIONAL MATCHING → 4-PARTITION reduction, recovered
 from the certified program that targets the *unary* avatar: the loop closes
