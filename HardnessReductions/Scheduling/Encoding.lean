@@ -1,0 +1,53 @@
+import HardnessReductions.Cert.Bridge
+import HardnessReductions.Scheduling.MultiprocessorScheduling
+
+/-!
+# Concrete encoding of scheduling instances
+
+A concrete MULTIPROCESSOR SCHEDULING instance is `(lengths, (procs, deadline))`.
+Junk-free, as the number domain's encodings are: *every* value of the type is a
+meaningful instance, so the decoder is a plain repackaging and no convention for
+ill-formed inputs is needed. The tasks are the positions of the length list, so
+the size-model discipline is automatic — every task is represented, duplicate
+lengths are distinct tasks, and the numbers are charged by bit length.
+
+The shape coincides with `BinPackingTy`, which is not an accident: the reduction
+from BIN PACKING is very nearly the identity on data, and the entry's content
+lies in the correctness proof rather than in the transformation
+(`MultiprocessorScheduling/FromBinPacking.lean`).
+-/
+
+namespace Hardness
+namespace Cert
+
+/-- Concrete MULTIPROCESSOR SCHEDULING instances: `(lengths, (procs, deadline))`.
+Junk-free: every value of this type is a meaningful instance, `procs = 0`
+included. -/
+abbrev MultiprocessorTy : Ty := .pair (.list .nat) (.pair .nat .nat)
+
+/-- Decode a concrete MULTIPROCESSOR SCHEDULING instance. Total, and junk-free:
+a plain repackaging. -/
+def decodeMultiprocessor (x : MultiprocessorTy.denote) : MultiprocessorInstance :=
+  ⟨x.1, x.2.1, x.2.2⟩
+
+/-! ### Accessors -/
+
+/-- The task lengths of a concrete scheduling instance. -/
+def mpLengths : Code MultiprocessorTy (.list .nat) := .fst
+
+/-- The processor count of a concrete scheduling instance. -/
+def mpProcs : Code MultiprocessorTy .nat := .comp .snd .fst
+
+/-- The deadline of a concrete scheduling instance. -/
+def mpDeadline : Code MultiprocessorTy .nat := .comp .snd .snd
+
+namespace Concrete
+
+/-- MULTIPROCESSOR SCHEDULING on concrete instances. -/
+def MULTIPROCESSOR_SCHEDULING : Problem MultiprocessorTy.denote :=
+  Hardness.MULTIPROCESSOR_SCHEDULING.comap decodeMultiprocessor
+
+end Concrete
+
+end Cert
+end Hardness

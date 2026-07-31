@@ -88,6 +88,15 @@ def ntTarget : Code NumberTargetTy .nat := .snd
 /-- The total of the numbers, via the aggregate combinator `Code.listSum`. -/
 def ntTotal : Code NumberTargetTy .nat := .comp ntNums .listSum
 
+/-- The item sizes of a concrete BIN PACKING instance. -/
+def bpSizes : Code BinPackingTy (.list .nat) := .fst
+
+/-- The bin capacity of a concrete BIN PACKING instance. -/
+def bpCapacity : Code BinPackingTy .nat := .comp .snd .fst
+
+/-- The number of bins of a concrete BIN PACKING instance. -/
+def bpBins : Code BinPackingTy .nat := .comp .snd .snd
+
 namespace Concrete
 
 /-- SUBSET SUM on concrete instances. -/
