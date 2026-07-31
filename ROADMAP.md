@@ -49,6 +49,16 @@ line per problem once the domain's encoding exists.
    4-PARTITION annex's: designate the tagged element type
    `α ⊕ (pool × Bool) ⊕ Fin F`, number it with `Cert/Numbering.lean`, and
    transport.
+
+   One thing to know before starting: the construction needs `n = len / 4`
+   (the part count, which fixes the filler count `|pool| − n`), and the
+   language has **no division or remainder primitive** — deliberately, since
+   neither is needed to express a reduction. It is not needed here either:
+   cross the enumerated input list with itself and keep the entries whose
+   indices satisfy `4 * i = j`, and the surviving list has length exactly
+   `⌈len / 4⌉`. The same list decides the branch condition `4 ∣ len`, as
+   `len = 4 * (that list's length)`. Reach for that idiom rather than for a
+   new primitive.
 2. **STEINER TREE** [ND12] ← X3C: the second tenant of `Networks/`, which now
    has a weights convention to reuse (`Networks/Encoding.lean`: an association
    list keyed by an index pair, absent means the junk default). Needs edge

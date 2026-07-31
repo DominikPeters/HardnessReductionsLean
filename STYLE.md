@@ -413,6 +413,13 @@ list. Two moves keep the passage cheap (precedent: the 4-PARTITION annex).
 - When only a *length* matters, build the list with `Code.cross` from lists
   already in hand (`length_cross_eval`); the language has no `range`, and
   `Code.indices` gets the positions when the numbers themselves are wanted.
+- **Division and remainder are not primitives, and do not need to be.** A
+  gadget that wants `len / k` wants a *list* of that length, and a list of
+  length `⌈len / k⌉` is the cross of the enumerated input with itself, kept
+  where `k * i = j` — arithmetic the language already has. The same list
+  decides `k ∣ len`, as `len = k * (its length)`. Adding a division
+  primitive to charge a bit-length would be the wrong trade: the list is what
+  the construction consumes anyway.
 
 ## Representation theorems
 
