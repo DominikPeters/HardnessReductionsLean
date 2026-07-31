@@ -127,6 +127,28 @@ theorem exists_isSizedPartition_ofFn_iff {n : ℕ} (g : Fin n → ℕ) (c B : �
     exact congrArg g (Fin.ext rfl)
   rw [this]
 
+/-- Building a sized partition from an *indexed* family of parts: if every
+index carries a part of the right size and sum, and every element lies in
+exactly one of them, the family's image is a sized partition. The convenient
+form for gadget constructions, whose parts come indexed by the source objects
+they were built from — and note that the indexing need not be injective, since
+`∃!` over indices already gives `∃!` over parts. -/
+theorem isSizedPartition_image {α ι : Type} [Fintype ι]
+    [DecidableEq (Finset α)] (f : ι → Finset α) (g : α → ℕ) (c B : ℕ)
+    (hcover : ∀ a : α, ∃! i, a ∈ f i)
+    (hcard : ∀ i, (f i).card = c) (hsum : ∀ i, ∑ a ∈ f i, g a = B) :
+    IsSizedPartition g c B (Finset.univ.image f) := by
+  constructor
+  · intro a
+    obtain ⟨i, hi, huniq⟩ := hcover a
+    refine ⟨f i, ⟨Finset.mem_image_of_mem _ (Finset.mem_univ i), hi⟩, ?_⟩
+    rintro P ⟨hP, haP⟩
+    obtain ⟨j, -, rfl⟩ := Finset.mem_image.mp hP
+    rw [huniq j haP]
+  · intro P hP
+    obtain ⟨i, -, rfl⟩ := Finset.mem_image.mp hP
+    exact ⟨hcard i, hsum i⟩
+
 /-! ## Pairing a finset by complementary values
 
 The combinatorial core of the 4-PARTITION → 3-PARTITION construction, isolated

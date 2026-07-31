@@ -309,4 +309,327 @@ theorem tp_part_of_mem_reg (s : α → ℕ) {B : ℕ} (hs : ∀ a, 3 * s a < B)
 
 end Parts
 
+/-! ## The three shapes of constructed part -/
+
+section Shapes
+
+variable {α : Type} [DecidableEq α] {F : ℕ}
+
+/-- The part carrying the *chosen* half of a 4-set: its two chosen indices,
+and the first element of their pool entry's matched pair. -/
+def tpPartLo (p : TpPair α) : Finset (TpElt α F) :=
+  {Sum.inl p.val.1, Sum.inl p.val.2, Sum.inr (Sum.inl (p, false))}
+
+/-- The part carrying the other half of the 4-set `X`: its two remaining
+indices, and the second element of the pool entry's matched pair. -/
+def tpPartHi (X : Finset α) (p : TpPair α) : Finset (TpElt α F) :=
+  insert (Sum.inr (Sum.inl (p, true))) ((X \ {p.val.1, p.val.2}).image Sum.inl)
+
+/-- The part carrying an *unused* pool entry: its matched pair, and a
+filler. -/
+def tpPartFill (p : TpPair α) (k : Fin F) : Finset (TpElt α F) :=
+  {Sum.inr (Sum.inl (p, false)), Sum.inr (Sum.inl (p, true)),
+    Sum.inr (Sum.inr k)}
+
+@[simp] theorem mem_tpPartLo_inl {p : TpPair α} {a : α} :
+    (Sum.inl a : TpElt α F) ∈ tpPartLo p ↔ a = p.val.1 ∨ a = p.val.2 := by
+  simp [tpPartLo]
+
+@[simp] theorem mem_tpPartLo_pair {p : TpPair α} {q : TpPair α × Bool} :
+    (Sum.inr (Sum.inl q) : TpElt α F) ∈ tpPartLo p ↔ q = (p, false) := by
+  simp [tpPartLo]
+
+@[simp] theorem mem_tpPartLo_fill {p : TpPair α} {k : Fin F} :
+    (Sum.inr (Sum.inr k) : TpElt α F) ∈ tpPartLo p ↔ False := by
+  simp [tpPartLo]
+
+@[simp] theorem mem_tpPartHi_inl {X : Finset α} {p : TpPair α} {a : α} :
+    (Sum.inl a : TpElt α F) ∈ tpPartHi X p ↔
+      a ∈ X ∧ a ≠ p.val.1 ∧ a ≠ p.val.2 := by
+  simp [tpPartHi, and_assoc]
+
+@[simp] theorem mem_tpPartHi_pair {X : Finset α} {p : TpPair α}
+    {q : TpPair α × Bool} :
+    (Sum.inr (Sum.inl q) : TpElt α F) ∈ tpPartHi X p ↔ q = (p, true) := by
+  simp [tpPartHi]
+
+@[simp] theorem mem_tpPartHi_fill {X : Finset α} {p : TpPair α} {k : Fin F} :
+    (Sum.inr (Sum.inr k) : TpElt α F) ∈ tpPartHi X p ↔ False := by
+  simp [tpPartHi]
+
+@[simp] theorem mem_tpPartFill_inl {p : TpPair α} {k : Fin F} {a : α} :
+    (Sum.inl a : TpElt α F) ∈ tpPartFill p k ↔ False := by
+  simp [tpPartFill]
+
+@[simp] theorem mem_tpPartFill_pair {p : TpPair α} {k : Fin F}
+    {q : TpPair α × Bool} :
+    (Sum.inr (Sum.inl q) : TpElt α F) ∈ tpPartFill p k ↔
+      q = (p, false) ∨ q = (p, true) := by
+  simp [tpPartFill]
+
+@[simp] theorem mem_tpPartFill_fill {p : TpPair α} {k k' : Fin F} :
+    (Sum.inr (Sum.inr k') : TpElt α F) ∈ tpPartFill p k ↔ k' = k := by
+  simp [tpPartFill]
+
+theorem tpPartLo_card (p : TpPair α) : (tpPartLo (F := F) p).card = 3 := by
+  have h1 : (Sum.inl p.val.1 : TpElt α F) ≠ Sum.inl p.val.2 := by
+    simpa using p.property
+  rw [tpPartLo, Finset.card_insert_of_notMem (by simp [h1]),
+    Finset.card_insert_of_notMem (by simp), Finset.card_singleton]
+
+theorem tpPartFill_card (p : TpPair α) (k : Fin F) :
+    (tpPartFill p k).card = 3 := by
+  rw [tpPartFill, Finset.card_insert_of_notMem (by simp),
+    Finset.card_insert_of_notMem (by simp), Finset.card_singleton]
+
+theorem tpPartHi_card {X : Finset α} {p : TpPair α} (hcard : X.card = 4)
+    (h1 : p.val.1 ∈ X) (h2 : p.val.2 ∈ X) :
+    (tpPartHi (F := F) X p).card = 3 := by
+  have hpair : ({p.val.1, p.val.2} : Finset α).card = 2 := by
+    rw [Finset.card_insert_of_notMem (by simpa using p.property),
+      Finset.card_singleton]
+  have hsub : ({p.val.1, p.val.2} : Finset α) ⊆ X := by
+    intro a ha
+    rcases Finset.mem_insert.mp ha with rfl | ha'
+    · exact h1
+    · rw [Finset.mem_singleton.mp ha']; exact h2
+  have hdiff : (X \ {p.val.1, p.val.2}).card = 2 := by
+    rw [Finset.card_sdiff_of_subset hsub, hcard, hpair]
+  rw [tpPartHi, Finset.card_insert_of_notMem (by simp),
+    Finset.card_image_of_injective _ Sum.inl_injective, hdiff]
+
+theorem tpPartLo_sum (s : α → ℕ) {B : ℕ} (hs : ∀ a, 3 * s a < B)
+    (p : TpPair α) :
+    ∑ x ∈ tpPartLo (F := F) p, tpSize s B x = tpBound B := by
+  have hne : (Sum.inl p.val.1 : TpElt α F) ≠ Sum.inl p.val.2 := by
+    simpa using p.property
+  have h := pairVal_lt s hs p
+  rw [tpPartLo, sum_triple _ hne (by simp) (by simp)]
+  simp only [tpSize_reg, tpSize_pair_false, tpBound]
+  unfold pairVal
+  have := hs p.val.1
+  have := hs p.val.2
+  omega
+
+theorem tpPartFill_sum (s : α → ℕ) {B : ℕ} (hs : ∀ a, 3 * s a < B)
+    (p : TpPair α) (k : Fin F) :
+    ∑ x ∈ tpPartFill p k, tpSize s B x = tpBound B := by
+  have h := pairVal_lt s hs p
+  rw [tpPartFill, sum_triple _ (by simp) (by simp) (by simp)]
+  simp only [tpSize_pair_false, tpSize_pair_true, tpSize_filler, tpBound]
+  omega
+
+theorem tpPartHi_sum (s : α → ℕ) {B : ℕ} (hs : ∀ a, 3 * s a < B)
+    {X : Finset α} {p : TpPair α} (hcard : X.card = 4) (h1 : p.val.1 ∈ X)
+    (h2 : p.val.2 ∈ X) (hXsum : ∑ a ∈ X, s a = B) :
+    ∑ x ∈ tpPartHi (F := F) X p, tpSize s B x = tpBound B := by
+  have hpair : ({p.val.1, p.val.2} : Finset α).card = 2 := by
+    rw [Finset.card_insert_of_notMem (by simpa using p.property),
+      Finset.card_singleton]
+  have hsub : ({p.val.1, p.val.2} : Finset α) ⊆ X := by
+    intro a ha
+    rcases Finset.mem_insert.mp ha with rfl | ha'
+    · exact h1
+    · rw [Finset.mem_singleton.mp ha']; exact h2
+  have hdiff : (X \ {p.val.1, p.val.2}).card = 2 := by
+    rw [Finset.card_sdiff_of_subset hsub, hcard, hpair]
+  have hpsum : ∑ a ∈ ({p.val.1, p.val.2} : Finset α), s a = pairVal s p := by
+    rw [Finset.sum_insert (by simpa using p.property), Finset.sum_singleton]
+    rfl
+  have hdsum : ∑ a ∈ X \ {p.val.1, p.val.2}, s a + pairVal s p = B := by
+    have h := Finset.sum_sdiff (f := s) hsub
+    rw [hXsum, hpsum] at h
+    exact h
+  have hv := pairVal_lt s hs p
+  rw [tpPartHi, Finset.sum_insert (by simp),
+    Finset.sum_image (fun a _ b _ h ↦ Sum.inl_injective h)]
+  have hexp : ∑ a ∈ X \ {p.val.1, p.val.2}, tpSize (F := F) s B (Sum.inl a)
+      = (X \ {p.val.1, p.val.2}).card * (20 * B + 1)
+        + 4 * ∑ a ∈ X \ {p.val.1, p.val.2}, s a :=
+    calc ∑ a ∈ X \ {p.val.1, p.val.2}, tpSize (F := F) s B (Sum.inl a)
+        = ∑ a ∈ X \ {p.val.1, p.val.2}, ((20 * B + 1) + 4 * s a) :=
+          Finset.sum_congr rfl fun a _ ↦ by
+            simp only [tpSize_reg]
+            omega
+      _ = (X \ {p.val.1, p.val.2}).card * (20 * B + 1)
+            + 4 * ∑ a ∈ X \ {p.val.1, p.val.2}, s a := by
+          rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul,
+            Finset.mul_sum]
+  rw [hexp, hdiff]
+  simp only [tpSize_pair_true, tpBound]
+  omega
+
+/-- The constructed partition, as a family: each 4-set contributes its two
+halves, and each unused pool entry its matched pair plus a filler. -/
+def tpFamily {parts : Finset (Finset α)} (pick : {X // X ∈ parts} → TpPair α)
+    {U : Finset (TpPair α)} (e : ↥U → Fin F) :
+    ({X : Finset α // X ∈ parts} × Bool) ⊕ ↥U → Finset (TpElt α F)
+  | .inl (X, false) => tpPartLo (pick X)
+  | .inl (X, true) => tpPartHi X.val (pick X)
+  | .inr u => tpPartFill u.val (e u)
+
+@[simp] theorem tpFamily_lo {parts : Finset (Finset α)}
+    (pick : {X // X ∈ parts} → TpPair α) {U : Finset (TpPair α)}
+    (e : ↥U → Fin F) (X : {X : Finset α // X ∈ parts}) :
+    tpFamily pick e (.inl (X, false)) = tpPartLo (pick X) := rfl
+
+@[simp] theorem tpFamily_hi {parts : Finset (Finset α)}
+    (pick : {X // X ∈ parts} → TpPair α) {U : Finset (TpPair α)}
+    (e : ↥U → Fin F) (X : {X : Finset α // X ∈ parts}) :
+    tpFamily pick e (.inl (X, true)) = tpPartHi X.val (pick X) := rfl
+
+@[simp] theorem tpFamily_fill {parts : Finset (Finset α)}
+    (pick : {X // X ∈ parts} → TpPair α) {U : Finset (TpPair α)}
+    (e : ↥U → Fin F) (u : ↥U) :
+    tpFamily (F := F) pick e (.inr u) = tpPartFill u.val (e u) := rfl
+
+end Shapes
+
+/-! ## A 4-partition becomes a 3-partition -/
+
+section Forward
+
+variable {α : Type} [Fintype α] [DecidableEq α] {F : ℕ}
+
+/-- **The forward direction** of Garey–Johnson's Theorem 4.4: split each
+4-set in two, and give the two halves the two elements of one matched pair —
+their sizes are complementary exactly because the 4-set totals `B`. Every
+pool entry left over is a part of its own, together with a filler. -/
+theorem exists_tpPartition_of_isSizedPartition (s : α → ℕ) {B : ℕ}
+    (hs : ∀ a, 3 * s a < B) {parts : Finset (Finset α)}
+    (h : IsSizedPartition s 4 B parts)
+    (hF : F + parts.card = Fintype.card (TpPair α)) :
+    ∃ π : Finset (Finset (TpElt α F)),
+      IsSizedPartition (tpSize s B) 3 (tpBound B) π := by
+  classical
+  -- a pool entry inside each 4-set
+  have hpick : ∀ X : {X : Finset α // X ∈ parts},
+      ∃ p : TpPair α, p.val.1 ∈ X.val ∧ p.val.2 ∈ X.val := by
+    rintro ⟨X, hX⟩
+    obtain ⟨hc, -⟩ := h.2 X hX
+    obtain ⟨a, ha, b, hb, hab⟩ := Finset.one_lt_card.mp (by omega : 1 < X.card)
+    exact ⟨⟨(a, b), hab⟩, ha, hb⟩
+  choose pick hpick1 hpick2 using hpick
+  have hpickinj : Function.Injective pick := by
+    rintro ⟨X, hX⟩ ⟨Y, hY⟩ hxy
+    have hx1 := hpick1 ⟨X, hX⟩
+    have hy1 := hpick1 ⟨Y, hY⟩
+    rw [hxy] at hx1
+    exact Subtype.ext (h.eq_of_mem hX hY hx1 hy1)
+  -- the unused pool entries, in bijection with the fillers
+  have hUsedCard : (Finset.univ.image pick).card = parts.card := by
+    rw [Finset.card_image_of_injective _ hpickinj, Finset.card_univ,
+      Fintype.card_coe]
+  have hUnusedCard : (Finset.univ \ Finset.univ.image pick).card = F := by
+    rw [Finset.card_sdiff_of_subset (Finset.subset_univ _), Finset.card_univ,
+      hUsedCard]
+    omega
+  have hcardU : Fintype.card ↥(Finset.univ \ Finset.univ.image pick) = F := by
+    rw [Fintype.card_coe, hUnusedCard]
+  obtain ⟨e⟩ : Nonempty (↥(Finset.univ \ Finset.univ.image pick) ≃ Fin F) :=
+    ⟨Fintype.equivFinOfCardEq hcardU⟩
+  refine ⟨Finset.univ.image (tpFamily (F := F) pick (fun u ↦ e u)),
+    isSizedPartition_image _ _ 3 (tpBound B) ?_ ?_ ?_⟩
+  · -- every constructed element lies in exactly one part
+    intro x
+    rcases x with a | ⟨p, b⟩ | k
+    · -- a regular element: its 4-set, and which half of it
+      obtain ⟨X, ⟨hX, haX⟩, huniqX⟩ := h.1 a
+      have hother : ∀ (Y : {X : Finset α // X ∈ parts}) (c : Bool),
+          (Sum.inl a : TpElt α F)
+              ∈ tpFamily pick (fun u ↦ e u) (Sum.inl (Y, c)) →
+            Y = ⟨X, hX⟩ := by
+        rintro ⟨Y, hY⟩ c hmem
+        refine Subtype.ext (huniqX Y ⟨hY, ?_⟩)
+        cases c
+        · simp only [tpFamily_lo, mem_tpPartLo_inl] at hmem
+          rcases hmem with rfl | rfl
+          · exact hpick1 ⟨Y, hY⟩
+          · exact hpick2 ⟨Y, hY⟩
+        · simp only [tpFamily_hi, mem_tpPartHi_inl] at hmem
+          exact hmem.1
+      by_cases hlo : a = (pick ⟨X, hX⟩).val.1 ∨ a = (pick ⟨X, hX⟩).val.2
+      · refine ⟨Sum.inl (⟨X, hX⟩, false), by simpa using hlo, ?_⟩
+        rintro (⟨Y, c⟩ | u) hmem
+        · obtain rfl := hother Y c hmem
+          cases c
+          · rfl
+          · simp only [tpFamily_hi, mem_tpPartHi_inl] at hmem
+            exact absurd hlo (by tauto)
+        · simp only [tpFamily_fill, mem_tpPartFill_inl] at hmem
+      · refine ⟨Sum.inl (⟨X, hX⟩, true), ?_, ?_⟩
+        · simp only [tpFamily_hi, mem_tpPartHi_inl]
+          exact ⟨haX, fun hc ↦ hlo (Or.inl hc), fun hc ↦ hlo (Or.inr hc)⟩
+        · rintro (⟨Y, c⟩ | u) hmem
+          · obtain rfl := hother Y c hmem
+            cases c
+            · simp only [tpFamily_lo, mem_tpPartLo_inl] at hmem
+              exact absurd hmem hlo
+            · rfl
+          · simp only [tpFamily_fill, mem_tpPartFill_inl] at hmem
+    · -- a pairing element: used by a 4-set, or left over for a filler part
+      by_cases hp : p ∈ Finset.univ.image pick
+      · obtain ⟨X, -, hpX⟩ := Finset.mem_image.mp hp
+        refine ⟨Sum.inl (X, b), ?_, ?_⟩
+        · cases b
+          · simp [hpX]
+          · simp [hpX]
+        · rintro (⟨Y, c⟩ | u) hmem
+          · have hq : (p, b) = (pick Y, c) := by
+              cases c
+              · simpa using hmem
+              · simpa using hmem
+            obtain ⟨hpp, rfl⟩ := Prod.ext_iff.mp hq
+            rw [hpickinj (hpX.trans hpp)]
+          · exfalso
+            have hu : (p, b) = (u.val, false) ∨ (p, b) = (u.val, true) := by
+              simpa using hmem
+            have hup : u.val = p := by
+              rcases hu with hu | hu <;> exact ((Prod.ext_iff.mp hu).1).symm
+            exact (Finset.mem_sdiff.mp u.property).2 (hup ▸ hp)
+      · have hpU : p ∈ Finset.univ \ Finset.univ.image pick :=
+          Finset.mem_sdiff.mpr ⟨Finset.mem_univ p, hp⟩
+        refine ⟨Sum.inr ⟨p, hpU⟩, ?_, ?_⟩
+        · cases b
+          · simp
+          · simp
+        · rintro (⟨Y, c⟩ | u) hmem
+          · exfalso
+            have hq : (p, b) = (pick Y, c) := by
+              cases c
+              · simpa using hmem
+              · simpa using hmem
+            exact hp (Finset.mem_image.mpr
+              ⟨Y, Finset.mem_univ _, ((Prod.ext_iff.mp hq).1).symm⟩)
+          · refine congrArg Sum.inr (Subtype.ext ?_)
+            have hu : (p, b) = (u.val, false) ∨ (p, b) = (u.val, true) := by
+              simpa using hmem
+            rcases hu with hu | hu <;> exact ((Prod.ext_iff.mp hu).1).symm
+    · -- a filler: its own part
+      refine ⟨Sum.inr (e.symm k), ?_, ?_⟩
+      · simp only [tpFamily_fill, mem_tpPartFill_fill, Equiv.apply_symm_apply]
+      · rintro (⟨Y, c⟩ | u) hmem
+        · exfalso
+          cases c
+          · simpa using hmem
+          · simpa using hmem
+        · refine congrArg Sum.inr ?_
+          have hk : k = e u := by simpa using hmem
+          rw [hk, Equiv.symm_apply_apply]
+  · -- every part has three elements
+    rintro (⟨X, b⟩ | u)
+    · cases b
+      · exact tpPartLo_card _
+      · exact tpPartHi_card (h.2 X.val X.property).1 (hpick1 X) (hpick2 X)
+    · exact tpPartFill_card _ _
+  · -- and totals the bound
+    rintro (⟨X, b⟩ | u)
+    · cases b
+      · exact tpPartLo_sum s hs _
+      · exact tpPartHi_sum s hs (h.2 X.val X.property).1 (hpick1 X) (hpick2 X)
+          (h.2 X.val X.property).2
+    · exact tpPartFill_sum s hs _ _
+
+end Forward
+
 end Hardness
