@@ -2,6 +2,7 @@ import HardnessReductions.Numbers.Encoding
 import HardnessReductions.Numbers.Partition.FromSubsetSum.Certified
 import HardnessReductions.Numbers.Knapsack.FromSubsetSum.Certified
 import HardnessReductions.Numbers.Partition4.FromMatching3D.Adequacy
+import HardnessReductions.Numbers.Partition3.FromPartition4.Adequacy
 import HardnessReductions.Sets.Representation
 
 /-!
@@ -160,6 +161,19 @@ def concreteUnaryToFourPartition :
     Concrete.FOUR_PARTITION_UNARY ⟶ᵣ FOUR_PARTITION :=
   ⟨decodeNumberTargetUnary, fun _ ↦ Iff.rfl⟩
 
+/-- 3-PARTITION is faithfully represented by its concrete *unary* encoding. -/
+def threePartitionToConcreteUnary :
+    THREE_PARTITION ⟶ᵣ Concrete.THREE_PARTITION_UNARY :=
+  ⟨encodeNumberTargetUnary, fun x ↦ by
+    change _ ↔ THREE_PARTITION (decodeNumberTargetUnary
+      (encodeNumberTargetUnary x))
+    rw [decodeNumberTargetUnary_encodeNumberTargetUnary]⟩
+
+/-- Concrete unary 3-PARTITION interprets back: definitional. -/
+def concreteUnaryToThreePartition :
+    Concrete.THREE_PARTITION_UNARY ⟶ᵣ THREE_PARTITION :=
+  ⟨decodeNumberTargetUnary, fun _ ↦ Iff.rfl⟩
+
 /-! ### Unary → binary, certified -/
 
 /-- Read every unary number off as a binary one: `unaryToNat` under the list,
@@ -177,6 +191,13 @@ avatar therefore holds against the binary problem as well — the transfer that
 "strongly NP-hard" names. -/
 def unaryToBinaryFourPartitionCertified :
     CertifiedReduction Concrete.FOUR_PARTITION_UNARY Concrete.FOUR_PARTITION where
+  code := unaryToBinaryCode
+  correct _ := Iff.rfl
+
+/-- The same crossing for 3-PARTITION: the same program, and the same
+transfer. -/
+def unaryToBinaryThreePartitionCertified :
+    CertifiedReduction Concrete.THREE_PARTITION_UNARY Concrete.THREE_PARTITION where
   code := unaryToBinaryCode
   correct _ := Iff.rfl
 
@@ -268,6 +289,14 @@ noncomputable example : MATCHING_3D ⟶ᵣ FOUR_PARTITION :=
   matching3DToConcrete.comp
     (matching3DToFourPartitionUnaryCertified.toReduction.comp
       concreteUnaryToFourPartition)
+
+/-- The abstract 3-DIMENSIONAL MATCHING → 3-PARTITION reduction, recovered
+from the certified chain through the unary avatar — the Garey–Johnson
+strong-hardness chain, with nothing left on the mathematical side alone. -/
+noncomputable example : MATCHING_3D ⟶ᵣ THREE_PARTITION :=
+  matching3DToConcrete.comp
+    (matching3DToThreePartitionUnaryCertified.toReduction.comp
+      concreteUnaryToThreePartition)
 
 end Cert
 end Hardness
