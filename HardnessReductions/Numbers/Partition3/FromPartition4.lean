@@ -996,6 +996,22 @@ theorem tp_total_sum (s : α → ℕ) {B n : ℕ} (hs : ∀ a, 3 * s a < B)
   rw [hsumE, h1, h2, h3, hcardE, hcard, ← hF, hss, tpBound]
   ring
 
+/-- With `4n` indices the pool has at least `n` entries: the pairs
+`(4j, 4j+1)` are distinct, one per part. Together with `card_le_card_tpPair`
+this is what makes the filler count `|pool| − n` a subtraction that never
+truncates. -/
+theorem le_card_tpPair {m n : ℕ} (hm : m = 4 * n) :
+    n ≤ Fintype.card (TpPair (Fin m)) := by
+  have hmap : Function.Injective
+      (fun j : Fin n ↦ (⟨(⟨4 * j.val, by omega⟩, ⟨4 * j.val + 1, by omega⟩),
+        by simp [Fin.ext_iff]⟩ : TpPair (Fin m))) := by
+    intro a b hab
+    have h := congrArg (fun p ↦ (p.val.1 : ℕ)) hab
+    simp only at h
+    exact Fin.ext (by omega)
+  have h := Fintype.card_le_of_injective _ hmap
+  rwa [Fintype.card_fin] at h
+
 /-- A 4-partition injects into the pool of index pairs: each part offers one,
 and distinct parts offer distinct ones. This is what makes the filler count
 `|pool| − |parts|` honest. -/
@@ -1161,30 +1177,8 @@ theorem threePartitionWindow_threePartitionInstance
       unfold tpFillers
       have hn4 : x.nums.length / 4 = n := by omega
       rw [hn4]
-      have hle : n ≤ Fintype.card (TpPair (Fin x.nums.length)) := by
-        by_contra hc
-        push Not at hc
-        have hpool : Fintype.card (TpPair (Fin x.nums.length)) < n := hc
-        -- `n` pairs of indices exist as soon as there are `4n` indices
-        have h2 : 2 ≤ x.nums.length ∨ n = 0 := by omega
-        rcases h2 with h2 | rfl
-        · have : 0 < Fintype.card (TpPair (Fin x.nums.length)) := by
-            refine Fintype.card_pos_iff.mpr ⟨⟨(⟨0, by omega⟩, ⟨1, by omega⟩), ?_⟩⟩
-            simp [Fin.ext_iff]
-          -- with `n ≥ 1` the pool has at least `4n(4n−1) ≥ n` entries
-          have hinj : n ≤ Fintype.card (TpPair (Fin x.nums.length)) := by
-            have hmap : Function.Injective
-                (fun j : Fin n ↦ (⟨(⟨4 * j.val, by omega⟩,
-                  ⟨4 * j.val + 1, by omega⟩), by simp [Fin.ext_iff]⟩ :
-                    TpPair (Fin x.nums.length))) := by
-              intro a b hab
-              have := congrArg (fun p ↦ (p.val.1 : ℕ)) hab
-              simp only at this
-              exact Fin.ext (by omega)
-            have := Fintype.card_le_of_injective _ hmap
-            rwa [Fintype.card_fin] at this
-          omega
-        · omega
+      have hle : n ≤ Fintype.card (TpPair (Fin x.nums.length)) :=
+        le_card_tpPair (by omega)
       omega
     unfold ThreePartitionWindow
     dsimp only
