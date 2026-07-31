@@ -828,6 +828,11 @@ def cross : Code (.pair (.list σ) (.list τ)) (.list (.pair σ τ)) :=
   .comp (.pair .snd .fst)
     (.comp (.listMapEnv (.comp (.pair .snd .fst) (.listMapEnv .id))) .listJoin)
 
+/-- Exchange the components of a pair. The program that turns a symmetric
+relation given by one orientation of each pair into both — a graph's edge list
+into a digraph's arc list, say. -/
+def swap : Code (.pair σ τ) (.pair τ σ) := .pair .snd .fst
+
 /-- Inequality test on binary naturals. -/
 def natNe : Code (.pair .nat .nat) .bool := .comp .natEq .boolNot
 
@@ -1116,6 +1121,10 @@ theorem and_eval_true {σ : Ty} (a b : Code σ .bool) (x : σ.denote) :
     (Code.and a b).eval x = true ↔ a.eval x = true ∧ b.eval x = true := by
   have h : (Code.and a b).eval x = (a.eval x && b.eval x) := rfl
   rw [h, Bool.and_eq_true]
+
+/-- `Code.swap` exchanges the components. -/
+theorem swap_eval {σ τ : Ty} (x : (Ty.pair σ τ).denote) :
+    (Code.swap (σ := σ) (τ := τ)).eval x = (x.2, x.1) := rfl
 
 /-- `Code.append` concatenates. -/
 theorem append_eval {σ τ : Ty} (l₁ l₂ : Code σ (.list τ)) (x : σ.denote) :

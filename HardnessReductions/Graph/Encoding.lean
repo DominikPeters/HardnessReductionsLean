@@ -258,9 +258,6 @@ namespace ComplementCode
 
 /-! ## The complement edge list -/
 
-/-- Swap the two components of an index pair. -/
-def natSwap : Code (.pair .nat .nat) (.pair .nat .nat) := .pair .snd .fst
-
 /-- The keep-test on `(es, (i, j))`: the two positions are distinct and
 `(i, j)` is a non-edge of `es` in both orientations. -/
 def keep : Code (.pair (.list (.pair .nat .nat)) (.pair .nat .nat)) .bool :=
@@ -268,7 +265,7 @@ def keep : Code (.pair (.list (.pair .nat .nat)) (.pair .nat .nat)) .bool :=
     (.pair (.comp .snd Code.natNe)
       (.comp
         (.comp (.pair (.comp (.pair .snd .fst) memEdge)
-                      (.comp (.pair (.comp .snd natSwap) .fst) memEdge)) .boolOr)
+                      (.comp (.pair (.comp .snd Code.swap) .fst) memEdge)) .boolOr)
         .boolNot))
     .boolAnd
 
