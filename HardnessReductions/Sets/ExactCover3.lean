@@ -1,5 +1,8 @@
 import Mathlib.Data.Fintype.Card
 import Mathlib.Data.Finset.Card
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
+import Mathlib.Data.Finset.BooleanAlgebra
 import HardnessReductions.Core
 
 /-!
@@ -69,6 +72,73 @@ theorem isExactSetCover_iff {Z : Type*} {C : Finset (Finset Z)} :
   · rintro ⟨hcov, hdisj⟩ z
     obtain ⟨S, hS, hz⟩ := hcov z
     exact ⟨S, ⟨hS, hz⟩, fun T hT ↦ hdisj T hT.1 S hS z hT.2 hz⟩
+
+/-! ## Counting an exact cover
+
+A family that covers the ground type has total size at least the ground type's,
+with equality exactly when the cover is exact. Both halves are the same double
+count — summing the sizes of the members counts, element by element, how many
+members contain it — and a reduction *from* X3C wants both: the construction
+direction to price a cover, the reflection direction to recognize one out of an
+arithmetic bound. -/
+
+/-- **The double count**: the total size of a family is, element by element,
+the number of members containing it. -/
+theorem sum_card_eq_sum_card_filter {Z : Type*} [Fintype Z] [DecidableEq Z]
+    (C : Finset (Finset Z)) :
+    ∑ S ∈ C, S.card = ∑ z : Z, (C.filter fun S ↦ z ∈ S).card := by
+  have h : ∀ S : Finset Z, S.card = ∑ z : Z, if z ∈ S then 1 else 0 := fun S ↦ by
+    rw [← Finset.card_filter, Finset.filter_univ_mem]
+  simp only [h, Finset.card_filter]
+  exact Finset.sum_comm
+
+/-- The ground type is no larger than the total size of a family covering
+it. -/
+theorem card_le_sum_card_of_cover {Z : Type*} [Fintype Z]
+    {C : Finset (Finset Z)} (hcov : ∀ z : Z, ∃ S ∈ C, z ∈ S) :
+    Fintype.card Z ≤ ∑ S ∈ C, S.card := by
+  classical
+  rw [sum_card_eq_sum_card_filter, show Fintype.card Z = ∑ _z : Z, 1 by simp]
+  refine Finset.sum_le_sum fun z _ ↦ ?_
+  obtain ⟨S, hS, hz⟩ := hcov z
+  exact Finset.card_pos.mpr ⟨S, Finset.mem_filter.mpr ⟨hS, hz⟩⟩
+
+/-- An exact cover has total size exactly that of the ground type. -/
+theorem IsExactSetCover.sum_card {Z : Type*} [Fintype Z]
+    {C : Finset (Finset Z)} (h : IsExactSetCover C) :
+    ∑ S ∈ C, S.card = Fintype.card Z := by
+  classical
+  have hone : ∀ z : Z, (C.filter fun S ↦ z ∈ S).card = 1 := by
+    intro z
+    obtain ⟨S, ⟨hS, hz⟩, huniq⟩ := h z
+    refine Finset.card_eq_one.mpr ⟨S, Finset.eq_singleton_iff_unique_mem.mpr
+      ⟨Finset.mem_filter.mpr ⟨hS, hz⟩, fun T hT ↦ huniq T (Finset.mem_filter.mp hT)⟩⟩
+  rw [sum_card_eq_sum_card_filter, Finset.sum_congr rfl fun z _ ↦ hone z]
+  simp
+
+/-- **An exact cover, recognized by its size**: a family that covers the ground
+type and is no larger than it in total covers it exactly. This is the shape a
+reduction from X3C reflects — the budget bounds the number of sets used, the
+sets have three elements each, and the two bounds meet. -/
+theorem isExactSetCover_of_sum_card_le {Z : Type*} [Fintype Z]
+    {C : Finset (Finset Z)} (hcov : ∀ z : Z, ∃ S ∈ C, z ∈ S)
+    (hle : ∑ S ∈ C, S.card ≤ Fintype.card Z) : IsExactSetCover C := by
+  classical
+  have hge : ∀ z : Z, 1 ≤ (C.filter fun S ↦ z ∈ S).card := by
+    intro z
+    obtain ⟨S, hS, hz⟩ := hcov z
+    exact Finset.card_pos.mpr ⟨S, Finset.mem_filter.mpr ⟨hS, hz⟩⟩
+  have hsum : ∑ z : Z, (C.filter fun S ↦ z ∈ S).card ≤ ∑ _z : Z, 1 := by
+    rw [← sum_card_eq_sum_card_filter, show ∑ _z : Z, 1 = Fintype.card Z by simp]
+    exact hle
+  have heq : ∀ z : Z, (C.filter fun S ↦ z ∈ S).card = 1 := by
+    intro z
+    exact ((Finset.sum_eq_sum_iff_of_le fun i _ ↦ hge i).mp
+      (le_antisymm (Finset.sum_le_sum fun i _ ↦ hge i) hsum) z (Finset.mem_univ z)).symm
+  intro z
+  obtain ⟨S, hS⟩ := Finset.card_eq_one.mp (heq z)
+  refine ⟨S, Finset.mem_filter.mp (hS ▸ Finset.mem_singleton_self S), fun T hT ↦ ?_⟩
+  exact Finset.mem_singleton.mp (hS ▸ Finset.mem_filter.mpr hT)
 
 /-- An instance of EXACT COVER BY 3-SETS: a finite ground set with decidable
 equality, and a collection of subsets of it. -/
