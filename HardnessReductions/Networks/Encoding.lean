@@ -1,8 +1,14 @@
 import HardnessReductions.Cert.Bridge
 import HardnessReductions.Networks.TravelingSalesman
+import HardnessReductions.Networks.SteinerTree
 
 /-!
 # Concrete encoding of network instances
+
+The `Networks/` domain's two concrete encodings, sharing a weight convention:
+weights ride in an association list keyed by an *ordered* index pair, read at
+`(min i j, max i j)` so that symmetry is a property of the decoder rather than
+a side condition on the instance.
 
 A concrete TSP instance is `(cities, (weights, B))`, the cities an explicit
 list (the size-model discipline again: the list's *length* is the number of
@@ -80,11 +86,75 @@ def decodeTSP (y : TSPTy.denote) : TSPInstance where
 theorem decodeTSP_d (y : TSPTy.denote) (a b : (decodeTSP y).V) :
     (decodeTSP y).d a b = weightOf y.2.1 (min a.val b.val, max a.val b.val) := rfl
 
+/-! ## Steiner instances
+
+A concrete STEINER TREE instance is `(vertices, (weighted edges, (required, B)))`.
+The weighted-edge list does double duty: an entry `((i, j), w)` says both that
+`i` and `j` are joined and that the edge weighs `w`. A separate edge list beside
+a weight table would have to be kept consistent by the decoder; one list is
+consistent by construction, and matches the shape a program emits anyway (an
+edge is emitted with its weight or not at all).
+
+Adjacency is read as `decodeGraph` reads it — either orientation of the index
+pair, out-of-range and diagonal pairs ignored — while the *weight* is looked up
+under the normalized key `(min i j, max i j)`, exactly as TSP's is, so that the
+`Sym2` weight function is well defined with no side condition. An emitter that
+lists a pair in one orientation only must therefore list the normalized one;
+the program here emits every key with its smaller position first.
+-/
+
+/-- Concrete STEINER TREE instances:
+`(vertices, (weighted edges, (required vertices, B)))`. -/
+abbrev SteinerTy : Ty :=
+  .pair (.list .nat) (.pair (.list (.pair (.pair .nat .nat) .nat)) (.pair (.list .nat) .nat))
+
+/-- Decode a concrete STEINER TREE instance. Vertices are the positions of the
+vertex list; two of them are joined when the weighted-edge list carries their
+index pair in either orientation; the weight of a pair is looked up under the
+normalized key, defaulting to `0`; the required vertices are the positions
+named by the third component, junk names ignored. -/
+def decodeSteiner (y : SteinerTy.denote) : SteinerInstance where
+  V := Fin y.1.length
+  G := SimpleGraph.fromRel fun i j ↦ ((i : ℕ), (j : ℕ)) ∈ y.2.1.map Prod.fst
+  w := Sym2.lift ⟨fun a b ↦ weightOf y.2.1 (min a.val b.val, max a.val b.val),
+    fun a b ↦ by simp only []; rw [Nat.min_comm, Nat.max_comm]⟩
+  R := Finset.univ.filter fun v ↦ (v : ℕ) ∈ y.2.2.1
+  B := y.2.2.2
+
+@[simp] theorem card_decodeSteiner (y : SteinerTy.denote) :
+    Fintype.card (decodeSteiner y).V = y.1.length := by
+  change Fintype.card (Fin y.1.length) = y.1.length
+  rw [Fintype.card_fin]
+
+/-- Adjacency in a decoded Steiner instance, unfolded. -/
+theorem decodeSteiner_adj (y : SteinerTy.denote) (u v : (decodeSteiner y).V) :
+    (decodeSteiner y).G.Adj u v ↔
+      u ≠ v ∧ ((u.val, v.val) ∈ y.2.1.map Prod.fst ∨ (v.val, u.val) ∈ y.2.1.map Prod.fst) := by
+  rw [show (decodeSteiner y).G = SimpleGraph.fromRel
+    (fun i j : Fin y.1.length ↦ ((i : ℕ), (j : ℕ)) ∈ y.2.1.map Prod.fst) from rfl,
+    SimpleGraph.fromRel_adj]
+  exact Iff.rfl
+
+/-- The decoded weight of a pair, unfolded. -/
+theorem decodeSteiner_w (y : SteinerTy.denote) (a b : (decodeSteiner y).V) :
+    (decodeSteiner y).w s(a, b) = weightOf y.2.1 (min a.val b.val, max a.val b.val) := rfl
+
+/-- The decoded required set, unfolded. -/
+theorem mem_decodeSteiner_R (y : SteinerTy.denote) (v : Fin y.1.length) :
+    v ∈ (decodeSteiner y).R ↔ (v : ℕ) ∈ y.2.2.1 := by
+  change (v ∈ Finset.univ.filter fun v : Fin y.1.length ↦ (v : ℕ) ∈ y.2.2.1) ↔ _
+  rw [Finset.mem_filter]
+  exact ⟨fun h ↦ h.2, fun h ↦ ⟨Finset.mem_univ _, h⟩⟩
+
 namespace Concrete
 
 /-- TRAVELING SALESMAN on concrete instances. -/
 def TRAVELING_SALESMAN : Problem TSPTy.denote :=
   Hardness.TRAVELING_SALESMAN.comap decodeTSP
+
+/-- STEINER TREE IN GRAPHS on concrete instances. -/
+def STEINER_TREE : Problem SteinerTy.denote :=
+  Hardness.STEINER_TREE.comap decodeSteiner
 
 end Concrete
 

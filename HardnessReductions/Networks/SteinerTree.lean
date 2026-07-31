@@ -74,6 +74,14 @@ theorem subtreeWeight_of_weight_one {x : SteinerInstance} {W : Finset x.V}
   rw [hsum, hcard, (isTree_iff_connected_and_card.mp hT).2, Nat.card_eq_fintype_card,
     Fintype.card_coe]
 
+/-- An edge of a subtree is an edge of the ambient graph. -/
+theorem mem_edgeSet_of_subtree {x : SteinerInstance} {W : Finset x.V}
+    {T : SimpleGraph {v // v ∈ W}} (hTG : ∀ u v, T.Adj u v → x.G.Adj ↑u ↑v)
+    {s : Sym2 {v // v ∈ W}} (hs : s ∈ T.edgeSet) :
+    Sym2.map Subtype.val s ∈ x.G.edgeSet := by
+  induction s using Sym2.ind with
+  | _ a b => exact hTG a b hs
+
 /-! ## Renaming invariance
 
 An instance is inspected only through its adjacencies, its weights, its
@@ -86,7 +94,7 @@ and the edge sum from having to be reproved. -/
 /-- **Renaming invariance**, one direction. -/
 theorem steinerTree_of_equiv {x y : SteinerInstance} (e : x.V ≃ y.V)
     (hG : ∀ a b, x.G.Adj a b ↔ y.G.Adj (e a) (e b))
-    (hw : ∀ s : Sym2 x.V, x.w s = y.w (Sym2.map e s))
+    (hw : ∀ s ∈ x.G.edgeSet, x.w s = y.w (Sym2.map e s))
     (hR : ∀ v, v ∈ x.R ↔ e v ∈ y.R) (hB : x.B = y.B) :
     STEINER_TREE x → STEINER_TREE y := by
   rintro ⟨W, T, hRW, hTG, hTtree, hwt⟩
@@ -124,12 +132,15 @@ theorem steinerTree_of_equiv {x y : SteinerInstance} (e : x.V ≃ y.V)
       rw [Sym2.map_map, Equiv.symm_comp_self, Sym2.map_id, id_eq]
     · intro s hs
       rw [Set.Finite.mem_toFinset] at hs
+      have hTs : Sym2.map eW.symm s ∈ T.edgeSet := by
+        refine (hedge (Sym2.map eW.symm s)).mpr ?_
+        rwa [Sym2.map_map, Equiv.self_comp_symm, Sym2.map_id, id_eq]
       have hmap : Sym2.map Subtype.val s
           = Sym2.map e (Sym2.map Subtype.val (Sym2.map eW.symm s)) := by
         rw [Sym2.map_map, Sym2.map_map]
         refine congrFun (congrArg Sym2.map (funext fun v ↦ ?_)) s
         exact (hcomp v).symm
-      rw [hmap, ← hw]
+      rw [hmap, ← hw _ (mem_edgeSet_of_subtree hTG hTs)]
   refine ⟨W.image e, T.map eW.toEmbedding, ?_, ?_, ?_, ?_⟩
   · intro v' hv'
     have : e (e.symm v') ∈ W.image e := (hmem _).mp (hRW ((hR _).mpr (by rwa [e.apply_symm_apply])))
@@ -146,13 +157,19 @@ theorem steinerTree_of_equiv {x y : SteinerInstance} (e : x.V ≃ y.V)
 adjacencies, weights, required set and bound. -/
 theorem steinerTree_iff_of_equiv {x y : SteinerInstance} (e : x.V ≃ y.V)
     (hG : ∀ a b, x.G.Adj a b ↔ y.G.Adj (e a) (e b))
-    (hw : ∀ s : Sym2 x.V, x.w s = y.w (Sym2.map e s))
+    (hw : ∀ s ∈ x.G.edgeSet, x.w s = y.w (Sym2.map e s))
     (hR : ∀ v, v ∈ x.R ↔ e v ∈ y.R) (hB : x.B = y.B) :
     STEINER_TREE x ↔ STEINER_TREE y :=
   ⟨steinerTree_of_equiv e hG hw hR hB,
     steinerTree_of_equiv e.symm
       (fun a b ↦ by rw [hG, e.apply_symm_apply, e.apply_symm_apply])
-      (fun s ↦ by rw [hw, Sym2.map_map, Equiv.self_comp_symm, Sym2.map_id, id_eq])
+      (fun s hs ↦ by
+        have hs' : Sym2.map e.symm s ∈ x.G.edgeSet := by
+          induction s using Sym2.ind with
+          | _ a b =>
+            rw [Sym2.map_mk]
+            exact (hG _ _).mpr (by rwa [e.apply_symm_apply, e.apply_symm_apply])
+        rw [hw _ hs', Sym2.map_map, Equiv.self_comp_symm, Sym2.map_id, id_eq])
       (fun v ↦ by rw [hR, e.apply_symm_apply]) hB.symm⟩
 
 end Hardness
