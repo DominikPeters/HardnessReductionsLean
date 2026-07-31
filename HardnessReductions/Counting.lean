@@ -188,6 +188,30 @@ theorem getElem?_flatMap_two {α β : Type*} (f g : β → α) :
       rw [List.flatMap_cons, h2]
       simpa using ih k
 
+/-- Reading a flattened four-element-block `flatMap` at the four positions
+of block `i` — the four-block analogue of `getElem?_flatMap_two`, for the
+certificates that emit four numbers per source object. -/
+theorem getElem?_flatMap_four {α β : Type*} (f g h j : β → α) :
+    ∀ (l : List β) (i : ℕ),
+      (l.flatMap fun b ↦ [f b, g b, h b, j b])[4 * i]? = (l[i]?).map f ∧
+      (l.flatMap fun b ↦ [f b, g b, h b, j b])[4 * i + 1]? = (l[i]?).map g ∧
+      (l.flatMap fun b ↦ [f b, g b, h b, j b])[4 * i + 2]? = (l[i]?).map h ∧
+      (l.flatMap fun b ↦ [f b, g b, h b, j b])[4 * i + 3]? = (l[i]?).map j := by
+  intro l
+  induction l with
+  | nil => intro i; simp
+  | cons a t ih =>
+    intro i
+    cases i with
+    | zero => simp
+    | succ k =>
+      rw [List.flatMap_cons,
+        show 4 * (k + 1) + 3 = 4 * k + 3 + 1 + 1 + 1 + 1 from by omega,
+        show 4 * (k + 1) + 2 = 4 * k + 2 + 1 + 1 + 1 + 1 from by omega,
+        show 4 * (k + 1) + 1 = 4 * k + 1 + 1 + 1 + 1 + 1 from by omega,
+        show 4 * (k + 1) = 4 * k + 1 + 1 + 1 + 1 from by omega]
+      simpa using ih k
+
 /-- `range (2n)` regrouped into consecutive pairs. -/
 theorem range_two_flatMap (n : ℕ) :
     List.range (2 * n) = (List.range n).flatMap (fun i ↦ [2 * i, 2 * i + 1]) := by

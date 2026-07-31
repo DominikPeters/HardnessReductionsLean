@@ -66,6 +66,42 @@ direction is not a program (`no_binary_to_unary`,
 `Numbers/Representation.lean`). -/
 def unaryToNat : Code .unary .nat := .listLen
 
+/-- Unary subtraction: keep the elements of the minuend sitting at or beyond
+the subtrahend's value. The comparison reads the subtrahend's *binary* value,
+which is harmless — only the minuend's length drives the output, so the cost
+stays honest. Truncated at zero, as `Nat` subtraction is. -/
+def unarySub : Code (.pair .unary .unary) .unary :=
+  .comp (.pair (.comp .snd .listLen) (.comp .fst .listEnum))
+    (.comp (Code.filterEnv (.comp Code.prefixTest .boolNot))
+      (.listMap (.const .bool true)))
+
+/-- Unary of a *bounded* binary value: the value `n`, materialized as the
+positions of the bounding list strictly before `n`. This is the sanctioned
+crossing from binary to unary: the language's "no `range` primitive" rule
+forbids materializing a length from a binary value alone, and here the cost
+is carried by the bounding list instead — `min n l.length` elements come out,
+so `n` never drives iteration. -/
+def unaryOfBounded {τ : Ty} : Code (.pair .nat (.list τ)) .unary :=
+  .comp (.pair .fst (.comp .snd .listEnum))
+    (.comp (Code.filterEnv Code.prefixTest) (.listMap (.const .bool true)))
+
+/-! ## Applied forms
+
+The pointwise variants annex programs compose with, mirroring `Code.add` /
+`Code.mul` for the binary combinators. -/
+
+/-- Applied unary addition. -/
+def uadd {σ : Ty} (a b : Code σ .unary) : Code σ .unary :=
+  .comp (.pair a b) unaryAdd
+
+/-- Applied unary multiplication. -/
+def umul {σ : Ty} (a b : Code σ .unary) : Code σ .unary :=
+  .comp (.pair a b) unaryMul
+
+/-- Applied unary subtraction. -/
+def usub {σ : Ty} (a b : Code σ .unary) : Code σ .unary :=
+  .comp (.pair a b) unarySub
+
 /-! ## The eval simp set -/
 
 @[simp] theorem unaryOfList_eval {τ : Ty} (l : List τ.denote) :
@@ -91,6 +127,60 @@ def unaryToNat : Code .unary .nat := .listLen
 
 @[simp] theorem unaryToNat_eval (u : List Bool) :
     unaryToNat.eval u = unaryVal u := rfl
+
+@[simp] theorem unarySub_eval (a b : List Bool) :
+    unaryVal (unarySub.eval (a, b)) = unaryVal a - unaryVal b := by
+  have h : unarySub.eval (a, b)
+      = ((Code.filterEnv (.comp (Code.prefixTest (τ := .bool))
+          Code.boolNot)).eval (b.length, a.zipIdx)).map fun _ ↦ true := rfl
+  rw [h, filterEnv_eval]
+  have hpred : ∀ q : Bool × ℕ,
+      (Code.comp (Code.prefixTest (τ := .bool)) Code.boolNot).eval
+        (b.length, q) = !decide (q.2 < b.length) := by
+    intro q
+    have : (Code.comp (Code.prefixTest (τ := .bool)) Code.boolNot).eval
+        (b.length, q) = !(Code.prefixTest (τ := .bool)).eval (b.length, q) :=
+      rfl
+    rw [this, prefixTest_eval]
+  unfold unaryVal
+  rw [List.length_map]
+  have hcongr : (a.zipIdx.filter fun q ↦
+      (Code.comp (Code.prefixTest (τ := .bool)) Code.boolNot).eval
+        (b.length, q)).length
+      = (a.zipIdx.filter fun q ↦ !decide (q.2 < b.length)).length := by
+    rw [List.filter_congr fun q _ ↦ hpred q]
+  rw [hcongr]
+  have hlt := length_filter_zipIdx_lt a b.length
+  have hzlen : a.zipIdx.length = a.length := List.length_zipIdx
+  have hkey : (a.zipIdx.filter fun q ↦ !decide (q.2 < b.length)).length
+      + (a.zipIdx.filter fun q ↦ decide (q.2 < b.length)).length
+      = a.zipIdx.length := by
+    have hc := List.length_eq_countP_add_countP
+      (fun q : Bool × ℕ ↦ decide (q.2 < b.length)) (l := a.zipIdx)
+    simp only [List.countP_eq_length_filter, decide_not, decide_eq_true_eq] at hc
+    omega
+  omega
+
+@[simp] theorem unaryOfBounded_eval {τ : Ty} (n : ℕ) (l : List τ.denote) :
+    unaryVal ((unaryOfBounded (τ := τ)).eval (n, l)) = min n l.length := by
+  have h : (unaryOfBounded (τ := τ)).eval (n, l)
+      = ((Code.filterEnv (Code.prefixTest (τ := τ))).eval
+          (n, l.zipIdx)).map fun _ ↦ true := rfl
+  rw [h, prefixTest_filterEnv_eval]
+  unfold unaryVal
+  rw [List.length_map, length_filter_zipIdx_lt]
+
+@[simp] theorem uadd_eval {σ : Ty} (a b : Code σ .unary) (x : σ.denote) :
+    unaryVal ((uadd a b).eval x) = unaryVal (a.eval x) + unaryVal (b.eval x) :=
+  unaryAdd_eval _ _
+
+@[simp] theorem umul_eval {σ : Ty} (a b : Code σ .unary) (x : σ.denote) :
+    unaryVal ((umul a b).eval x) = unaryVal (a.eval x) * unaryVal (b.eval x) :=
+  unaryMul_eval _ _
+
+@[simp] theorem usub_eval {σ : Ty} (a b : Code σ .unary) (x : σ.denote) :
+    unaryVal ((usub a b).eval x) = unaryVal (a.eval x) - unaryVal (b.eval x) :=
+  unarySub_eval _ _
 
 /-! ## Exercising the surface -/
 

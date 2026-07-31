@@ -981,6 +981,22 @@ example : natPair.eval (5, 2) = 32 := by rfl
 
 end Code
 
+/-- Resolving a `branch` whose condition is known true. -/
+theorem branch_eval_true {σ τ : Ty} {b : Code σ .bool} (f g : Code σ τ)
+    {x : σ.denote} (h : b.eval x = true) :
+    (Code.branch b f g).eval x = f.eval x := by
+  have he : (Code.branch b f g).eval x
+      = if b.eval x = true then f.eval x else g.eval x := rfl
+  rw [he, if_pos h]
+
+/-- Resolving a `branch` whose condition is known false. -/
+theorem branch_eval_false {σ τ : Ty} {b : Code σ .bool} (f g : Code σ τ)
+    {x : σ.denote} (h : b.eval x = false) :
+    (Code.branch b f g).eval x = g.eval x := by
+  have he : (Code.branch b f g).eval x
+      = if b.eval x = true then f.eval x else g.eval x := rfl
+  rw [he, if_neg (by rw [h]; exact Bool.false_ne_true)]
+
 /-! ### The filter-with-environment idiom
 
 `listFilter`'s predicate cannot see the environment, so environment-dependent
