@@ -28,8 +28,8 @@ namespace Cert
 /-- The Subset Sum → Knapsack instance map as a program: duplicate every
 number into a `(size, value)` pair, and take the target for both the capacity
 and the goal. -/
-def ssToKnapsackCode : Code SubsetSumTy KnapsackTy :=
-  .pair (.pair (.comp ssNums (.listMap (.pair .id .id))) ssTarget) ssTarget
+def ssToKnapsackCode : Code NumberTargetTy KnapsackTy :=
+  .pair (.pair (.comp ntNums (.listMap (.pair .id .id))) ntTarget) ntTarget
 
 /-- Each number becomes an item of that size and that value; the target
 becomes both thresholds. -/

@@ -86,7 +86,7 @@ theorem exists_subsetSum_iff_exists_knapsack (nums : List ℕ) (t : ℕ) :
 /-- The KNAPSACK instance built from a SUBSET SUM instance: every number
 becomes an item of that size and that value, and both thresholds are the
 target. -/
-def subsetSumToKnapsackInstance (x : SubsetSumInstance) : KnapsackInstance where
+def subsetSumToKnapsackInstance (x : NumberTargetInstance) : KnapsackInstance where
   items := sizeValue x.nums
   capacity := x.target
   goal := x.target

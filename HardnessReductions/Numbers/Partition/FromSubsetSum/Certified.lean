@@ -25,11 +25,11 @@ namespace Cert
 (`target ≤ total`) adjoin the two padding elements `total + 1 - target` and
 `target + 1`; an invalid target takes the branch to `[1]`, the encoding of
 the fixed no-instance `partitionNoInstance`. -/
-def subsetSumToPartitionCode : Code SubsetSumTy PartitionTy :=
-  .branch (.comp (.pair ssTarget ssTotal) .natLe)
+def subsetSumToPartitionCode : Code NumberTargetTy PartitionTy :=
+  .branch (.comp (.pair ntTarget ntTotal) .natLe)
     (Code.cons
-      (.comp (.pair (.comp (.pair ssTotal (.const .nat 1)) .natAdd) ssTarget) .natSub)
-      (Code.cons (.comp (.pair ssTarget (.const .nat 1)) .natAdd) ssNums))
+      (.comp (.pair (.comp (.pair ntTotal (.const .nat 1)) .natAdd) ntTarget) .natSub)
+      (Code.cons (.comp (.pair ntTarget (.const .nat 1)) .natAdd) ntNums))
     (.const PartitionTy [1])
 
 /-- Total `9`, valid target `5`: the padding elements `9 + 1 - 5 = 5` and
@@ -51,12 +51,12 @@ theorem subsetSumToPartitionCode_correct (nums : List ℕ) (t : ℕ) :
   · -- valid target: the program adjoins the two padding elements
     have heval : subsetSumToPartitionCode.eval (nums, t) =
         (nums.sum + 1 - t) :: (t + 1) :: nums := by
-      simp [subsetSumToPartitionCode, Code.cons, ssNums, ssTarget, ssTotal, Code.eval, h]
+      simp [subsetSumToPartitionCode, Code.cons, ntNums, ntTarget, ntTotal, Code.eval, h]
     rw [heval]
     exact exists_subsetSum_iff_exists_partition nums t h
   · -- invalid target: the program emits the fixed no-instance
     have heval : subsetSumToPartitionCode.eval (nums, t) = [1] := by
-      simp [subsetSumToPartitionCode, Code.cons, ssNums, ssTarget, ssTotal, Code.eval, h]
+      simp [subsetSumToPartitionCode, Code.cons, ntNums, ntTarget, ntTotal, Code.eval, h]
     rw [heval]
     constructor
     · intro hx

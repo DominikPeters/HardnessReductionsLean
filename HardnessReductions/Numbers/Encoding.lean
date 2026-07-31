@@ -25,11 +25,11 @@ namespace Cert
 
 /-- Concrete SUBSET SUM instances: `(nums, target)`. Junk-free: every value
 of this type is a meaningful instance. -/
-abbrev SubsetSumTy : Ty := .pair (.list .nat) .nat
+abbrev NumberTargetTy : Ty := .pair (.list .nat) .nat
 
 /-- Decode a concrete SUBSET SUM instance. Total, and junk-free: a plain
 repackaging. -/
-def decodeSubsetSum (x : SubsetSumTy.denote) : SubsetSumInstance := ⟨x.1, x.2⟩
+def decodeNumberTarget (x : NumberTargetTy.denote) : NumberTargetInstance := ⟨x.1, x.2⟩
 
 /-- Concrete PARTITION instances: the explicit list of numbers. Junk-free:
 every value of this type is a meaningful instance. -/
@@ -52,19 +52,19 @@ def decodeKnapsack (x : KnapsackTy.denote) : KnapsackInstance := ⟨x.1.1, x.1.2
 /-! ### Accessors -/
 
 /-- The numbers of a concrete SUBSET SUM instance. -/
-def ssNums : Code SubsetSumTy (.list .nat) := .fst
+def ntNums : Code NumberTargetTy (.list .nat) := .fst
 
 /-- The target of a concrete SUBSET SUM instance. -/
-def ssTarget : Code SubsetSumTy .nat := .snd
+def ntTarget : Code NumberTargetTy .nat := .snd
 
 /-- The total of the numbers, via the aggregate combinator `Code.listSum`. -/
-def ssTotal : Code SubsetSumTy .nat := .comp ssNums .listSum
+def ntTotal : Code NumberTargetTy .nat := .comp ntNums .listSum
 
 namespace Concrete
 
 /-- SUBSET SUM on concrete instances. -/
-def SUBSET_SUM : Problem SubsetSumTy.denote :=
-  Hardness.SUBSET_SUM.comap decodeSubsetSum
+def SUBSET_SUM : Problem NumberTargetTy.denote :=
+  Hardness.SUBSET_SUM.comap decodeNumberTarget
 
 /-- PARTITION on concrete instances. -/
 def PARTITION : Problem PartitionTy.denote :=

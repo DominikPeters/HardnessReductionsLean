@@ -14,13 +14,13 @@ other domains' work actually went. A bundled graph, set system or SAT instance
 carries an abstract carrier type — `V`, `U`, `x.V` — with a `Fintype` or a
 `DecidableEq` and nothing else, so the concrete side has to *name* its elements
 by numbers, and the representation theorem is the proof that the naming loses
-nothing. A `SubsetSumInstance` has no carrier: it is a list of naturals and a
+nothing. A `NumberTargetInstance` has no carrier: it is a list of naturals and a
 target, which is already first-order data. Encoding is repackaging.
 
 The honesty that the other domains buy with `Fintype.equivFin` is bought here
 by the size model instead — numbers are charged by bit length (`Nat.size`), so
 a "trivial" encoding is still not a free lunch, it is just not a *naming*
-problem. Hence `decodeSubsetSum_encodeSubsetSum` and its three companions:
+problem. Hence `decodeNumberTarget_encodeNumberTarget` and its three companions:
 the four `rfl`s are the whole content, and stating them is the point.
 -/
 
@@ -31,27 +31,27 @@ namespace Cert
 
 /-- Encode a bundled SUBSET SUM instance: repackage the numbers and the
 target. -/
-def encodeSubsetSum (x : SubsetSumInstance) : SubsetSumTy.denote :=
+def encodeNumberTarget (x : NumberTargetInstance) : NumberTargetTy.denote :=
   (x.nums, x.target)
 
 /-- **The round trip**: decoding the encoding returns the very same instance —
 not merely one isomorphic to it, as in every other domain. -/
-theorem decodeSubsetSum_encodeSubsetSum (x : SubsetSumInstance) :
-    decodeSubsetSum (encodeSubsetSum x) = x := rfl
+theorem decodeNumberTarget_encodeNumberTarget (x : NumberTargetInstance) :
+    decodeNumberTarget (encodeNumberTarget x) = x := rfl
 
 /-- The other round trip: encoding the decoding returns the very same concrete
 instance. The encoding is a bijection, so nothing is lost in either
 direction. -/
-theorem encodeSubsetSum_decodeSubsetSum (y : SubsetSumTy.denote) :
-    encodeSubsetSum (decodeSubsetSum y) = y := rfl
+theorem encodeNumberTarget_decodeNumberTarget (y : NumberTargetTy.denote) :
+    encodeNumberTarget (decodeNumberTarget y) = y := rfl
 
 /-- SUBSET SUM is faithfully represented by its concrete encoding. -/
 def subsetSumToConcrete : SUBSET_SUM ⟶ᵣ Concrete.SUBSET_SUM :=
-  ⟨encodeSubsetSum, fun _ ↦ Iff.rfl⟩
+  ⟨encodeNumberTarget, fun _ ↦ Iff.rfl⟩
 
 /-- Concrete SUBSET SUM interprets back: definitional. -/
 def concreteToSubsetSum : Concrete.SUBSET_SUM ⟶ᵣ SUBSET_SUM :=
-  ⟨decodeSubsetSum, fun _ ↦ Iff.rfl⟩
+  ⟨decodeNumberTarget, fun _ ↦ Iff.rfl⟩
 
 /-! ## PARTITION -/
 

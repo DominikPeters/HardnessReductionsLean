@@ -1,0 +1,191 @@
+import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Data.List.Basic
+import Mathlib.Tactic.Linarith
+
+/-!
+# Shared instance type for number problems with a target
+
+Several catalog entries ask different questions of the same Garey–Johnson
+instance — a list of numbers together with one distinguished number — so they
+share one instance type and one encoding (`Numbers/Encoding.lean`), the
+`SetSystemInstance` discipline applied to the numbers domain:
+
+* **SUBSET SUM** (`Numbers/SubsetSum.lean`) reads `target` as the value some
+  subset of the numbers must hit;
+* **3-PARTITION** and **4-PARTITION** (`Numbers/Partition3.lean`,
+  `Numbers/Partition4.lean`) read `target` as the bound `B` every part of the
+  partition must sum to.
+
+The list is explicit, in keeping with the size-model discipline: every item
+is represented, and duplicate entries are distinct items. Selections and
+partitions are therefore formulated over *indices* into the list, never over
+sublists or subsets of values.
+
+PARTITION (`Numbers/Partition.lean`) deliberately does not share this type:
+its Garey–Johnson instance is the bare list, with no distinguished number.
+-/
+
+namespace Hardness
+
+/-- A list of numbers together with a distinguished target number — the
+instance data shared by SUBSET SUM (target = the sum to hit) and by
+3-PARTITION and 4-PARTITION (target = the bound each part must sum to).
+Duplicate entries
+of `nums` are distinct items. -/
+structure NumberTargetInstance : Type where
+  /-- The available numbers. -/
+  nums : List ℕ
+  /-- The distinguished number, read by each entry's question. -/
+  target : ℕ
+
+/-! ## Partitions into parts of a fixed size and sum
+
+The predicate shared by 3-PARTITION (`c = 3`) and 4-PARTITION (`c = 4`),
+stated over an arbitrary indexed family `f : α → ℕ` so that gadget
+constructions can work with tagged index types and transport to list
+positions afterwards. The cover condition is the `∃!` packaging of
+"every index lies in exactly one part", as in `IsExactCover`
+(`Sets/Matching3D.lean`). -/
+
+/-- `parts` partitions the index type `α` into parts of size exactly `c`,
+each of whose `f`-values sum to `B`. -/
+def IsSizedPartition {α : Type} (f : α → ℕ) (c B : ℕ)
+    (parts : Finset (Finset α)) : Prop :=
+  (∀ a : α, ∃! p, p ∈ parts ∧ a ∈ p) ∧
+    ∀ p ∈ parts, p.card = c ∧ ∑ a ∈ p, f a = B
+
+namespace IsSizedPartition
+
+variable {α β : Type} {f : α → ℕ} {c B : ℕ} {parts : Finset (Finset α)}
+
+/-- Every index lies in some part. -/
+theorem exists_mem (h : IsSizedPartition f c B parts) (a : α) :
+    ∃ p ∈ parts, a ∈ p := by
+  obtain ⟨p, ⟨hp, hap⟩, -⟩ := h.1 a
+  exact ⟨p, hp, hap⟩
+
+/-- No index lies in two parts. -/
+theorem eq_of_mem (h : IsSizedPartition f c B parts) {p q : Finset α} {a : α}
+    (hp : p ∈ parts) (hq : q ∈ parts) (hap : a ∈ p) (haq : a ∈ q) : p = q := by
+  obtain ⟨o, -, huniq⟩ := h.1 a
+  rw [huniq p ⟨hp, hap⟩, huniq q ⟨hq, haq⟩]
+
+/-- A sized partition transports along an equivalence of index types. -/
+theorem map [DecidableEq β] (e : α ≃ β) (h : IsSizedPartition f c B parts) :
+    IsSizedPartition (fun b ↦ f (e.symm b)) c B
+      (parts.image fun p ↦ p.map e.toEmbedding) := by
+  constructor
+  · intro b
+    obtain ⟨p, ⟨hp, hbp⟩, huniq⟩ := h.1 (e.symm b)
+    refine ⟨p.map e.toEmbedding, ⟨Finset.mem_image_of_mem _ hp,
+      Finset.mem_map.mpr ⟨e.symm b, hbp, e.apply_symm_apply b⟩⟩, ?_⟩
+    rintro q ⟨hq, hbq⟩
+    obtain ⟨p', hp', rfl⟩ := Finset.mem_image.mp hq
+    obtain ⟨a, hap', hab⟩ := Finset.mem_map.mp hbq
+    obtain rfl : a = e.symm b := by rw [← hab]; exact (e.symm_apply_apply a).symm
+    rw [huniq p' ⟨hp', hap'⟩]
+  · intro q hq
+    obtain ⟨p, hp, rfl⟩ := Finset.mem_image.mp hq
+    obtain ⟨hcard, hsum⟩ := h.2 p hp
+    refine ⟨by rw [Finset.card_map, hcard], ?_⟩
+    rw [Finset.sum_map, ← hsum]
+    exact Finset.sum_congr rfl fun a _ ↦ by
+      rw [Equiv.coe_toEmbedding, e.symm_apply_apply]
+
+end IsSizedPartition
+
+/-- Sized-partition solvability transports along an equivalence of index
+types — the renaming-invariance lemma both partition entries' gadgets and
+representation pairs consume. -/
+theorem exists_isSizedPartition_iff_map {α β : Type} (e : α ≃ β)
+    (f : α → ℕ) (c B : ℕ) :
+    (∃ parts, IsSizedPartition f c B parts) ↔
+      ∃ parts, IsSizedPartition (fun b ↦ f (e.symm b)) c B parts := by
+  classical
+  constructor
+  · rintro ⟨parts, h⟩
+    exact ⟨_, h.map e⟩
+  · rintro ⟨parts, h⟩
+    have := h.map e.symm
+    simp only [Equiv.symm_symm, Equiv.symm_apply_apply] at this
+    exact ⟨_, this⟩
+
+/-- Partitioning the positions of the list `List.ofFn g` is the same as
+partitioning the indices of `g`: the passage from an indexed family of
+numbers to its explicit listing preserves sized partitions. -/
+theorem exists_isSizedPartition_ofFn_iff {n : ℕ} (g : Fin n → ℕ) (c B : ℕ) :
+    (∃ parts : Finset (Finset (Fin (List.ofFn g).length)),
+        IsSizedPartition (fun i ↦ (List.ofFn g)[i.1]) c B parts) ↔
+      ∃ parts : Finset (Finset (Fin n)), IsSizedPartition g c B parts := by
+  have hlen : (List.ofFn g).length = n := List.length_ofFn
+  rw [exists_isSizedPartition_iff_map (finCongr hlen)]
+  refine exists_congr fun parts ↦ ?_
+  have : (fun i : Fin n ↦ (List.ofFn g)[((finCongr hlen).symm i).1]) = g := by
+    funext i
+    rw [List.getElem_ofFn]
+    exact congrArg g (Fin.ext rfl)
+  rw [this]
+
+/-! ## Digit arithmetic
+
+The uniqueness lemmas behind the domain's digit gadgets: SUBSET SUM's base-4
+construction (`SubsetSum/FromVertexCover.lean`) and 4-PARTITION's base-`r`
+construction (`Partition4/FromMatching3D.lean`) both pin gadget data by
+reading a sum as a positional numeral. -/
+
+/-- Uniqueness of Euclidean division: two decompositions `a * B + r` with
+remainders below `B` are equal componentwise. -/
+theorem eq_of_mul_add_eq_mul_add {B a a' r r' : ℕ} (hr : r < B) (hr' : r' < B)
+    (h : a * B + r = a' * B + r') : a = a' ∧ r = r' := by
+  have hB : 0 < B := Nat.lt_of_le_of_lt (Nat.zero_le r) hr
+  have hdiv : ∀ (c : ℕ) {s : ℕ}, s < B → (c * B + s) / B = c := by
+    intro c s hs
+    rw [Nat.mul_comm, Nat.mul_add_div hB, Nat.div_eq_of_lt hs, Nat.add_zero]
+  have ha : a = a' := by rw [← hdiv a hr, ← hdiv a' hr', h]
+  subst ha
+  exact ⟨rfl, Nat.add_left_cancel h⟩
+
+/-- One digit-peeling step: a digit below `r` at place `r ^ k` plus a
+remainder below `r ^ k` stays below `r ^ (k + 1)`. -/
+theorem mul_pow_add_lt_pow_succ {r a b : ℕ} (k : ℕ) (ha : a < r)
+    (hb : b < r ^ k) : a * r ^ k + b < r ^ (k + 1) := by
+  calc a * r ^ k + b < (a + 1) * r ^ k := by
+        rw [Nat.add_mul, Nat.one_mul]; omega
+  _ ≤ r * r ^ k := Nat.mul_le_mul_right _ (by omega)
+  _ = r ^ (k + 1) := (pow_succ' r k).symm
+
+/-- Base-`r` uniqueness for a four-digit numeral whose three low digits sit
+at places `r`, `r²`, `r³` and whose leading coefficient is unconstrained:
+componentwise equality. The `+ s` on both sides absorbs a shared additive
+offset (the constant residue of a gadget sum), and the leading coefficients
+may exceed `r` — only the three inner digits need the bound. -/
+theorem digits_base_eq_of_eq {r a a' d₃ d₂ d₁ e₃ e₂ e₁ s : ℕ}
+    (hd₃ : d₃ < r) (hd₂ : d₂ < r) (hd₁ : d₁ < r)
+    (he₃ : e₃ < r) (he₂ : e₂ < r) (he₁ : e₁ < r) (hs : s < r)
+    (h : a * r ^ 4 + d₃ * r ^ 3 + d₂ * r ^ 2 + d₁ * r + s
+        = a' * r ^ 4 + e₃ * r ^ 3 + e₂ * r ^ 2 + e₁ * r + s) :
+    a = a' ∧ d₃ = e₃ ∧ d₂ = e₂ ∧ d₁ = e₁ := by
+  have hr : 0 < r := Nat.lt_of_le_of_lt (Nat.zero_le _) hd₃
+  have hr1 : r ^ 1 = r := pow_one r
+  -- remainders under each place are genuinely below it
+  have hlow : ∀ {f₃ f₂ f₁ : ℕ}, f₃ < r → f₂ < r → f₁ < r →
+      f₁ * r + s < r ^ 2 ∧ f₂ * r ^ 2 + (f₁ * r + s) < r ^ 3 ∧
+        f₃ * r ^ 3 + (f₂ * r ^ 2 + (f₁ * r + s)) < r ^ 4 := by
+    intro f₃ f₂ f₁ h₃ h₂ h₁
+    have e1 : f₁ * r ^ 1 + s < r ^ 2 :=
+      mul_pow_add_lt_pow_succ 1 h₁ (by rw [pow_one]; exact hs)
+    rw [hr1] at e1
+    have e2 : f₂ * r ^ 2 + (f₁ * r + s) < r ^ 3 := mul_pow_add_lt_pow_succ 2 h₂ e1
+    exact ⟨e1, e2, mul_pow_add_lt_pow_succ 3 h₃ e2⟩
+  obtain ⟨hd1, hd2, hd3⟩ := hlow hd₃ hd₂ hd₁
+  obtain ⟨he1, he2, he3⟩ := hlow he₃ he₂ he₁
+  -- peel the places from the top
+  obtain ⟨ha, hrest⟩ := eq_of_mul_add_eq_mul_add (B := r ^ 4) (a := a)
+    (a' := a') hd3 he3 (by linarith [h])
+  obtain ⟨h₃, hrest₃⟩ := eq_of_mul_add_eq_mul_add (B := r ^ 3) (a := d₃)
+    (a' := e₃) hd2 he2 (by linarith [hrest])
+  obtain ⟨h₂, hrest₂⟩ := eq_of_mul_add_eq_mul_add (B := r ^ 2) (a := d₂)
+    (a' := e₂) hd1 he1 (by linarith [hrest₃])
+  exact ⟨ha, h₃, h₂, Nat.eq_of_mul_eq_mul_right hr (by linarith [hrest₂])⟩
+
+end Hardness

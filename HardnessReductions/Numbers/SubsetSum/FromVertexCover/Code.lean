@@ -82,9 +82,9 @@ Thresholds `k ≥ n` are trivial yes-instances of VERTEX COVER (all vertices fit
 in the budget) and are sent to the trivial yes-instance `([], 0)` of SUBSET
 SUM. The main branch cannot serve them: it needs to inflate a cover to
 *exactly* `k` vertices, and there may not be that many. -/
-def vcToSubsetSumCode : Code GraphTy SubsetSumTy :=
+def vcToSubsetSumCode : Code GraphTy NumberTargetTy :=
   .branch (.comp (.pair gNumVertices gThreshold) .natLe)
-    (.const SubsetSumTy ([], 0))
+    (.const NumberTargetTy ([], 0))
     (.pair outNums outTarget)
 
 /-- Three vertices (labels ignored — vertices are positions), one in-range edge

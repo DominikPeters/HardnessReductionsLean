@@ -63,18 +63,6 @@ theorem sum_digit_mul_pow_four_lt :
     rw [sum_mul_pow_four_succ, pow_succ]
     omega
 
-/-- Uniqueness of Euclidean division: two decompositions `a * B + r` with
-remainders below `B` are equal componentwise. -/
-theorem eq_of_mul_add_eq_mul_add {B a a' r r' : ℕ} (hr : r < B) (hr' : r' < B)
-    (h : a * B + r = a' * B + r') : a = a' ∧ r = r' := by
-  have hB : 0 < B := Nat.lt_of_le_of_lt (Nat.zero_le r) hr
-  have hdiv : ∀ (c : ℕ) {s : ℕ}, s < B → (c * B + s) / B = c := by
-    intro c s hs
-    rw [Nat.mul_comm, Nat.mul_add_div hB, Nat.div_eq_of_lt hs, Nat.add_zero]
-  have ha : a = a' := by rw [← hdiv a hr, ← hdiv a' hr', h]
-  subst ha
-  exact ⟨rfl, Nat.add_left_cancel h⟩
-
 /-- Base-4 digit uniqueness: two digit strings with all digits at most `3`
 representing the same number are equal. Peel the lowest digit off with
 `Fin.sum_univ_succ` and recurse. -/
@@ -302,8 +290,8 @@ of `Fintype.equivFin`, with target `k * 4 ^ m + ∑ j, 2 * 4 ^ j`. Noncomputable
 because enumerating an abstract `Fintype` requires choice; the `Code`
 certificate operates on concretely encoded instances instead, where the
 enumeration is the edge list itself. -/
-noncomputable def vertexCoverSubsetSumInstance (x : GraphThresholdInstance) :
-    SubsetSumInstance where
+noncomputable def vertexCoverNumberTargetInstance (x : GraphThresholdInstance) :
+    NumberTargetInstance where
   nums := List.ofFn fun i : Fin (Fintype.card (x.V ⊕ ↥x.G.edgeSet)) ↦
     vcssNum x.G (Fintype.equivFin ↥x.G.edgeSet)
       ((Fintype.equivFin (x.V ⊕ ↥x.G.edgeSet)).symm i)
@@ -314,7 +302,7 @@ transport `exists_vertexCover_iff_exists_sum_vcssNum` along the enumeration of
 the items and the listing of their weights. -/
 theorem vertexCover_iff_subsetSum_of_le_card {x : GraphThresholdInstance}
     (hk : x.k ≤ Fintype.card x.V) :
-    VERTEX_COVER x ↔ SUBSET_SUM (vertexCoverSubsetSumInstance x) :=
+    VERTEX_COVER x ↔ SUBSET_SUM (vertexCoverNumberTargetInstance x) :=
   (exists_vertexCover_iff_exists_sum_vcssNum x.G (Fintype.equivFin ↥x.G.edgeSet) hk).trans
     ((exists_finsetSum_eq_iff_map (Fintype.equivFin (x.V ⊕ ↥x.G.edgeSet))
         (vcssNum x.G (Fintype.equivFin ↥x.G.edgeSet)) _).trans
@@ -327,7 +315,7 @@ exactly `k` vertices is impossible) the map outputs the trivial yes-instance
 noncomputable def vertexCoverToSubsetSum : VERTEX_COVER ⟶ᵣ SUBSET_SUM where
   map x :=
     if Fintype.card x.V ≤ x.k then { nums := [], target := 0 }
-    else vertexCoverSubsetSumInstance x
+    else vertexCoverNumberTargetInstance x
   correct x := by
     by_cases h : Fintype.card x.V ≤ x.k
     · rw [if_pos h]
