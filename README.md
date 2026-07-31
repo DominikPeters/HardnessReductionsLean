@@ -276,9 +276,9 @@ flowchart LR
   bipartitely, a ladder of `3q + 1` disjoint 3-edge paths per variable, a
   pair edge plus two rail attachments per clause — makes an aligned
   bipartition cut exactly `|A₁| + 2·(satisfied pairs)`, while misalignment
-  costs more than the clause edges can repay). Unit weights only; the
-  weighted MAX CUT [ND16] waits for a weights convention, and this entry will
-  become its restriction.
+  costs more than the clause edges can repay). Unit weights only: the weighted
+  MAX CUT [ND16] belongs to the network domain, and this entry will become its
+  restriction.
 - **HAMILTONIAN CIRCUIT** ([`Graph/HamiltonianCircuit.lean`](HardnessReductions/Graph/HamiltonianCircuit.lean))
   — hard from VERTEX COVER (Garey–Johnson's Theorem 3.4: a twelve-node
   cover-testing component per edge, the components at a vertex strung into a

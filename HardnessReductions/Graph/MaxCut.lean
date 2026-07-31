@@ -30,13 +30,16 @@ client ever picks an orientation.
 ## Weights, and why this problem stands alone
 
 Garey–Johnson's [ND16] is MAX CUT, whose edges carry weights; SIMPLE MAX CUT is
-its unit-weight restriction, and the one GJS prove hard. This library has no
-weights convention yet, and `GraphThresholdInstance` has no room for one, so the
-unit-weight problem is a catalog entry in its own right rather than a
-`Problem.restrict` of a weighted parent. When weights arrive, this entry becomes
-the restriction and its hardness transfers upward unchanged.
+its unit-weight restriction, and the one GJS prove hard. Weighted instances live
+in the network domain (`Networks/Defs.lean`), not here: `GraphThresholdInstance`
+has no room for a weight, so the unit-weight problem is a catalog entry in its
+own right rather than a `Problem.restrict` of a weighted parent. When the
+weighted problem lands, this entry becomes its restriction and its hardness
+transfers upward unchanged.
 
-Hardness proof (in `MaxCut/`): from MAX 2SAT (`FromMaxSat2.lean`).
+Hardness proof (in `MaxCut/`): from MAX 2SAT (`FromMaxSat2.lean`, the
+Garey–Johnson–Stockmeyer rail-and-ladder framework of `Framework.lean`;
+certified in `FromMaxSat2/Code.lean` and `FromMaxSat2/Adequacy.lean`).
 -/
 
 namespace Hardness
@@ -190,7 +193,7 @@ theorem exists_cut_iff_of_equiv {W : Type*} [Fintype W]
 /-- **SIMPLE MAX CUT** [ND16, unit weights]: is there a bipartition of the
 vertices crossed by at least `k` edges?
 
-Hardness proof: from MAX 2SAT (`MaxCut/FromMaxSat2.lean`). -/
+Hardness proof: from MAX 2SAT (`MaxCut/FromMaxSat2.lean`, certified). -/
 def SIMPLE_MAX_CUT : Problem GraphThresholdInstance :=
   fun x ↦ ∃ χ : x.V → Bool, x.k ≤ cutSize x.G χ
 

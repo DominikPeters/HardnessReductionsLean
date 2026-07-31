@@ -52,9 +52,9 @@ def SEQUENCING : Problem SequencingInstance := fun x ↦
 
 /-! ### Transport of schedules across reindexings
 
-The renaming-invariance lemmas the entry owes its future gadgets, in the two
-forms the library uses them: along an equivalence of task types, and for the
-passage from indexed families to their explicit listing. -/
+The renaming-invariance lemmas the entry owes its gadgets: feasibility along an
+equivalence of task types, and — the form a gadget actually produces — along an
+enumeration of tagged task names by the positions of a task list. -/
 
 /-- A feasible schedule transports along an equivalence of task types. -/
 theorem IsSequencing.map [Fintype α] [Fintype β] (e : α ≃ β) {l r d σ : α → ℕ}
@@ -104,28 +104,6 @@ theorem sequencing_iff_of_enum {α : Type} [Fintype α] (l r d : α → ℕ)
   have h1 : (fun a ↦ x.tasks[((e a) : ℕ)].1) = l := funext fun a ↦ by rw [henum a]
   have h2 : (fun a ↦ x.tasks[((e a) : ℕ)].2.1) = r := funext fun a ↦ by rw [henum a]
   have h3 : (fun a ↦ x.tasks[((e a) : ℕ)].2.2) = d := funext fun a ↦ by rw [henum a]
-  rw [h1, h2, h3]
-
-/-- Scheduling the positions of an explicit task list is the same as scheduling
-the indices of the families it was built from. -/
-theorem exists_isSequencing_ofFn_iff {n : ℕ} (t : Fin n → ℕ × ℕ × ℕ) :
-    (∃ σ, IsSequencing (fun i : Fin (List.ofFn t).length ↦ (List.ofFn t)[i.1].1)
-        (fun i ↦ (List.ofFn t)[i.1].2.1) (fun i ↦ (List.ofFn t)[i.1].2.2) σ) ↔
-      ∃ σ, IsSequencing (fun i ↦ (t i).1) (fun i ↦ (t i).2.1)
-        (fun i ↦ (t i).2.2) σ := by
-  have hlen : (List.ofFn t).length = n := List.length_ofFn
-  rw [exists_isSequencing_iff_map (finCongr hlen)]
-  refine exists_congr fun σ ↦ ?_
-  have hget : ∀ i : Fin n, (List.ofFn t)[((finCongr hlen).symm i).1] = t i := by
-    intro i
-    rw [List.getElem_ofFn]
-    exact congrArg t (Fin.ext rfl)
-  have h1 : (fun i : Fin n ↦ (List.ofFn t)[((finCongr hlen).symm i).1].1)
-      = fun i ↦ (t i).1 := funext fun i ↦ by rw [hget i]
-  have h2 : (fun i : Fin n ↦ (List.ofFn t)[((finCongr hlen).symm i).1].2.1)
-      = fun i ↦ (t i).2.1 := funext fun i ↦ by rw [hget i]
-  have h3 : (fun i : Fin n ↦ (List.ofFn t)[((finCongr hlen).symm i).1].2.2)
-      = fun i ↦ (t i).2.2 := funext fun i ↦ by rw [hget i]
   rw [h1, h2, h3]
 
 end Hardness

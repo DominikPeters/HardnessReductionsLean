@@ -8,9 +8,9 @@ instance type, and a `Reduction` is a map between instance types together with a
 proof that it preserves and reflects membership.
 
 Deliberately absent: any notion of polynomial time. Certification that a
-reduction map is computationally tame will be layered on separately (as a
-syntactic certificate), so that the mathematical content of reductions can be
-developed independently.
+reduction map is computationally tame is layered on separately, as a syntactic
+certificate (`Cert/Language.lean`, `Cert/Bridge.lean`), so that the
+mathematical content of reductions is developed independently of it.
 
 Restricted problems ("hard even if planar / regular / width ≤ 3") are handled
 promise-free: `Problem.restrict` conjoins the side condition into the

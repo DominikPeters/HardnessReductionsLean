@@ -4,9 +4,9 @@ import HardnessReductions.Graph.VertexCover
 /-!
 # Vertex Cover → Feedback Vertex Set
 
-Karp's transformation, and the cheapest in the catalog: orient every edge both
-ways and keep the threshold. The vertex set, the threshold, and even the
-witness set are unchanged — only the question is.
+Karp's transformation: orient every edge both ways and keep the threshold. The
+vertex set, the threshold, and even the witness set are unchanged — only the
+question is.
 
 What makes it work is that bidirection turns each edge into a two-cycle and
 creates no other cycle: after deleting `S`, an arc survives only between two

@@ -14,8 +14,9 @@ clique? The instance is a graph together with a number, so
 question of that one Garey–Johnson instance, after K-COLORABILITY and CLIQUE.
 
 Hardness proof (in `CliqueCover/`): from K-COLORABILITY
-(`FromColorability.lean`, complementation), and hence from 3-COLORABILITY and
-from SAT by composition.
+(`FromColorability.lean`, complementation; certified in
+`FromColorability/Certified.lean`), and hence from 3-COLORABILITY and from SAT
+by composition.
 
 ## Why complementation is the whole reduction
 

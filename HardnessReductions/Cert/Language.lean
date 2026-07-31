@@ -8,7 +8,7 @@ import Mathlib.Tactic.Ring
 import HardnessReductions.Core
 
 /-!
-# A certified builder language (Experiment 2)
+# A certified builder language
 
 A deep-embedded combinator language for instance transformations that are
 polynomial-time *by construction*. Programs are syntax (`Code`); the library

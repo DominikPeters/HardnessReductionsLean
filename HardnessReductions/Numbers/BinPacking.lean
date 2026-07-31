@@ -22,8 +22,12 @@ be empty, and so may a fibre here). It degenerates correctly at the edges: with
 `bins = 0` and an item present there is no assignment at all, hence a
 no-instance, while the empty item list packs into no bins.
 
-Hardness proof (in `BinPacking/`): from PARTITION (`FromPartition.lean`, two
-bins and doubled sizes; certified in `FromPartition/Certified.lean`).
+Hardness proofs (in `BinPacking/`): from PARTITION (`FromPartition.lean`, two
+bins and doubled sizes; certified in `FromPartition/Certified.lean`), and from
+3-PARTITION inside its window (`FromPartition3.lean`, the numbers unchanged and
+`n/3` bins; certified in `FromPartition3/Code.lean` and
+`FromPartition3/Adequacy.lean`, unary at both ends, which is the entry's
+*strong* hardness).
 -/
 
 namespace Hardness
@@ -125,21 +129,6 @@ theorem exists_isPacking_iff_map {α β : Type} [Fintype α] [Fintype β] (e : �
     refine ⟨fun i ↦ a (e i), fun b ↦ ?_⟩
     rw [sum_fiber_equiv e f (fun i ↦ a (e i)) b]
     simpa only [Equiv.apply_symm_apply] using h b
-
-/-- Packing the positions of the list `List.ofFn g` is the same as packing the
-indices of `g`: the passage from an indexed family of sizes to its explicit
-listing preserves packability. -/
-theorem exists_isPacking_ofFn_iff {n : ℕ} (g : Fin n → ℕ) (cap k : ℕ) :
-    (∃ a, IsPacking (fun i : Fin (List.ofFn g).length ↦ (List.ofFn g)[i.1]) cap k a) ↔
-      ∃ a, IsPacking g cap k a := by
-  have hlen : (List.ofFn g).length = n := List.length_ofFn
-  rw [exists_isPacking_iff_map (finCongr hlen)]
-  refine exists_congr fun a ↦ ?_
-  have : (fun i : Fin n ↦ (List.ofFn g)[((finCongr hlen).symm i).1]) = g := by
-    funext i
-    rw [List.getElem_ofFn]
-    exact congrArg g (Fin.ext rfl)
-  rw [this]
 
 /-- Packability only depends on the *number* of bins — the bookkeeping step for
 a construction that produces its bins with one count and must deliver them with

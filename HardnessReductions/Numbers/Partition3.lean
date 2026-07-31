@@ -21,7 +21,9 @@ between `B/4` and `B/2`, sizes totalling `m·B` — are the restriction
 
 Hardness proof (in `Partition3/`): from 4-PARTITION
 (`FromPartition4.lean`, the regular/pairing/filler construction of
-Garey–Johnson Theorem 4.4), and from 3-DIMENSIONAL MATCHING by composition.
+Garey–Johnson Theorem 4.4; certified in `FromPartition4/Code.lean` and
+`FromPartition4/Adequacy.lean`, unary at both ends), and from 3-DIMENSIONAL
+MATCHING by composition.
 -/
 
 namespace Hardness

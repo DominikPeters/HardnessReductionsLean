@@ -18,7 +18,9 @@ is (`Logic/Sat3.lean`), and for the same reason: it is what later reductions
 start from.
 
 Hardness proof (in `Colorability3/`): from SAT (`FromSat.lean`, the palette /
-variable / chained-OR gadget).
+variable / chained-OR gadget; certified in `FromSat/Code.lean` and
+`FromSat/Adequacy.lean`). K-COLORABILITY is then hard by weakening, along
+`threeColorToColorability` below.
 
 ## What this file supplies that mathlib does not
 

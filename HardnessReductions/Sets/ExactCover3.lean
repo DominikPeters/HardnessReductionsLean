@@ -32,7 +32,8 @@ equal sets cover the same elements, so no exact cover contains both), unlike
 in SET COVER where the threshold *counts* the chosen sets.
 
 Hardness proof (in `ExactCover3/`): from 3-DIMENSIONAL MATCHING
-(`FromMatching3D.lean`, the disjoint union of the three coordinate sets).
+(`FromMatching3D.lean`, the disjoint union of the three coordinate sets;
+certified in `FromMatching3D/Certified.lean`).
 -/
 
 namespace Hardness

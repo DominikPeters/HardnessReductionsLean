@@ -24,7 +24,8 @@ Two deliberate choices in the formulation:
   applied to a cardinality side condition.
 
 Hardness proof (in `Matching3D/`): from SAT (`FromSat.lean`, the
-truth-setting / satisfaction-testing / garbage-collection construction).
+truth-setting / satisfaction-testing / garbage-collection construction;
+certified in `FromSat/Code.lean` and `FromSat/Adequacy.lean`).
 -/
 
 namespace Hardness

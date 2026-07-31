@@ -22,9 +22,9 @@ be satisfied if one of `a`, `b`, `c` is true, and only six if none is** — so
 
 ## Counting instead of exhibiting
 
-This is the catalog's first reduction whose correctness is a count rather than a
-construction, and the argument has a shape the later counting entries reuse
-(`Counting.lean`). The ten clauses of one source clause form a *block*; the
+Correctness here is a count rather than a construction, and the argument has the
+shape every counting reduction shares (`Counting.lean`). The ten clauses of one
+source clause form a *block*; the
 output is the concatenation of the blocks; each block contributes at most seven
 whatever the assignment; and the threshold is seven per block. So reaching the
 threshold forces *every* block to contribute exactly seven — that is

@@ -23,7 +23,9 @@ sharpest statement the construction delivers.
 
 Hardness proof (in `Partition4/`): from 3-DIMENSIONAL MATCHING
 (`FromMatching3D.lean`, the actual/dummy copy construction over base-`r`
-digits of Garey–Johnson Theorem 4.3). The renaming-invariance lemma the
+digits of Garey–Johnson Theorem 4.3; certified in `FromMatching3D/Code.lean`
+and `FromMatching3D/Adequacy.lean`, against the unary encoding of the emitted
+numbers). The renaming-invariance lemma the
 gadget consumes is `exists_isSizedPartition_iff_map` (`Numbers/Defs.lean`),
 shared with 3-PARTITION.
 -/

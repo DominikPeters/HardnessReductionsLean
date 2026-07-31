@@ -49,11 +49,10 @@ def MULTIPROCESSOR_SCHEDULING : Problem MultiprocessorInstance := fun x ↦
 
 /-! ### Transport of schedules across reindexings
 
-The renaming-invariance lemmas the entry owes its future gadgets, in the two
-forms the library uses them: along an equivalence of task types, and for the
-passage from an indexed family of lengths to its explicit listing. The
-underlying fact about the running set is `running_equiv`
-(`Scheduling/Timing.lean`). -/
+The renaming-invariance lemma the entry owes its gadgets: schedulability along
+an equivalence of task types, which is what carries a construction over tagged
+task names to the positions of the emitted list. The underlying fact about the
+running set is `running_equiv` (`Scheduling/Timing.lean`). -/
 
 /-- A schedule transports along an equivalence of task types. -/
 theorem IsSchedule.map [Fintype α] [Fintype β] (e : α ≃ β)
@@ -77,20 +76,5 @@ theorem exists_isSchedule_iff_map [Fintype α] [Fintype β] (e : α ≃ β)
     have := h.map e.symm
     simp only [Equiv.symm_symm, Equiv.symm_apply_apply] at this
     exact ⟨_, this⟩
-
-/-- Scheduling the positions of the list `List.ofFn g` is the same as scheduling
-the indices of `g`: the passage from an indexed family of lengths to its
-explicit listing preserves schedulability. -/
-theorem exists_isSchedule_ofFn_iff {n : ℕ} (g : Fin n → ℕ) (m D : ℕ) :
-    (∃ σ, IsSchedule (fun i : Fin (List.ofFn g).length ↦ (List.ofFn g)[i.1]) m D σ) ↔
-      ∃ σ, IsSchedule g m D σ := by
-  have hlen : (List.ofFn g).length = n := List.length_ofFn
-  rw [exists_isSchedule_iff_map (finCongr hlen)]
-  refine exists_congr fun σ ↦ ?_
-  have : (fun i : Fin n ↦ (List.ofFn g)[((finCongr hlen).symm i).1]) = g := by
-    funext i
-    rw [List.getElem_ofFn]
-    exact congrArg g (Fin.ext rfl)
-  rw [this]
 
 end Hardness

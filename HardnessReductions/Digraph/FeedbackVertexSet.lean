@@ -19,7 +19,8 @@ no special case: it is a one-step cycle, so its vertex belongs to every
 feedback vertex set.
 
 Hardness proof (in `FeedbackVertexSet/`): from VERTEX COVER
-(`FromVertexCover.lean`, Karp's bidirection).
+(`FromVertexCover.lean`, Karp's bidirection; certified in
+`FromVertexCover/Certified.lean`).
 -/
 
 namespace Hardness

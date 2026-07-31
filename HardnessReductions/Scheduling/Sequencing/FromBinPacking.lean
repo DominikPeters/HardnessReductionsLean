@@ -275,11 +275,6 @@ def seqTasks (x : BinPackingInstance) : List (ℕ × ℕ × ℕ) :=
     ++ (List.range (x.bins - 1)).map
         fun j ↦ (1, (j + 1) * (x.capacity + 1) - 1, (j + 1) * (x.capacity + 1))
 
-theorem seqTasks_eq (x : BinPackingInstance) :
-    seqTasks x = x.sizes.map (fun a ↦ (a, 0, x.bins * (x.capacity + 1) - 1))
-      ++ (List.range (x.bins - 1)).map
-          fun j ↦ (1, (j + 1) * (x.capacity + 1) - 1, (j + 1) * (x.capacity + 1)) := rfl
-
 theorem length_seqTasks (x : BinPackingInstance) :
     (seqTasks x).length = x.sizes.length + (x.bins - 1) := by
   simp [seqTasks]
@@ -289,11 +284,9 @@ def seqEnum (x : BinPackingInstance) :
     Fin x.sizes.length ⊕ Fin (x.bins - 1) ≃ Fin (seqTasks x).length :=
   finSumFinEquiv.trans (finCongr (length_seqTasks x).symm)
 
-@[simp] theorem seqEnum_val_inl (x : BinPackingInstance) (i : Fin x.sizes.length) :
-    ((seqEnum x (Sum.inl i)) : ℕ) = (i : ℕ) := by simp [seqEnum]
-
-@[simp] theorem seqEnum_val_inr (x : BinPackingInstance) (j : Fin (x.bins - 1)) :
-    ((seqEnum x (Sum.inr j)) : ℕ) = x.sizes.length + (j : ℕ) := by simp [seqEnum]
+/-! The two positions `seqEnum` names are *definitionally* the numeric indices
+the `getElem` lemmas below are stated at, which is why those lemmas can be
+applied to a `seqEnum` index with no rewriting at all. -/
 
 example (x : BinPackingInstance) (i : Fin x.sizes.length) :
     ((seqEnum x (Sum.inl i)) : ℕ) = (i : ℕ) := rfl
@@ -338,16 +331,6 @@ theorem sequencing_seqTasks_iff (x : BinPackingInstance) :
   sequencing_iff_of_enum _ _ _ _ (seqEnum x) (getElem_seqTasks_seqEnum x)
 
 /-! ## The reduction -/
-
-/-- A fixed no-instance of SEQUENCING: one task of length one, due at time
-zero. -/
-def sequencingNoInstance : SequencingInstance := ⟨[(1, 0, 0)]⟩
-
-theorem not_sequencing_sequencingNoInstance : ¬ SEQUENCING sequencingNoInstance := by
-  rintro ⟨σ, -, hdl, -⟩
-  have hpos : 0 < sequencingNoInstance.tasks.length := Nat.zero_lt_one
-  have h : σ ⟨0, hpos⟩ + 1 ≤ 0 := hdl ⟨0, hpos⟩
-  omega
 
 /-- With no bins, the emitted tasks all have length one and are due at time
 zero: feasible exactly when there is nothing to schedule, which is exactly when

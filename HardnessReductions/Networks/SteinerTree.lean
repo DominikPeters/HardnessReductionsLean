@@ -12,7 +12,7 @@ Hardness proof (in `SteinerTree/`): from EXACT COVER BY 3-SETS
 (`FromExactCover3.lean`, Garey–Johnson [ND12] — a root joined to a vertex per
 available 3-set, each 3-set joined to its three elements, all weights `1`, the
 root and the ground elements required; certified in
-`FromExactCover3/Adequacy.lean`).
+`FromExactCover3/Code.lean` and `FromExactCover3/Adequacy.lean`).
 
 ## The predicate
 

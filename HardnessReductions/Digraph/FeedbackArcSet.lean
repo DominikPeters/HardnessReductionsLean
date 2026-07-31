@@ -16,7 +16,8 @@ would change nothing about hardness, but the entry should state the instance
 the literature states.
 
 Hardness proof (in `FeedbackArcSet/`): from VERTEX COVER
-(`FromVertexCover.lean`, Karp's vertex-splitting construction).
+(`FromVertexCover.lean`, Karp's vertex-splitting construction; certified in
+`FromVertexCover/Code.lean` and `FromVertexCover/Adequacy.lean`).
 -/
 
 namespace Hardness
