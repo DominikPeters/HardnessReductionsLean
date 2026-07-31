@@ -47,4 +47,12 @@ structure MultiprocessorInstance : Type where
   /-- The deadline every task must meet. -/
   deadline : ℕ
 
+/-- An instance of SEQUENCING WITH RELEASE TIMES AND DEADLINES: one triple
+`(length, release, deadline)` per task. One list of triples rather than three
+parallel lists, so that no length agreement has to be maintained by a decoder.
+Duplicate entries are distinct tasks. -/
+structure SequencingInstance : Type where
+  /-- The tasks, each a `(length, release time, deadline)` triple. -/
+  tasks : List (ℕ × ℕ × ℕ)
+
 end Hardness
