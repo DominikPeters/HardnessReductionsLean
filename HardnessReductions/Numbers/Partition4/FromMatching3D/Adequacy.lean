@@ -367,7 +367,7 @@ theorem targetCode_val (x : Matching3DTy.denote) :
 /-- Coverage along `W`, recomputed concretely: the uncovered-list is empty
 exactly when every decoded `W`-element lies in some decoded triple. -/
 theorem isNil_uncoveredW_iff (x : Matching3DTy.denote) :
-    (isNil uncoveredW).eval x = true ↔
+    (Code.isNil uncoveredW).eval x = true ↔
       ∀ w : (decodeMatching3D x).W,
         ∃ t ∈ (decodeMatching3D x).triples, t.1 = w := by
   rw [isNil_eval_true]
@@ -405,7 +405,7 @@ theorem isNil_uncoveredW_iff (x : Matching3DTy.denote) :
 
 /-- Coverage along `X`. -/
 theorem isNil_uncoveredX_iff (x : Matching3DTy.denote) :
-    (isNil uncoveredX).eval x = true ↔
+    (Code.isNil uncoveredX).eval x = true ↔
       ∀ xe : (decodeMatching3D x).X,
         ∃ t ∈ (decodeMatching3D x).triples, t.2.1 = xe := by
   rw [isNil_eval_true]
@@ -443,7 +443,7 @@ theorem isNil_uncoveredX_iff (x : Matching3DTy.denote) :
 
 /-- Coverage along `Y`. -/
 theorem isNil_uncoveredY_iff (x : Matching3DTy.denote) :
-    (isNil uncoveredY).eval x = true ↔
+    (Code.isNil uncoveredY).eval x = true ↔
       ∀ ye : (decodeMatching3D x).Y,
         ∃ t ∈ (decodeMatching3D x).triples, t.2.2 = ye := by
   rw [isNil_eval_true]
@@ -487,8 +487,8 @@ theorem goodInstance_eval_true_iff (x : Matching3DTy.denote) :
   have h : goodInstance.eval x
       = (decide (x.1.length = x.2.1.length) &&
           (decide (x.1.length = x.2.2.1.length) &&
-            ((isNil uncoveredW).eval x &&
-              ((isNil uncoveredX).eval x && (isNil uncoveredY).eval x)))) :=
+            ((Code.isNil uncoveredW).eval x &&
+              ((Code.isNil uncoveredX).eval x && (Code.isNil uncoveredY).eval x)))) :=
     rfl
   rw [h]
   simp only [Bool.and_eq_true, decide_eq_true_iff]

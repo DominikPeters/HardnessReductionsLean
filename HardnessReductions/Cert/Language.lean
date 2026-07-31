@@ -887,6 +887,12 @@ The language has no `range` primitive — positions are read off the
 enumeration, which is the only thing that can produce them. -/
 def indices : Code (.list τ) (.list .nat) := .comp .listEnum (.listMap .snd)
 
+/-- Emptiness of a computed list. The shape every branch condition of the form
+"nothing violates the test" takes: filter out the offenders, then ask whether
+any survived. -/
+def isNil {σ τ : Ty} (l : Code σ (.list τ)) : Code σ .bool :=
+  .comp (.pair (.comp l .listLen) (.const .nat 0)) .natEq
+
 /-- **Filter-then-map with an environment in scope.** `listFilter`'s predicate
 cannot see the environment, so every annex that filters against a computed
 quantity has had to hand-roll the `listMapEnv`-of-`branch`-then-`listJoin`
@@ -988,6 +994,12 @@ theorem branch_eval_true {σ τ : Ty} {b : Code σ .bool} (f g : Code σ τ)
   have he : (Code.branch b f g).eval x
       = if b.eval x = true then f.eval x else g.eval x := rfl
   rw [he, if_pos h]
+
+/-- `Code.isNil` decides emptiness. -/
+theorem isNil_eval_true {σ τ : Ty} (l : Code σ (.list τ)) (x : σ.denote) :
+    (Code.isNil l).eval x = true ↔ l.eval x = [] := by
+  have h : (Code.isNil l).eval x = decide ((l.eval x).length = 0) := rfl
+  rw [h, decide_eq_true_iff, List.length_eq_zero_iff]
 
 /-- Resolving a `branch` whose condition is known false. -/
 theorem branch_eval_false {σ τ : Ty} {b : Code σ .bool} (f g : Code σ τ)

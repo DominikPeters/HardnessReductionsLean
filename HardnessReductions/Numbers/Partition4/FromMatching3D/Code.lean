@@ -196,15 +196,6 @@ def uncoveredY : Code Matching3DTy (.list .nat) :=
   .comp (.pair goodTriples (.comp ysOf Code.indices))
     (Code.filterEnv (uncovTest trdEq))
 
-/-- Emptiness of a computed list, as a program. -/
-def isNil {σ : Ty} {τ : Ty} (l : Code σ (.list τ)) : Code σ .bool :=
-  .comp (.pair (.comp l .listLen) (.const .nat 0)) .natEq
-
-theorem isNil_eval_true {σ τ : Ty} (l : Code σ (.list τ)) (x : σ.denote) :
-    (isNil l).eval x = true ↔ l.eval x = [] := by
-  have h : (isNil l).eval x = decide ((l.eval x).length = 0) := rfl
-  rw [h, decide_eq_true_iff, List.length_eq_zero_iff]
-
 /-- The branch condition: equal element counts, and no uncovered element in
 any coordinate. -/
 def goodInstance : Code Matching3DTy .bool :=
@@ -212,8 +203,8 @@ def goodInstance : Code Matching3DTy .bool :=
     (.comp (.pair (.comp wsOf .listLen) (.comp xsOf .listLen)) .natEq)
     (Code.and
       (.comp (.pair (.comp wsOf .listLen) (.comp ysOf .listLen)) .natEq)
-      (Code.and (isNil uncoveredW)
-        (Code.and (isNil uncoveredX) (isNil uncoveredY))))
+      (Code.and (Code.isNil uncoveredW)
+        (Code.and (Code.isNil uncoveredX) (Code.isNil uncoveredY))))
 
 /-! ## The sizes -/
 
