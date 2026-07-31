@@ -78,6 +78,8 @@ import HardnessReductions.Graph.HamiltonianPath.FromHamiltonianCircuit
 import HardnessReductions.Graph.HamiltonianPath.FromHamiltonianCircuit.Certified
 import HardnessReductions.Digraph.Defs
 import HardnessReductions.Digraph.Acyclicity
+import HardnessReductions.Digraph.FeedbackVertexSet
+import HardnessReductions.Digraph.FeedbackVertexSet.FromVertexCover
 import HardnessReductions.Networks.Defs
 import HardnessReductions.Networks.TravelingSalesman
 import HardnessReductions.Networks.Encoding
