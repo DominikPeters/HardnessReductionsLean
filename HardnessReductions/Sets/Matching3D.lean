@@ -57,6 +57,17 @@ theorem eq_of_mem (h : IsExactCover M p) {t₁ t₂ : ι} (h₁ : t₁ ∈ M) (h
     {z : Z} (hz₁ : p t₁ = z) (hz₂ : p t₂ = z) : t₁ = t₂ :=
   h.inj h₁ h₂ (hz₁.trans hz₂.symm)
 
+/-- An exact cover is a bijection between the covering family and the covered
+elements, so the two have equal cardinality. This is what pins `|M'| = q` for
+a matching, and with it `|W| = |X| = |Y|` — a cardinality obstruction any
+reduction *from* 3DM may branch on. -/
+theorem card_eq [Fintype Z] (h : IsExactCover M p) : M.card = Fintype.card Z :=
+  Finset.card_bij (fun t _ ↦ p t) (fun t _ ↦ Finset.mem_univ (p t))
+    (fun t₁ h₁ t₂ h₂ heq ↦ h.inj h₁ h₂ heq)
+    (fun z _ ↦ by
+      obtain ⟨t, ht, hpt⟩ := h.exists_mem z
+      exact ⟨t, ht, hpt⟩)
+
 end IsExactCover
 
 /-- Covering and disjointness, assembled: an exact cover is exactly a family
