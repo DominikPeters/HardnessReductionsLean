@@ -1,4 +1,5 @@
 import HardnessReductions.Graph.Encoding
+import HardnessReductions.Graph.SubgraphIsomorphism.Encoding
 import HardnessReductions.Graph.VertexCover.FromIndepSet.Certified
 
 /-!
@@ -228,6 +229,30 @@ noncomputable def hamiltonianPathToConcrete :
 /-- …and represents it. -/
 def concreteToHamiltonianPath : Concrete.HAMILTONIAN_PATH ⟶ᵣ HAMILTONIAN_PATH :=
   ⟨fun y ↦ (decodeGraph y).forgetThreshold, fun _ ↦ Iff.rfl⟩
+
+/-! ### The two-graph entry
+
+SUBGRAPH ISOMORPHISM poses its question about a pair of graphs, so its
+representation is the graph encoding applied twice — each half thresholdless,
+as for HAMILTONIAN CIRCUIT — and the entry's invariance lemma consumes one
+round trip per graph. -/
+
+/-- Encode a bundled graph-pair instance: each half through the thresholdless
+graph encoding. -/
+noncomputable def encodeGraphPair (x : GraphPairInstance) : GraphPairTy.denote :=
+  (encodeGraphInstance x.host, encodeGraphInstance x.pattern)
+
+/-- SUBGRAPH ISOMORPHISM is faithfully represented by its concrete
+encoding. -/
+noncomputable def subgraphIsoToConcrete :
+    SUBGRAPH_ISOMORPHISM ⟶ᵣ Concrete.SUBGRAPH_ISOMORPHISM :=
+  ⟨encodeGraphPair, fun x ↦ exists_injHom_iff_of_equiv
+    (encodeEquiv (x.host.withThreshold 0)) (encodeEquiv (x.pattern.withThreshold 0))
+    (encodeGraph_adj (x.host.withThreshold 0)) (encodeGraph_adj (x.pattern.withThreshold 0))⟩
+
+/-- Concrete SUBGRAPH ISOMORPHISM interprets back: definitional. -/
+def concreteToSubgraphIso : Concrete.SUBGRAPH_ISOMORPHISM ⟶ᵣ SUBGRAPH_ISOMORPHISM :=
+  ⟨decodeGraphPair, fun _ ↦ Iff.rfl⟩
 
 /-! ## The loop, closed -/
 

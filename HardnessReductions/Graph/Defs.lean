@@ -50,6 +50,16 @@ structure GraphInstance : Type 1 where
 
 attribute [instance] GraphInstance.fintypeV GraphInstance.decEqV GraphInstance.decAdj
 
+/-- An instance of a graph problem posed about *two* graphs, a host and a
+pattern: the instance type of `SUBGRAPH_ISOMORPHISM`. Both halves are ordinary
+thresholdless graph instances, so their `Fintype` / `DecidableEq` / decidable
+adjacency travel with them and nothing has to be re-registered here. -/
+structure GraphPairInstance : Type 1 where
+  /-- The graph searched in. -/
+  host : GraphInstance
+  /-- The graph searched for. -/
+  pattern : GraphInstance
+
 /-- Forget a threshold. The concrete layer has one encoding of a graph, whose
 threshold coordinate a thresholdless problem simply ignores, so the decoder for
 `HAMILTONIAN_CIRCUIT` is `decodeGraph` composed with this. -/
