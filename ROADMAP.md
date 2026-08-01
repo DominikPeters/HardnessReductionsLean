@@ -4,11 +4,11 @@ The prioritized work queue. When an item lands, delete it here; distilled
 style rules go to `STYLE.md`, outward-facing summaries to `README.md`.
 Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
-are GJ appendix numbers. Last revised 2026-07-31.
+are GJ appendix numbers. Last revised 2026-08-01.
 
-Current state: thirty-three problems and fifty-four reductions, every one
+Current state: thirty-eight problems and sixty reductions, every one
 certified end to end. Every problem carries its representation pair
-(one `Representation.lean` per domain): each abstract problem provably
+(one `Representation.lean` per domain, eight of them): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
 the abstract problems by composition, across domains as well as within one.
 The standing milestone is that the correctness catalog and the certified
@@ -72,21 +72,19 @@ line per problem once the domain's encoding exists.
 
 ## P2 — smaller entries
 
-1. **ONE-IN-THREE 3SAT** [LO4] ← 3SAT (Schaefer 1978b): the third question the
-   catalog can ask of a width-3 CNF instance — exactly one true literal per
-   clause, beside 3SAT's *some* and NAE3SAT's *some but not all*. A new
-   `Clause.One` predicate in the `Clause.Nae` mould, restricted to width 3,
-   plus the four-fresh-variable chain per clause. Unlike NAE3SAT it has **no
-   complementation symmetry** to fix a variable with, so the gadget's
-   correctness cannot borrow NAE3SAT's proof shape.
-2. **MONOTONE ONE-IN-THREE 3SAT** — the same question with no negated literal
-   anywhere (Garey–Johnson's comment under [LO4]); a further reduction out of
-   the previous entry, replacing each negated literal by a fresh variable
-   forced complementary to it. Positive exact-one clauses are exact covers by
-   3-sets read as a formula, so this is also a second, literal-free route into
-   X3C. Not to be confused with **MONOTONE 3SAT** (Gold 1974, the comment under
-   [LO2]: every clause all-positive or all-negative, ordinary satisfaction),
-   which is a separate entry and a separate reduction.
+1. **EXACT COVER BY 3-SETS from MONOTONE ONE-IN-THREE 3SAT** — an all-positive
+   exactly-one clause *is* a three-element set to be covered exactly once, so
+   the reduction is a reading rather than a construction, and it gives X3C a
+   second, literal-free route beside 3DM. Filed here when MONOTONE ONE-IN-THREE
+   3SAT landed without it.
+2. **SET SPLITTING restricted to 3-sets**, and BETWEENNESS re-sourced from it.
+   Garey–Johnson derive [MS1] from [SP4], and the catalog cannot: Opatrný's
+   clause gadget reads exactly three elements of a set, so it over-constrains a
+   family of arbitrary-size sets, and BETWEENNESS reduces from NOT-ALL-EQUAL
+   3SAT instead. The restriction would need its own hardness proof — the
+   literal system of `SetSplitting/FromNae3Sat.lean` already produces 3-sets
+   from a width-3 formula, so the entry is mostly a restatement — after which
+   SET SPLITTING acquires the consumer it currently lacks.
 
 ## Engine and convenience features (each lands with its first client)
 

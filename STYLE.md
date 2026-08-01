@@ -56,6 +56,14 @@ Further rules for the statement:
   the witness's *index type* too: the invariance lemma transports along
   `finCongr (Fintype.card_congr e)`, and whatever index operation the statement
   uses must be shown to commute with a cast (`cast_finRotate`).
+- **An arrangement problem is stated over positions and *built* in a
+  convenient order.** A gadget knows relative placement, not absolute
+  positions, so an entry whose witness is an arrangement owes an unbundling
+  lemma saying an injection into *any* `LinearOrder` suffices
+  (`exists_btw_of_key`: positions are recovered by counting predecessors). The
+  gadget then keys into `ℕ ×ₗ ℕ`, the second coordinate reserving room *inside*
+  a slot, and every comparison is `omega` on two coordinates — where a
+  `gap * slot + offset` layout is nonlinear and `omega` cannot see it.
 - **Cyclic successors are `finRotate`, not `· + 1`** — `(1 : Fin n)` needs a
   `NeZero n` instance, which a statement quantifying over a possibly-empty
   carrier cannot supply. `Cycle.lean` converts `finRotate` to the `if`-form a
@@ -90,6 +98,20 @@ Further rules for the statement:
   instance*, they share one instance type and one encoding
   (`SetSystemInstance`; `GraphThresholdInstance`), and each entry file holds
   only its question.
+- **Share the encoding, not the abstract instance type: an abstract instance
+  carries no field its problem never reads.** When an entry asks a question of
+  *almost* the shared instance — the same data minus the threshold, because
+  Garey–Johnson give it no bound `K` — it gets its own instance type, joined to
+  the shared one by a forgetful map and a junk-supplying one
+  (`GraphThresholdInstance.forgetThreshold` / `GraphInstance.withThreshold`,
+  and the same pair for `SetSystemInstance` / `SetFamilyInstance`). The saving
+  that tempts the other choice — one encoding, one decoder, one round trip — is
+  had anyway: the `Ty` encoding stays shared, the decoder composes with the
+  forgetful map, and the representation pair supplies `0` on the way in and
+  forgets it on the way back. That pair is then the *theorem* that the junk is
+  junk, where an unread field on the abstract instance is only a hope. The tell
+  that the line was drawn in the wrong place: an abstract reduction *into* the
+  entry has to invent a threshold nobody reads.
 - **Dot notation does not see the `Hardness` namespace.** An operation on a
   mathlib type declared inside it is `Hardness.Digraph.Acyclic`, and
   `D.Acyclic` fails to elaborate — generalized field notation resolves against
@@ -113,6 +135,26 @@ interesting mathematics reusable.
   something the target rejects instead (`pad3`); the restriction is then
   *reflected* rather than assumed — the backward direction derives the bound
   (precedent: `naeSatisfiable_naeSplit_iff`).
+- **When the instance map builds a canonical object out of a *number*, state
+  the lemma about a hypothesis characterizing that object, never about the
+  canonical representative.** CLIQUE → SUBGRAPH ISOMORPHISM sends `(G, k)` to
+  `(G, K_k)`, but the certificate cannot build `K_k` from a binary `k` — the
+  size model forbids a list whose length is an input number — so it cuts the
+  pattern out of the host's own vertex list and its pattern is neither `⊤` nor
+  on `Fin k`. A lemma stated for `⊤` on `Fin k` would have been unusable, with
+  an isomorphism to prove in its place; stated with "adjacency is disequality"
+  and `Fintype.card W = k` as hypotheses, it serves both layers. This is the
+  unbundled-data rule sharpened by the size model, and it recurs for any
+  Garey–Johnson problem whose instance mentions a *structure of size k*.
+- **A restriction a gadget cannot weaken away is reflected by an unsatisfiable
+  *emitted object*, not by a branch.** A width-blind gadget composes
+  `ofRestrict` in front (`naeSatToSetSplitting`, which reads clauses of any
+  width). One that reads exactly `w` slots per clause cannot, and the fix is
+  not a branch: emit one degenerate object per off-width clause — BETWEENNESS's
+  triple `(centre, centre, centre)`, which no arrangement satisfies — so the
+  program stays branch-free and the restriction is *derived* in the backward
+  direction. This is "guard junk with the threshold, not with the
+  construction", carried to problems that have no threshold.
 - **A data-preserving reduction still has to be checked on the degenerate
   instances, and the `ℕ`-for-`Z⁺` convention is where they bite.** Bin packing
   and multiprocessor scheduling ask the same question of the same data — but an
@@ -136,6 +178,13 @@ Fresh names are *tagged tuples of input objects*, realized as dependent pairs
 or sum types (`CNF.Occ φ` = clause index × position), never generated counters.
 Beyond that:
 
+- **A problem with no symmetry to exploit pays for it in clauses, once.**
+  NAE3SAT pins a variable to `false` for free, by complementing the assignment
+  (`CNF.exists_naeSat_eq_false`); exactly-one satisfaction has no such
+  symmetry, so ONE-IN-THREE 3SAT buys the same convenience with a three-clause
+  block over four fresh variables (`falseBlock`). Being input-independent, such
+  a block is a *constant* on the certificate side and belongs at domain level,
+  shared by every reduction that needs it — not rebuilt per annex.
 - **Present a gadget's edges (or sets, or triples) as an explicit list with a
   `mem_…` characterization** (`colorEdges` / `mem_colorEdges`), not as a
   `Prop`-valued relation: the list is the shape the certificate must
@@ -270,7 +319,16 @@ Beyond that:
 - Wrap helper programs, their specs, and proof apparatus in a namespace named
   after the program (`ComplementCode`, `VcToDomSetCode`); only
   program-qualified names live at `Hardness.Cert` level, which is what
-  prevents clashes under parallel authoring. The same rule governs
+  prevents clashes under parallel authoring. **A domain's `Ty` abbrevs are the
+  exception that bites**: they must sit at `Hardness.Cert` level, the namespace
+  is flat across domains, and two domains that both want the obvious name for
+  the obvious shape collide — `TripleTy` for `.pair .nat (.pair .nat .nat)`
+  was written independently in `Sets/Matching3D/Encoding.lean` and
+  `Ordering/Encoding.lean`. Neither file imports the other, so nothing fails
+  until the root aggregate imports both, and the error names the *import*, not
+  the declaration. Grep the existing abbrevs before naming one, and qualify by
+  what the shape *means* here (`OrderedTripleTy`) rather than by its shape.
+  The same rule governs
   `Adequacy.lean`: only the final correctness theorem, the
   `CertifiedReduction`, and the closing `example` sit at top level.
 - Annex template: module docstring citing the generic theorem for the free
@@ -627,8 +685,19 @@ dependent proof mentions, and the fix is term mode.
   the goal's atoms missing. That missing-atom report *is* the diagnosis. The
   fix belongs in the statement: bind plain `ℕ`s in the membership lemma
   (`∃ c d : ℕ, (c, d) ∈ …`) rather than one element of a list whose element
-  type is `Ty`-flavored. Hypotheses in the same types are read fine, which is
-  what makes the failure look arbitrary.
+  type is `Ty`-flavored.
+- **A *hypothesis* is dropped too, and which one depends on the order of its
+  operands.** From a visibly contradictory context `h : x.1.length < x.2`,
+  `hk : x.2 ≤ c`, `hs : c ≤ x.1.length` (all at `ℕ`, with `x.2` at
+  `Ty.nat.denote`), `omega` reports a counterexample with `hk` simply absent —
+  while `h`, which mixes the same two flavours, is read. Writing the *same
+  fact* as `hk : c ≥ x.2` makes it visible and the call succeeds: the left
+  operand fixes which `LE` instance is elaborated, and only the `Ty`-flavoured
+  spelling is one `omega` does not recognize. Type-ascribing the offending side
+  (`(x.2 : ℕ) ≤ c`) does nothing, the ascription being a no-op on a defeq
+  alias. So: put the plain-`ℕ` side on the left, or drop to term mode
+  (`absurd (hk.trans hs) (Nat.not_le.mpr h)`). The missing-constraint report is
+  again the diagnosis — do not hunt for a missing atom.
 - **Reduce `Bool.toNat` after the case split, not before.** A `simp only` on
   the tag bits placed ahead of `cases b` fires on nothing, and `omega`
   afterwards sees `Bool.toNat false` as an opaque atom with no value. Case
@@ -721,6 +790,15 @@ visible structure helps.
   `Walk.support`/`Walk.edges` equation lemmas takes a minute where splitting
   the goal into its fields (`isCycle_def`) and `decide`-ing each takes
   seconds (precedent: `hamiltonianCircuit_triangleInstance`).
+
+### `cases h : f x` under a `decide`
+
+`cases h : σ v` fails with "motive is not type correct" whenever the goal
+contains `decide` of a proposition mentioning `σ v`: the `Decidable` instance
+depends on the term being generalized. Case on the *proposition* instead —
+`by_cases h : l.Holds σ`, then `decide_eq_true h` / `decide_eq_false h` — which
+rewrites the whole `decide` atom at once. Same rule as never rewriting
+selectively inside `decide`'s `Prop` argument.
 
 ### Eliminating an inductive family
 

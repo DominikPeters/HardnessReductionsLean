@@ -6,6 +6,9 @@ import HardnessReductions.Cert.Language
 import HardnessReductions.Cert.Bridge
 import HardnessReductions.Cert.Numbering
 import HardnessReductions.Logic.Sat
+import HardnessReductions.Logic.Pad3
+import HardnessReductions.Logic.OneInThree3Sat
+import HardnessReductions.Logic.OneInThree3Sat.Monotone
 import HardnessReductions.Logic.Sat.Encoding
 import HardnessReductions.Logic.MaxSat
 import HardnessReductions.Logic.MaxSat.Encoding
@@ -26,6 +29,13 @@ import HardnessReductions.Logic.Nae3Sat
 import HardnessReductions.Logic.Nae3Sat.FromSat3
 import HardnessReductions.Logic.Nae3Sat.FromSat3.Code
 import HardnessReductions.Logic.Nae3Sat.FromSat3.Adequacy
+import HardnessReductions.Logic.OneInThree3Sat.FalseBlock
+import HardnessReductions.Logic.OneInThree3Sat.FalseBlock.Code
+import HardnessReductions.Logic.OneInThree3Sat.FromSat3
+import HardnessReductions.Logic.OneInThree3Sat.FromSat3.Code
+import HardnessReductions.Logic.OneInThree3Sat.FromSat3.Adequacy
+import HardnessReductions.Logic.OneInThree3Sat.Monotone.FromOneInThree3Sat
+import HardnessReductions.Logic.OneInThree3Sat.Monotone.FromOneInThree3Sat.Certified
 import HardnessReductions.Logic.Representation
 import HardnessReductions.Graph.Defs
 import HardnessReductions.Graph.EdgeList
@@ -76,6 +86,10 @@ import HardnessReductions.Graph.HamiltonianCircuit.FromVertexCover.Adequacy
 import HardnessReductions.Graph.HamiltonianPath
 import HardnessReductions.Graph.HamiltonianPath.FromHamiltonianCircuit
 import HardnessReductions.Graph.HamiltonianPath.FromHamiltonianCircuit.Certified
+import HardnessReductions.Graph.SubgraphIsomorphism
+import HardnessReductions.Graph.SubgraphIsomorphism.Encoding
+import HardnessReductions.Graph.SubgraphIsomorphism.FromClique
+import HardnessReductions.Graph.SubgraphIsomorphism.FromClique.Certified
 import HardnessReductions.Graph.Representation
 import HardnessReductions.Digraph.Defs
 import HardnessReductions.Digraph.Acyclicity
@@ -112,6 +126,10 @@ import HardnessReductions.Sets.SetPacking
 import HardnessReductions.Sets.SetPacking.FromIndepSet
 import HardnessReductions.Sets.SetPacking.FromClique
 import HardnessReductions.Sets.SetPacking.FromIndepSet.Certified
+import HardnessReductions.Sets.SetSplitting
+import HardnessReductions.Sets.SetSplitting.FromNae3Sat
+import HardnessReductions.Sets.SetSplitting.FromNae3Sat.Code
+import HardnessReductions.Sets.SetSplitting.FromNae3Sat.Adequacy
 import HardnessReductions.Sets.Matching3D
 import HardnessReductions.Sets.Matching3D.Encoding
 import HardnessReductions.Sets.Matching3D.FromSat
@@ -162,3 +180,10 @@ import HardnessReductions.Scheduling.Sequencing.FromBinPacking
 import HardnessReductions.Scheduling.Sequencing.FromBinPacking.Code
 import HardnessReductions.Scheduling.Sequencing.FromBinPacking.Adequacy
 import HardnessReductions.Scheduling.Representation
+import HardnessReductions.Ordering.Defs
+import HardnessReductions.Ordering.Betweenness
+import HardnessReductions.Ordering.Betweenness.FromNae3Sat
+import HardnessReductions.Ordering.Encoding
+import HardnessReductions.Ordering.Betweenness.FromNae3Sat.Code
+import HardnessReductions.Ordering.Betweenness.FromNae3Sat.Adequacy
+import HardnessReductions.Ordering.Representation

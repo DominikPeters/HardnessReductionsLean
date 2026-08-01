@@ -113,7 +113,7 @@ for a cost model designed to be honest (see the size discipline below).
 
 Reductions are filed under their **target** problem — each is a proof that the
 target is hard, and every reduction in the catalog is certified in the `Code`
-layer. The picture keeps one arrow per construction; nineteen
+layer. The picture keeps one arrow per construction; twenty
 further edges
 exist in the library as one-line derivations — composites, and the weakening
 3SAT → SAT (an instance of `CertifiedReduction.ofRestrict`, whose width test
@@ -126,6 +126,8 @@ flowchart LR
     SAT3["3SAT"]
     OCC3["3SAT, clauses of length 2–3,<br>≤3 occurrences per variable"]
     NAE3["NOT-ALL-EQUAL 3SAT"]
+    O13["ONE-IN-THREE 3SAT"]
+    MO13["MONOTONE<br>ONE-IN-THREE 3SAT"]
     M2SAT["MAX 2SAT"]
   end
   subgraph Graphs
@@ -140,6 +142,7 @@ flowchart LR
     SMC["SIMPLE MAX CUT"]
     HC["HAMILTONIAN CIRCUIT"]
     HP["HAMILTONIAN PATH"]
+    SGI["SUBGRAPH ISOMORPHISM"]
   end
   subgraph Digraphs
     FVS["FEEDBACK VERTEX SET"]
@@ -159,6 +162,10 @@ flowchart LR
     SP["SET PACKING"]
     M3D["3-DIMENSIONAL MATCHING"]
     X3C["EXACT COVER BY 3-SETS"]
+    SPL["SET SPLITTING"]
+  end
+  subgraph Ordering
+    BTW["BETWEENNESS"]
   end
   subgraph Numbers
     SS["SUBSET SUM"]
@@ -197,6 +204,11 @@ flowchart LR
   M3D --> P4
   P4 --> P3
   SAT3 --> NAE3
+  SAT3 --> O13
+  O13 --> MO13
+  NAE3 --> SPL
+  NAE3 --> BTW
+  CLIQUE --> SGI
   SAT3 --> M2SAT
   M2SAT --> SMC
   SAT3 --> VCD3
@@ -222,6 +234,20 @@ flowchart LR
   standing in for the constant `false`). Its restriction is clause width
   *exactly* three, where 3SAT's is at most three: each entry states the
   sharpest restriction its own construction delivers.
+- **ONE-IN-THREE 3SAT** ([`Logic/OneInThree3Sat.lean`](HardnessReductions/Logic/OneInThree3Sat.lean))
+  — hard from 3SAT (each clause becomes a three-clause chain over four fresh
+  variables, under a block of clauses forcing one global variable false). The
+  third question the catalog asks of a width-3 formula: *exactly* one literal
+  true per clause, beside 3SAT's *some* and NOT-ALL-EQUAL 3SAT's *some but not
+  all*. Exactly-one satisfaction is not invariant under complementing the
+  assignment, so a variable to be held false is forced by clauses rather than
+  assumed.
+- **MONOTONE ONE-IN-THREE 3SAT** ([`Logic/OneInThree3Sat/Monotone.lean`](HardnessReductions/Logic/OneInThree3Sat/Monotone.lean))
+  — hard from ONE-IN-THREE 3SAT (one companion variable per variable, pinned to
+  its complement, replacing every negated literal). No negated literal occurs
+  anywhere, so a clause is a three-element set and a satisfying assignment an
+  exact cover. Distinct from MONOTONE 3SAT, which asks ordinary satisfaction of
+  a formula whose clauses are each all-positive or all-negative.
 - **MAX 2SAT** ([`Logic/MaxSat.lean`](HardnessReductions/Logic/MaxSat.lean))
   — hard from 3SAT (ten clauses of width at most two per source clause, over
   one fresh variable; threshold seven per clause). A *counting* predicate —
@@ -293,6 +319,12 @@ flowchart LR
   between the pendants glues back into a circuit). The gluing is sound only
   with three or more vertices, so the reduction branches, the degenerate side
   answering with the empty graph.
+- **SUBGRAPH ISOMORPHISM** ([`Graph/SubgraphIsomorphism.lean`](HardnessReductions/Graph/SubgraphIsomorphism.lean))
+  — hard from CLIQUE (ask for the complete graph on `k` vertices; an injective
+  edge-preserving map out of it is exactly a `k`-clique). The subgraph is not
+  required to be induced. Its instance names two graphs rather than a graph and
+  a number, so the entry carries its own instance type and encoding, and its
+  invariance lemma transports along one bijection per graph.
 - **FEEDBACK VERTEX SET** ([`Digraph/FeedbackVertexSet.lean`](HardnessReductions/Digraph/FeedbackVertexSet.lean))
   — hard from VERTEX COVER (Karp: orient every edge of the graph both ways,
   keeping the vertex set and the threshold; a bidirected edge is a two-cycle,
@@ -353,6 +385,14 @@ flowchart LR
   — hard from 3-DIMENSIONAL MATCHING, and hence from SAT and 3SAT (merge
   the three coordinate sets into a disjoint union; the sets are automatically
   3-element because the three coordinates land in three different summands).
+- **SET SPLITTING** ([`Sets/SetSplitting.lean`](HardnessReductions/Sets/SetSplitting.lean))
+  — hard from NOT-ALL-EQUAL SAT, and so from NOT-ALL-EQUAL 3SAT (the ground set
+  is the literals, the family the complementary pairs together with the
+  clauses). Also known as HYPERGRAPH 2-COLORABILITY: the family is a hypergraph
+  and the two parts are the colours, no hyperedge monochromatic. Garey–Johnson
+  give it no bound, so its instance is a set system minus the threshold; the
+  gadget reads clauses of any width, which is why the source is the unrestricted
+  problem and the width-3 restriction is weakened away in front.
 - **SUBSET SUM** ([`Numbers/SubsetSum.lean`](HardnessReductions/Numbers/SubsetSum.lean))
   — hard from VERTEX COVER (Karp's base-4 digit construction: one digit
   position per edge plus a high vertex-counting digit; an edge has only two
@@ -415,14 +455,25 @@ flowchart LR
   Garey–Johnson reduce from 3-PARTITION directly; nothing in the construction
   uses the window, so the catalog reduces from BIN PACKING and recovers their
   statement by composition.
+- **BETWEENNESS** ([`Ordering/Betweenness.lean`](HardnessReductions/Ordering/Betweenness.lean))
+  — hard from NOT-ALL-EQUAL 3SAT (one element is a centre, and an element's
+  truth value is which side of the centre it falls on, so that a triple
+  `(u, centre, v)` says "`u` and `v` disagree"; three occurrence elements per
+  clause and one fresh element between them force the clause not to be all
+  equal). Given a finite set and a collection of ordered triples, is there an
+  arrangement placing the middle element of each triple strictly between the
+  other two, in either direction? Garey–Johnson's [MS1] reduce from SET
+  SPLITTING; their gadget reads exactly three elements of a set, so it needs
+  that problem restricted to 3-sets, and the catalog reduces from NOT-ALL-EQUAL
+  3SAT instead, whose clauses carry the condition three literals at a time.
 
-Thirty-three problems and fifty-four reductions, every one certified end to
+Thirty-eight problems and sixty reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or
 acquires one before the next entry starts. Certified reductions compose (the
 certificate of a composite is the composite program), and every entry carries
-its representation theorems (`<Domain>/Representation.lean`, all seven
+its representation theorems (`<Domain>/Representation.lean`, all eight
 domains): each abstract problem reduces to its concrete encoding and back, so
 the certified pipeline's conclusions transfer to the abstract problems by
 composition.
