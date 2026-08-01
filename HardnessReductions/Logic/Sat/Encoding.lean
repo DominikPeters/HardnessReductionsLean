@@ -3,6 +3,8 @@ import HardnessReductions.Cert.Bridge
 import HardnessReductions.Logic.Sat3
 import HardnessReductions.Logic.Sat3.BoundedOcc
 import HardnessReductions.Logic.Nae3Sat
+import HardnessReductions.Logic.OneInThree3Sat
+import HardnessReductions.Logic.OneInThree3Sat.Monotone
 
 /-!
 # Concrete encoding of SAT instances
@@ -69,6 +71,19 @@ to clauses of the same length. -/
 theorem decodeSat_width_iff {n : ℕ} (x : SatTy.denote) :
     (∀ c ∈ decodeCNF x, c.length ≤ n) ↔ ∀ c ∈ x, c.length ≤ n :=
   decodeSat_lengths_iff (P := (· ≤ n)) x
+
+/-- Polarities are visible on the concrete instance: decoding keeps each
+literal's polarity bit, so positivity is read off the concrete clause list. -/
+theorem decodeSat_positive_iff (x : SatTy.denote) :
+    (decodeCNF x).Positive ↔ ∀ c ∈ x, ∀ p ∈ c, p.2 = true := by
+  constructor
+  · intro h c hc p hp
+    exact h (c.map litOf) (List.mem_map_of_mem hc) (litOf p) (List.mem_map_of_mem hp)
+  · intro h c hc l hl
+    obtain ⟨d, hd, rfl⟩ :=
+      List.mem_map.mp (show c ∈ x.map (List.map litOf) from hc)
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hl
+    exact h d hd p hp
 
 /-- The decoded formula has one clause per concrete clause. -/
 theorem length_decodeCNF (x : SatTy.denote) : (decodeCNF x).length = x.length :=
@@ -155,6 +170,33 @@ theorem nthLit_eval_of_le {d : ClauseTy.denote} {k : ℕ} (h : d.length ≤ k) :
     nthLit.eval (d, k) = [] := by
   have h1 : nthLit.eval (d, k) = (Code.listNth.eval (d, k)).map embedLit.eval := rfl
   rw [h1, listNth_eval_of_le h, List.map_nil]
+
+/-- The `k`-th literal of a clause, doubled, falling back on a fixed default
+literal when the clause is shorter — the language's `getD`, built from `nthLit`
+and the default. A gadget that pads a narrow clause with a literal it holds
+false passes that literal here (`pad3`, in the mathematical layer). -/
+def padLit (dflt : LitTy.denote) (k : ℕ) : Code (.pair ClauseTy .nat) ClauseTy :=
+  .comp
+    (.pair (Code.append (.comp (.pair .fst (.const .nat k)) nthLit)
+      (.const ClauseTy [dflt])) (.const .nat 0))
+    Code.listNth
+
+/-- The padded literal `padLit` produces. -/
+def padOf (dflt : LitTy.denote) (d : ClauseTy.denote) (k : ℕ) : LitTy.denote :=
+  (d[k]?.map embedLit.eval).getD dflt
+
+/-- **The padding is the language's `getD`**: appending the default to the
+one-element list `nthLit` returns and reading position `0` of the result. -/
+theorem padLit_eval (dflt : LitTy.denote) (k : ℕ) (d : ClauseTy.denote) (i : ℕ) :
+    (padLit dflt k).eval (d, i) = [padOf dflt d k] := by
+  have h : (padLit dflt k).eval (d, i)
+      = Code.listNth.eval (nthLit.eval (d, k) ++ [dflt], 0) := rfl
+  by_cases hk : k < d.length
+  · rw [h, nthLit_eval hk, listNth_eval (by simp)]
+    simp [padOf, List.getElem?_eq_getElem hk]
+  · have hnone : d[k]? = none := List.getElem?_eq_none_iff.mpr (by omega)
+    rw [h, nthLit_eval_of_le (by omega), listNth_eval (by simp)]
+    simp [padOf, hnone]
 
 /-! ### The variable list
 
@@ -460,6 +502,15 @@ satisfiability asks a different *question* of a SAT instance, not a different
 instance type. -/
 def NAE_SAT3 : Problem SatTy.denote := Hardness.NAE_SAT3.comap decodeSat
 
+/-- ONE-IN-THREE 3SAT on concrete instances. The same encoding once more:
+exactly-one satisfiability asks a third question of a SAT instance, not a third
+instance type. -/
+def ONE_IN_THREE_SAT3 : Problem SatTy.denote := Hardness.ONE_IN_THREE_SAT3.comap decodeSat
+
+/-- MONOTONE ONE-IN-THREE 3SAT on concrete instances. -/
+def MONOTONE_ONE_IN_THREE_SAT3 : Problem SatTy.denote :=
+  Hardness.MONOTONE_ONE_IN_THREE_SAT3.comap decodeSat
+
 /-- Unfolding of `Concrete.SAT`. -/
 theorem sat_iff (x : SatTy.denote) : SAT x ↔ (decodeCNF x).Satisfiable := Iff.rfl
 
@@ -486,6 +537,22 @@ clause list. -/
 theorem nae3Sat_iff (x : SatTy.denote) :
     NAE_SAT3 x ↔ (∀ c ∈ x, c.length = 3) ∧ (decodeCNF x).NaeSatisfiable :=
   and_congr_left' (decodeSat_lengths_iff (P := (· = 3)) x)
+
+/-- Unfolding of `Concrete.ONE_IN_THREE_SAT3`: exactly-one satisfiability of the
+decoded formula together with the width condition, read off the concrete clause
+list. -/
+theorem oneInThree3Sat_iff (x : SatTy.denote) :
+    ONE_IN_THREE_SAT3 x ↔ (∀ c ∈ x, c.length = 3) ∧ (decodeCNF x).OneSatisfiable :=
+  and_congr_left' (decodeSat_lengths_iff (P := (· = 3)) x)
+
+/-- Unfolding of `Concrete.MONOTONE_ONE_IN_THREE_SAT3`: positivity and the
+width condition read off the concrete clause list, exactly-one satisfiability on
+the decoded formula. -/
+theorem monotoneOneInThree3Sat_iff (x : SatTy.denote) :
+    MONOTONE_ONE_IN_THREE_SAT3 x ↔ (∀ c ∈ x, ∀ p ∈ c, p.2 = true)
+      ∧ (∀ c ∈ x, c.length = 3) ∧ (decodeCNF x).OneSatisfiable :=
+  and_congr (decodeSat_positive_iff x)
+    (and_congr_left' (decodeSat_lengths_iff (P := (· = 3)) x))
 
 end Concrete
 

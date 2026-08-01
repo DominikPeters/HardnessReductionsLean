@@ -63,24 +63,6 @@ theorem naeVar_injective (n : ℕ) : Function.Injective (naeVar n) := by
 
 /-! ## What the program computes -/
 
-/-- The padded literal the program produces at position `k`: the doubled
-literal there, or the global variable's literal when the clause is shorter. -/
-def padOf (d : ClauseTy.denote) (k : ℕ) : LitTy.denote :=
-  (d[k]?.map embedLit.eval).getD (1, true)
-
-/-- **The padding is the language's `getD`**: appending the default to the
-one-element list `nthLit` returns and reading position `0` of the result. -/
-theorem padLit_eval (k : ℕ) (d : ClauseTy.denote) (i : ℕ) :
-    (padLit k).eval (d, i) = [padOf d k] := by
-  have h : (padLit k).eval (d, i)
-      = Code.listNth.eval (nthLit.eval (d, k) ++ [((1 : ℕ), true)], 0) := rfl
-  by_cases hk : k < d.length
-  · rw [h, nthLit_eval hk, listNth_eval (by simp)]
-    simp [padOf, List.getElem?_eq_getElem hk]
-  · have hnone : d[k]? = none := List.getElem?_eq_none_iff.mpr (by omega)
-    rw [h, nthLit_eval_of_le (by omega), listNth_eval (by simp)]
-    simp [padOf, hnone]
-
 /-- The fresh variable's literal. -/
 theorem aLit_eval (b : Bool) (d : ClauseTy.denote) (i : ℕ) :
     (aLit b).eval (d, i) = [(2 * i + 3, b)] := rfl
@@ -100,7 +82,7 @@ theorem relabel_getD (n : ℕ) (d : ClauseTy.denote) (k : ℕ) :
     Literal.relabel (naeVar n)
         (((d.map litOf).map (Literal.embed (W := Option (Fin n)))).getD k
           (naeFalse ℕ n))
-      = litOf (padOf d k) := by
+      = litOf (padOf (1, true) d k) := by
   by_cases hk : k < d.length
   · have hlen : k < ((d.map litOf).map
         (Literal.embed (W := Option (Fin n)))).length := by
@@ -130,7 +112,8 @@ theorem naeClauseCode_eval_relabel (n : ℕ) (i : Fin n) (d : ClauseTy.denote) :
     rw [List.length_map, List.length_map]
   have hbranch : naeClauseCode.eval (d, (i : ℕ)) =
       if decide (d.length ≤ 3) = true then
-        (gadgetOf (padLit 0) (padLit 1) (padLit 2)).eval (d, (i : ℕ))
+        (gadgetOf (padLit (1, true) 0) (padLit (1, true) 1)
+          (padLit (1, true) 2)).eval (d, (i : ℕ))
       else (gadgetOf sLit sLit sLit).eval (d, (i : ℕ)) := rfl
   have hs : sLit.eval (d, (i : ℕ)) = [((1 : ℕ), true)] := rfl
   by_cases hd : d.length ≤ 3

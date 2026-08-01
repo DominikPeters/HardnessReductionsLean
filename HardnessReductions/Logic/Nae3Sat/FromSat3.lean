@@ -1,5 +1,5 @@
 import Mathlib.Data.List.FinRange
-import Mathlib.Data.List.GetD
+import HardnessReductions.Logic.Pad3
 import HardnessReductions.Logic.Sat3
 import HardnessReductions.Logic.Nae3Sat
 
@@ -28,8 +28,8 @@ discipline rather than of the mathematics.
 
 *Padding.* The source is 3SAT, whose clauses have width **at most** three, so a
 narrow clause has to be filled up to a triple before the gadget applies —
-`pad3` fills it with `s` itself, which under the intended assignment is false
-and so changes nothing.
+`pad3` (`Logic/Pad3.lean`) fills it with `s` itself, which under the intended
+assignment is false and so changes nothing.
 
 *The wide case.* A clause of four or more literals makes its instance a
 no-instance of 3SAT, but the first three of its literals might well be
@@ -48,63 +48,6 @@ Fresh names are tagged tuples: the extended variable type is
 namespace Hardness
 
 variable {V W : Type*}
-
-/-! ## Padding a clause to three literals -/
-
-/-- Reading a list at a position either finds an element of the list or falls
-back on the default. -/
-theorem getD_mem_or_eq {α : Type*} (l : List α) (k : ℕ) (d : α) :
-    l.getD k d ∈ l ∨ l.getD k d = d := by
-  by_cases h : k < l.length
-  · exact Or.inl (by rw [List.getD_eq_getElem l d h]; exact List.getElem_mem h)
-  · exact Or.inr (List.getD_eq_default l d (by omega))
-
-/-- Pad a clause to exactly three literals with the literal `s`, which the
-gadget will hold false. A clause of four or more literals is *not* truncated —
-it collapses to the constant triple, so that its gadget becomes unsatisfiable
-and the width restriction of the source is reflected. -/
-def pad3 (s : Literal V) (c : Clause V) : Literal V × Literal V × Literal V :=
-  if c.length ≤ 3 then (c.getD 0 s, c.getD 1 s, c.getD 2 s) else (s, s, s)
-
-/-- The padded triple, read as a clause: the shape the gadget's first two
-clauses and the satisfaction lemmas both want. -/
-def pad3Clause (s : Literal V) (c : Clause V) : Clause V :=
-  [(pad3 s c).1, (pad3 s c).2.1, (pad3 s c).2.2]
-
-/-- Every padded literal is either the padding literal or a literal of the
-clause: padding invents nothing. -/
-theorem mem_pad3Clause {s : Literal V} {c : Clause V} {l : Literal V}
-    (hl : l ∈ pad3Clause s c) : l = s ∨ l ∈ c := by
-  have hcomp : ∀ k : ℕ, c.getD k s = s ∨ c.getD k s ∈ c :=
-    fun k ↦ (getD_mem_or_eq c k s).symm
-  unfold pad3Clause pad3 at hl
-  split at hl
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
-    rcases hl with rfl | rfl | rfl
-    exacts [hcomp 0, hcomp 1, hcomp 2]
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
-    rcases hl with rfl | rfl | rfl <;> exact Or.inl rfl
-
-/-- A clause of four or more literals collapses to the constant triple. -/
-theorem pad3Clause_of_lt {s : Literal V} {c : Clause V} (h : 3 < c.length) :
-    pad3Clause s c = [s, s, s] := by
-  unfold pad3Clause pad3
-  rw [if_neg (by omega)]
-
-/-- **Padding changes nothing a narrow clause could say**: as long as the
-padding literal fails, the padded triple is satisfied exactly when the clause
-is. -/
-theorem sat_pad3Clause_iff {σ : V → Bool} {s : Literal V} (hs : ¬s.Holds σ)
-    {c : Clause V} (hc : c.length ≤ 3) :
-    Clause.Sat σ (pad3Clause s c) ↔ Clause.Sat σ c := by
-  unfold pad3Clause pad3
-  rw [if_pos hc]
-  match c with
-  | [] => simp [Clause.Sat, hs]
-  | [_] => simp [Clause.Sat, hs]
-  | [_, _] => simp [Clause.Sat, hs]
-  | [_, _, _] => simp [Clause.Sat]
-  | _ :: _ :: _ :: _ :: _ => simp only [List.length_cons] at hc; omega
 
 /-! ## The gadget on one clause -/
 

@@ -2,6 +2,8 @@ import HardnessReductions.Logic.Sat.Encoding
 import HardnessReductions.Logic.MaxSat.Encoding
 import HardnessReductions.Logic.Sat3.FromSat.Adequacy
 import HardnessReductions.Logic.Nae3Sat.FromSat3.Adequacy
+import HardnessReductions.Logic.OneInThree3Sat.FromSat3.Adequacy
+import HardnessReductions.Logic.OneInThree3Sat.Monotone.FromOneInThree3Sat.Certified
 import HardnessReductions.Logic.MaxSat.FromSat3.Adequacy
 
 /-!
@@ -149,6 +151,41 @@ def nae3SatToConcrete : NAE_SAT3 ⟶ᵣ Concrete.NAE_SAT3 :=
 def concreteToNae3Sat : Concrete.NAE_SAT3 ⟶ᵣ NAE_SAT3 :=
   ⟨decodeSat, fun _ ↦ Iff.rfl⟩
 
+/-! ## ONE-IN-THREE 3SAT -/
+
+/-- ONE-IN-THREE 3SAT is faithfully represented by its concrete encoding: the
+third question asked of a formula, transported by the third of the domain's
+relabeling lemmas. -/
+def oneInThree3SatToConcrete : ONE_IN_THREE_SAT3 ⟶ᵣ Concrete.ONE_IN_THREE_SAT3 :=
+  ⟨encodeSat, fun x ↦ by
+    rw [Concrete.oneInThree3Sat_iff]
+    change ((∀ c ∈ x.φ, c.length = 3) ∧ x.φ.OneSatisfiable) ↔ _
+    refine and_congr (forall_length_encodeSat (P := (· = 3)) x).symm ?_
+    rw [decodeCNF_encodeSat,
+      CNF.oneSatisfiable_relabel_of_injOn (satLabel_injOn x)]⟩
+
+/-- Concrete ONE-IN-THREE 3SAT interprets back: definitional. -/
+def concreteToOneInThree3Sat : Concrete.ONE_IN_THREE_SAT3 ⟶ᵣ ONE_IN_THREE_SAT3 :=
+  ⟨decodeSat, fun _ ↦ Iff.rfl⟩
+
+/-- MONOTONE ONE-IN-THREE 3SAT is faithfully represented by its concrete
+encoding: the restriction is a condition on polarities, which the encoding
+copies bit for bit. -/
+def monotoneOneInThree3SatToConcrete :
+    MONOTONE_ONE_IN_THREE_SAT3 ⟶ᵣ Concrete.MONOTONE_ONE_IN_THREE_SAT3 :=
+  ⟨encodeSat, fun x ↦ by
+    rw [Concrete.monotoneOneInThree3Sat_iff]
+    change (x.φ.Positive ∧ (∀ c ∈ x.φ, c.length = 3) ∧ x.φ.OneSatisfiable) ↔ _
+    refine and_congr ?_ (and_congr (forall_length_encodeSat (P := (· = 3)) x).symm ?_)
+    · rw [← decodeSat_positive_iff, decodeCNF_encodeSat, CNF.positive_relabel]
+    · rw [decodeCNF_encodeSat,
+        CNF.oneSatisfiable_relabel_of_injOn (satLabel_injOn x)]⟩
+
+/-- Concrete MONOTONE ONE-IN-THREE 3SAT interprets back: definitional. -/
+def concreteToMonotoneOneInThree3Sat :
+    Concrete.MONOTONE_ONE_IN_THREE_SAT3 ⟶ᵣ MONOTONE_ONE_IN_THREE_SAT3 :=
+  ⟨decodeSat, fun _ ↦ Iff.rfl⟩
+
 /-! ## MAX 2SAT
 
 The counting entry needs one thing the others did not: the encode direction has
@@ -189,6 +226,17 @@ example : SAT ⟶ᵣ SAT3 :=
 gadget program the same way. -/
 example : SAT3 ⟶ᵣ NAE_SAT3 :=
   sat3ToConcrete.comp (naeCertified.toReduction.comp concreteToNae3Sat)
+
+/-- The abstract 3SAT → ONE-IN-THREE 3SAT reduction, recovered from the
+certified chain program. -/
+example : SAT3 ⟶ᵣ ONE_IN_THREE_SAT3 :=
+  sat3ToConcrete.comp (oneCertified.toReduction.comp concreteToOneInThree3Sat)
+
+/-- The abstract ONE-IN-THREE 3SAT → MONOTONE ONE-IN-THREE 3SAT reduction,
+recovered the same way. -/
+example : ONE_IN_THREE_SAT3 ⟶ᵣ MONOTONE_ONE_IN_THREE_SAT3 :=
+  oneInThree3SatToConcrete.comp
+    (monoCertified.toReduction.comp concreteToMonotoneOneInThree3Sat)
 
 /-- The abstract 3SAT → MAX 2SAT reduction, recovered the same way — here the
 round trip carries a *count* rather than the existence

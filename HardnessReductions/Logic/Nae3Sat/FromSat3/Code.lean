@@ -10,12 +10,12 @@ is polynomial-cost and polynomial-size with no further proof.
 The construction is flat — two clauses per clause, no recursion and no scan —
 so only two things have to be arranged.
 
-*Padding, in a language without indexing.* `nthLit` returns the literal at a
-position as a *one-element list*, empty when the position is out of range
-(`Sat/Encoding.lean`). Appending the default and reading position `0` of the
-result is therefore exactly `List.getD`, and that is all `padLit` is. The
-one-element-list shape is then reused verbatim: an emitted clause is the
-concatenation of three such lists.
+*Padding, in a language without indexing.* `padLit` (`Sat/Encoding.lean`) is
+the language's `List.getD`: `nthLit` returns the literal at a position as a
+*one-element list*, empty when the position is out of range, and appending the
+default before reading position `0` supplies the fallback. Here the default is
+the global variable's literal. The one-element-list shape is then reused
+verbatim: an emitted clause is the concatenation of three such lists.
 
 *Numbers instead of tags.* The mathematical layer names the fresh variables
 `Sum.inr none` (global) and `Sum.inr (some i)` (clause `i`); a concrete
@@ -37,15 +37,6 @@ namespace Nae3Code
 /-- The global variable's literal `(1, true)`, as a one-element clause: the
 program's stand-in for the constant `false`. -/
 def sLit : Code (.pair ClauseTy .nat) ClauseTy := .const ClauseTy [(1, true)]
-
-/-- The `k`-th literal of the clause, doubled, falling back on the global
-variable's literal when the clause is shorter — the language's `getD`, built
-from `nthLit` and a default. -/
-def padLit (k : ℕ) : Code (.pair ClauseTy .nat) ClauseTy :=
-  .comp
-    (.pair (Code.append (.comp (.pair .fst (.const .nat k)) nthLit) sLit)
-      (.const .nat 0))
-    Code.listNth
 
 /-- The clause's own fresh variable with the given polarity, as a one-element
 clause: the odd label `2 * i + 3`. -/
@@ -69,7 +60,7 @@ first three literals must not be allowed to speak for it — collapses to the
 constant triple, whose gadget is unsatisfiable. -/
 def naeClauseCode : Code (.pair ClauseTy .nat) (.list ClauseTy) :=
   .branch (.comp (.pair (.comp .fst .listLen) (.const .nat 3)) .natLe)
-    (gadgetOf (padLit 0) (padLit 1) (padLit 2))
+    (gadgetOf (padLit (1, true) 0) (padLit (1, true) 1) (padLit (1, true) 2))
     (gadgetOf sLit sLit sLit)
 
 end Nae3Code
