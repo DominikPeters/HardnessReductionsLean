@@ -17,6 +17,17 @@ Three catalog entries ask three different questions about it:
   roles of positions and elements exchanged.
 * SET PACKING (`SetPacking.lean`) — are there `≥ k` pairwise *disjoint* sets?
 
+A fourth, SET SPLITTING (`SetSplitting.lean`), asks whether `U` splits in two
+with no set of the family inside one part — a question Garey–Johnson give no
+bound `K`, so its instance is a set system *minus* the threshold. That is a
+second instance type, `SetFamilyInstance`, and not this one with a field left
+unread: an abstract instance carries no data its problem never reads.
+Sharing happens one level down, at the encoding — `SetSystemTy` serves both,
+its threshold coordinate junk for the thresholdless question, which is what
+the round-trip theorem says. `forgetThreshold` and `withThreshold` below cross
+between the two, exactly as `Graph/Defs.lean` crosses between
+`GraphThresholdInstance` and `GraphInstance`.
+
 The family is a list rather than a `Finset (Finset U)` so that duplicate sets
 are distinct items — positions in the list name the available sets, matching
 the size-model discipline of explicit representations. (EXACT COVER BY 3-SETS
@@ -40,6 +51,34 @@ structure SetSystemInstance : Type 1 where
   k : ℕ
 
 attribute [instance] SetSystemInstance.fintypeU SetSystemInstance.decEqU
+
+/-- An instance of a set-system problem posed with **no threshold**: a finite
+ground set with decidable equality and an explicit list of subsets. The
+instance type of `SET_SPLITTING`. -/
+structure SetFamilyInstance : Type 1 where
+  /-- The ground set. -/
+  U : Type
+  [fintypeU : Fintype U]
+  [decEqU : DecidableEq U]
+  /-- The family of available sets, as an explicit list; positions in the list
+  name the items, so duplicate sets are distinct items. -/
+  family : List (Finset U)
+
+attribute [instance] SetFamilyInstance.fintypeU SetFamilyInstance.decEqU
+
+/-- Forget the threshold. -/
+def SetSystemInstance.forgetThreshold (x : SetSystemInstance) : SetFamilyInstance where
+  U := x.U
+  family := x.family
+
+/-- Supply a threshold. Used to encode a thresholdless instance through the
+set-system encoding; the value is junk, and the round-trip theorem is what
+says so. -/
+def SetFamilyInstance.withThreshold (x : SetFamilyInstance) (k : ℕ) :
+    SetSystemInstance where
+  U := x.U
+  family := x.family
+  k := k
 
 /-- Quantification over the positions of a list versus over its members. All
 three questions above index the family by position (`Fin family.length`), which

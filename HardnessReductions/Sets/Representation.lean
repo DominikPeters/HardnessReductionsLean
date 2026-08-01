@@ -3,6 +3,8 @@ import HardnessReductions.Sets.Matching3D.Encoding
 import HardnessReductions.Sets.ExactCover3.Encoding
 import HardnessReductions.Sets.ExactCover3.FromMatching3D.Certified
 import HardnessReductions.Sets.SetCover.FromVertexCover.Certified
+import HardnessReductions.Sets.SetSplitting.FromNae3Sat.Adequacy
+import HardnessReductions.Logic.Representation
 import HardnessReductions.Graph.Representation
 
 /-!
@@ -10,10 +12,12 @@ import HardnessReductions.Graph.Representation
 
 The `Sets/` instalment of the representation theorems (`Graph/Representation.lean`
 explains the triangle and why the decode direction is definitional). The domain
-has three instance types, so three encodings:
+has four instance types, but three encodings:
 
 * `encodeSetSystem`, serving SET COVER, HITTING SET and SET PACKING, which
-  share one instance type and ask three questions of it;
+  share one instance type and ask three questions of it — and SET SPLITTING
+  too, whose thresholdless instance rides the same encoding with a junk
+  threshold, forgotten again on the way back;
 * `encodeMatching3D` for 3-DIMENSIONAL MATCHING;
 * `encodeExactCover3` for EXACT COVER BY 3-SETS.
 
@@ -39,7 +43,7 @@ namespace Cert
 
 /-! ## Set systems
 
-One encoding for the three questions asked of a set system. Family *positions*
+One encoding for the four questions asked of a set system. Family *positions*
 are already the abstract instance's own naming, so only the ground set is
 renumbered; the family list keeps its order and its length. -/
 
@@ -130,6 +134,20 @@ noncomputable def setPackingToConcrete : SET_PACKING ⟶ᵣ Concrete.SET_PACKING
 /-- Concrete SET PACKING interprets back: definitional. -/
 def concreteToSetPacking : Concrete.SET_PACKING ⟶ᵣ SET_PACKING :=
   ⟨decodeSetSystem, fun _ ↦ Iff.rfl⟩
+
+/-- SET SPLITTING is faithfully represented by its concrete encoding. Its
+instance carries no threshold, so the encoding supplies a junk one — `0` — and
+the decode direction forgets it again; that this is faithful is exactly what
+the pair says. -/
+noncomputable def setSplittingToConcrete : SET_SPLITTING ⟶ᵣ Concrete.SET_SPLITTING :=
+  ⟨fun x ↦ encodeSetSystem (x.withThreshold 0), fun x ↦
+    exists_splitting_iff_of_equiv (setSystemEquiv (x.withThreshold 0))
+      (length_encodeSetSystem_family (x.withThreshold 0))
+      fun i hi u ↦ mem_encodeSetSystem_family (x.withThreshold 0) i hi _ u⟩
+
+/-- Concrete SET SPLITTING interprets back: definitional. -/
+def concreteToSetSplitting : Concrete.SET_SPLITTING ⟶ᵣ SET_SPLITTING :=
+  ⟨fun y ↦ (decodeSetSystem y).forgetThreshold, fun _ ↦ Iff.rfl⟩
 
 /-! ## 3-dimensional matching
 
@@ -324,6 +342,12 @@ domain's. -/
 noncomputable example : VERTEX_COVER ⟶ᵣ SET_COVER :=
   vertexCoverToConcrete.comp
     (vcToSetCoverCertified.toReduction.comp concreteToSetCover)
+
+/-- The abstract NAE3SAT → SET SPLITTING reduction, recovered the same way
+across the logic domain's representation. -/
+noncomputable example : NAE_SAT3 ⟶ᵣ SET_SPLITTING :=
+  nae3SatToConcrete.comp
+    (nae3SatToSetSplittingCertified.toReduction.comp concreteToSetSplitting)
 
 end Cert
 end Hardness

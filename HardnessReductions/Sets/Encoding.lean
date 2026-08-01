@@ -2,6 +2,7 @@ import HardnessReductions.Cert.Language
 import HardnessReductions.Sets.HittingSet
 import HardnessReductions.Sets.SetCover
 import HardnessReductions.Sets.SetPacking
+import HardnessReductions.Sets.SetSplitting
 
 /-!
 # Concrete encoding of set systems
@@ -24,7 +25,9 @@ Decoding must be **total**:
 No well-formedness predicate is needed anywhere.
 
 One encoding serves every question asked of a set system — SET COVER, HITTING
-SET, SET PACKING — because they share an instance type (`Sets/Defs.lean`).
+SET, SET PACKING, SET SPLITTING — because they share an instance type
+(`Sets/Defs.lean`); the threshold rides along even for the question that does
+not read it.
 -/
 
 namespace Hardness
@@ -65,6 +68,18 @@ theorem decodeSetSystem_family_getElem (x : SetSystemTy.denote) (i : ℕ)
         (j : ℕ) ∈ x.2.1[i]'(decodeSetSystem_family_length x ▸ hi)) :=
   List.getElem_map _
 
+/-- **Membership in a decoded family set**, at a position: the ground position
+`u` belongs to the decoded set at index `i` exactly when its index occurs in
+the raw index list there. Stated over an abstract concrete instance so that no
+certificate has to re-elaborate it with a program's output in place of `y` —
+which is where the decoder's unfolding gets expensive. -/
+theorem mem_decodeSetSystem_family (y : SetSystemTy.denote) (i : ℕ)
+    (hi : i < (decodeSetSystem y).family.length) (hiy : i < y.2.1.length)
+    (u : Fin y.1.length) :
+    u ∈ (decodeSetSystem y).family[i]'hi ↔ (u : ℕ) ∈ y.2.1[i]'hiy := by
+  rw [decodeSetSystem_family_getElem]
+  exact mem_univ_filter_mem_list _ _
+
 namespace Concrete
 
 /-- SET COVER on concrete set systems. -/
@@ -78,6 +93,22 @@ def HITTING_SET : Problem SetSystemTy.denote :=
 /-- SET PACKING on concrete set systems. -/
 def SET_PACKING : Problem SetSystemTy.denote :=
   Hardness.SET_PACKING.comap decodeSetSystem
+
+/-- SET SPLITTING on concrete set systems: the shared decoder, composed with
+the forgetful map, since this question's instance carries no threshold. -/
+def SET_SPLITTING : Problem SetSystemTy.denote :=
+  Hardness.SET_SPLITTING.comap fun y ↦ (decodeSetSystem y).forgetThreshold
+
+/-- Unfolding of `Concrete.SET_SPLITTING`, with the ground set spelled as the
+positions of the element list. Definitional, but worth naming: an adequacy
+proof that reaches this form by `change` re-elaborates the decoder against a
+*program's output* instead of an instance variable, and that unfolding is
+expensive; rewriting with this lemma matches syntactically instead. -/
+theorem setSplitting_iff (y : SetSystemTy.denote) :
+    SET_SPLITTING y ↔
+      ∃ f : Fin y.1.length → Bool, ∀ i : Fin (decodeSetSystem y).family.length,
+        (∃ u ∈ (decodeSetSystem y).family[i.1]'i.isLt, f u = true) ∧
+          ∃ u ∈ (decodeSetSystem y).family[i.1]'i.isLt, f u = false := Iff.rfl
 
 end Concrete
 
