@@ -94,6 +94,7 @@ import HardnessReductions.Graph.Representation
 import HardnessReductions.Digraph.Defs
 import HardnessReductions.Digraph.Acyclicity
 import HardnessReductions.Digraph.Encoding
+import HardnessReductions.Digraph.Bidirection
 import HardnessReductions.Digraph.FeedbackVertexSet
 import HardnessReductions.Digraph.FeedbackVertexSet.FromVertexCover
 import HardnessReductions.Digraph.FeedbackVertexSet.FromVertexCover.Certified
@@ -101,6 +102,11 @@ import HardnessReductions.Digraph.FeedbackArcSet
 import HardnessReductions.Digraph.FeedbackArcSet.FromVertexCover
 import HardnessReductions.Digraph.FeedbackArcSet.FromVertexCover.Code
 import HardnessReductions.Digraph.FeedbackArcSet.FromVertexCover.Adequacy
+import HardnessReductions.Digraph.DirectedHamiltonianCircuit
+import HardnessReductions.Digraph.DirectedHamiltonianCircuit.WalkBridge
+import HardnessReductions.Digraph.DirectedHamiltonianCircuit.FromHamiltonianCircuit
+import HardnessReductions.Digraph.DirectedHamiltonianCircuit.FromHamiltonianCircuit.Code
+import HardnessReductions.Digraph.DirectedHamiltonianCircuit.FromHamiltonianCircuit.Adequacy
 import HardnessReductions.Digraph.Representation
 import HardnessReductions.Networks.Defs
 import HardnessReductions.Networks.Encoding

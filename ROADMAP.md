@@ -6,7 +6,7 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-08-01.
 
-Current state: thirty-eight problems and sixty reductions, every one
+Current state: thirty-nine problems and sixty-one reductions, every one
 certified end to end. Every problem carries its representation pair
 (one `Representation.lean` per domain, eight of them): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
@@ -60,15 +60,10 @@ line per problem once the domain's encoding exists.
    the signed-number decision (a `Ty` extension vs. an inequality normal
    form avoiding negatives). Defer until a second client for signed weights
    appears.
-4. **DIRECTED HAMILTONIAN CIRCUIT** [GT38] ← HAMILTONIAN CIRCUIT, by
-   bidirection (`Digraph.ofSimpleGraph` again: directed Hamiltonian circuits
-   of a bidirected graph are its undirected Hamiltonian cycles), which
-   supersedes Karp's own VERTEX COVER → DIRECTED HC now that undirected HC is
-   in the catalog. This is where the directed walk stack the feedback problems
-   avoid becomes unavoidable: a Hamiltonicity predicate has to speak about
-   walks, and mathlib's `Digraph/` has none. Scope that first — list-based
-   closed walks, or an upstreamable `Digraph.Walk` — since the rest is small.
-   DIRECTED HAMILTONIAN PATH then follows as HC → HP did.
+4. **DIRECTED HAMILTONIAN PATH** ← DIRECTED HAMILTONIAN CIRCUIT, via
+   vertex splitting as for the undirected path entry. The path omits the
+   return arc of the directed list witness; preserve the short-circuit
+   cases in the source when constructing the endpoint gadget.
 
 ## P2 — smaller entries
 

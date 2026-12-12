@@ -147,6 +147,7 @@ flowchart LR
   subgraph Digraphs
     FVS["FEEDBACK VERTEX SET"]
     FAS["FEEDBACK ARC SET"]
+    DHC["DIRECTED HAMILTONIAN CIRCUIT"]
   end
   subgraph Networks
     TSP["TRAVELING SALESMAN"]
@@ -194,6 +195,7 @@ flowchart LR
   VC --> FAS
   VC --> HC
   HC --> HP
+  HC --> DHC
   HC --> TSP
   SS --> PART
   SS --> KNAP
@@ -341,6 +343,12 @@ flowchart LR
   what covering that vertex costs). Garey–Johnson's [GT8] and [GT7] ask
   different questions of one instance — a digraph and a bound — so the two
   entries share an instance type and an encoding.
+- **DIRECTED HAMILTONIAN CIRCUIT**
+  ([`Digraph/DirectedHamiltonianCircuit.lean`](HardnessReductions/Digraph/DirectedHamiltonianCircuit.lean))
+  — hard from HAMILTONIAN CIRCUIT by replacing each edge by both directed
+  arcs. A closed list records a spanning traversal and its direction.
+  The two-vertex graph must be handled separately: its bidirection has a
+  directed circuit but the original graph has no undirected cycle.
 - **TRAVELING SALESMAN** ([`Networks/TravelingSalesman.lean`](HardnessReductions/Networks/TravelingSalesman.lean))
   — hard from HAMILTONIAN CIRCUIT (Garey–Johnson [ND22], and Karp's: distance
   `1` along an edge, `2` across a non-edge, budget the number of cities, so a
@@ -467,7 +475,7 @@ flowchart LR
   that problem restricted to 3-sets, and the catalog reduces from NOT-ALL-EQUAL
   3SAT instead, whose clauses carry the condition three literals at a time.
 
-Thirty-eight problems and sixty reductions, every one certified end to
+Thirty-nine problems and sixty-one reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or

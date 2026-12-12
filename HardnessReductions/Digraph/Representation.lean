@@ -15,7 +15,7 @@ problems by composition.
 * `encodeDigraph` numbers the vertices (`Fintype.equivFin`), lists every arc as
   an *ordered* index pair, and passes the threshold through.
 * `encodeDigraph_adj` is the round trip, in the adjacency-correspondence form
-  the two entries' renaming-invariance lemmas consume. It is shorter than its
+  the entries' renaming-invariance lemmas consume. It is shorter than its
   graph counterpart for a structural reason: the decoder reads ordered pairs,
   so there is no orientation case split and no distinctness side condition.
 * `<problem>ToConcrete` and `concreteTo<Problem>` are the representation pair
@@ -65,7 +65,7 @@ theorem mem_encodeDigraph_arcs (x : DigraphThresholdInstance) (a b : ℕ) :
     Finset.mem_univ, true_and, Prod.mk.injEq, Prod.exists]
 
 /-- **The round trip**: adjacency of the bundled digraph is adjacency of the
-decoded encoding, across `encodeDigraphEquiv`. This is the hypothesis both
+decoded encoding, across `encodeDigraphEquiv`. This is the hypothesis the
 renaming-invariance lemmas of the domain consume. -/
 theorem encodeDigraph_adj (x : DigraphThresholdInstance) (u v : x.V) :
     x.D.Adj u v ↔ (decodeDigraph (encodeDigraph x)).D.Adj
@@ -99,6 +99,22 @@ noncomputable def feedbackArcSetToConcrete :
 /-- Concrete FEEDBACK ARC SET interprets back: definitional. -/
 def concreteToFeedbackArcSet : Concrete.FEEDBACK_ARC_SET ⟶ᵣ FEEDBACK_ARC_SET :=
   ⟨decodeDigraph, fun _ ↦ Iff.rfl⟩
+
+/-- Encode a thresholdless digraph via the shared encoding, supplying `0` for
+the unused threshold. -/
+noncomputable def encodeDigraphInstance (x : DigraphInstance) : DigraphTy.denote :=
+  encodeDigraph (x.withThreshold 0)
+
+/-- DIRECTED HAMILTONIAN CIRCUIT is faithfully represented by its concrete encoding. -/
+noncomputable def directedHamiltonianCircuitToConcrete :
+    DIRECTED_HAMILTONIAN_CIRCUIT ⟶ᵣ Concrete.DIRECTED_HAMILTONIAN_CIRCUIT :=
+  ⟨encodeDigraphInstance, fun x ↦ digraphHamiltonian_iff_of_equiv
+    (encodeDigraphEquiv (x.withThreshold 0)) (encodeDigraph_adj (x.withThreshold 0))⟩
+
+/-- Concrete DIRECTED HAMILTONIAN CIRCUIT interprets back by forgetting the threshold. -/
+def concreteToDirectedHamiltonianCircuit :
+    Concrete.DIRECTED_HAMILTONIAN_CIRCUIT ⟶ᵣ DIRECTED_HAMILTONIAN_CIRCUIT :=
+  ⟨fun y ↦ (decodeDigraph y).forgetThreshold, fun _ ↦ Iff.rfl⟩
 
 /-! ## The loop, closed across two domains
 
