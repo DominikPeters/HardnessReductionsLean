@@ -29,6 +29,8 @@ import HardnessReductions.Logic.Nae3Sat
 import HardnessReductions.Logic.Nae3Sat.FromSat3
 import HardnessReductions.Logic.Nae3Sat.FromSat3.Code
 import HardnessReductions.Logic.Nae3Sat.FromSat3.Adequacy
+import HardnessReductions.Logic.Nae3Sat.FromSetSplitting3
+import HardnessReductions.Logic.Nae3Sat.FromSetSplitting3.Certified
 import HardnessReductions.Logic.OneInThree3Sat.FalseBlock
 import HardnessReductions.Logic.OneInThree3Sat.FalseBlock.Code
 import HardnessReductions.Logic.OneInThree3Sat.FromSat3
@@ -130,6 +132,14 @@ import HardnessReductions.Sets.SetSplitting
 import HardnessReductions.Sets.SetSplitting.FromNae3Sat
 import HardnessReductions.Sets.SetSplitting.FromNae3Sat.Code
 import HardnessReductions.Sets.SetSplitting.FromNae3Sat.Adequacy
+import HardnessReductions.Sets.SetSplitting.Uniform3
+import HardnessReductions.Sets.SetSplitting.Uniform3.FromAtMostThree
+import HardnessReductions.Sets.SetSplitting.Uniform3.FromAtMostThree.Code
+import HardnessReductions.Sets.SetSplitting.Uniform3.FromAtMostThree.Layout
+import HardnessReductions.Sets.SetSplitting.Uniform3.FromAtMostThree.NoInstance
+import HardnessReductions.Sets.SetSplitting.Uniform3.FromAtMostThree.Adequacy
+import HardnessReductions.Sets.SetSplitting.Uniform3.FromNae3Sat
+import HardnessReductions.Sets.SetSplitting.Uniform3.FromNae3Sat.Certified
 import HardnessReductions.Sets.Matching3D
 import HardnessReductions.Sets.Matching3D.Encoding
 import HardnessReductions.Sets.Matching3D.FromSat
@@ -186,4 +196,6 @@ import HardnessReductions.Ordering.Betweenness.FromNae3Sat
 import HardnessReductions.Ordering.Encoding
 import HardnessReductions.Ordering.Betweenness.FromNae3Sat.Code
 import HardnessReductions.Ordering.Betweenness.FromNae3Sat.Adequacy
+import HardnessReductions.Ordering.Betweenness.FromSetSplitting3
+import HardnessReductions.Ordering.Betweenness.FromSetSplitting3.Certified
 import HardnessReductions.Ordering.Representation
