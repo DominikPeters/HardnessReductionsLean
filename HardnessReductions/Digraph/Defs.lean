@@ -5,11 +5,11 @@ import Mathlib.Data.Fintype.Basic
 /-!
 # Digraph instances
 
-The shared instance type of the digraph problems: a bundled finite digraph with
-decidable adjacency, together with a numeric threshold. FEEDBACK VERTEX SET
-[GT7] and FEEDBACK ARC SET [GT8] ask different questions of the same
-Garey–Johnson instance — a digraph and a bound — so they share one instance
-type and one encoding, and each entry file holds only its question.
+The shared instance types of the digraph problems: a bundled finite digraph
+with decidable adjacency, with a numeric threshold (FEEDBACK VERTEX SET [GT7]
+and FEEDBACK ARC SET [GT8]) or without one (DIRECTED HAMILTONIAN CIRCUIT
+[GT38]). As for undirected graphs, the two types share a concrete encoding:
+a problem with no threshold ignores that coordinate of the input.
 
 We use mathlib's `Digraph`, which is a bare relation `Adj : V → V → Prop`
 carrying no symmetry or irreflexivity: self-loops are allowed, and we keep
@@ -40,6 +40,29 @@ structure DigraphThresholdInstance : Type 1 where
 
 attribute [instance] DigraphThresholdInstance.fintypeV DigraphThresholdInstance.decEqV
   DigraphThresholdInstance.decAdj
+
+/-- A finite digraph with decidable equality and adjacency, without a threshold. -/
+structure DigraphInstance : Type 1 where
+  /-- The vertex type. -/
+  V : Type
+  [fintypeV : Fintype V]
+  [decEqV : DecidableEq V]
+  /-- The digraph. -/
+  D : Digraph V
+  [decAdj : DecidableRel D.Adj]
+
+attribute [instance] DigraphInstance.fintypeV DigraphInstance.decEqV DigraphInstance.decAdj
+
+/-- Forget the threshold when decoding a problem that asks only for a digraph. -/
+def DigraphThresholdInstance.forgetThreshold (x : DigraphThresholdInstance) : DigraphInstance where
+  V := x.V
+  D := x.D
+
+/-- Supply a threshold to use the shared digraph encoding. -/
+def DigraphInstance.withThreshold (x : DigraphInstance) (k : ℕ) : DigraphThresholdInstance where
+  V := x.V
+  D := x.D
+  k := k
 
 variable {V : Type*}
 

@@ -1,14 +1,15 @@
 import HardnessReductions.Cert.Bridge
 import HardnessReductions.Digraph.FeedbackVertexSet
 import HardnessReductions.Digraph.FeedbackArcSet
+import HardnessReductions.Digraph.DirectedHamiltonianCircuit
 
 /-!
 # Concrete encoding of digraph instances
 
-A concrete digraph-with-threshold instance is `(vertices, (arcs, k))` — the
+A concrete digraph instance is `(vertices, (arcs, k))` — the
 same shape as a concrete graph instance, and deliberately the *same* `Ty`, so
 that a program feeding a digraph problem from a graph problem needs no
-conversion step between the two encodings.
+conversion step between the two encodings. Thresholdless problems ignore `k`.
 
 ## Decoding discipline
 
@@ -64,6 +65,11 @@ decode through `decodeDigraph`: they ask different questions of one
 Garey–Johnson instance, so they share one encoding. -/
 def FEEDBACK_ARC_SET : Problem DigraphTy.denote :=
   Hardness.FEEDBACK_ARC_SET.comap decodeDigraph
+
+/-- DIRECTED HAMILTONIAN CIRCUIT on concrete digraph instances. The threshold
+coordinate is ignored; the ordered arcs, including loops, are read as usual. -/
+def DIRECTED_HAMILTONIAN_CIRCUIT : Problem DigraphTy.denote :=
+  Hardness.DIRECTED_HAMILTONIAN_CIRCUIT.comap fun y ↦ (decodeDigraph y).forgetThreshold
 
 end Concrete
 
