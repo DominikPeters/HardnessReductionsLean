@@ -113,7 +113,7 @@ for a cost model designed to be honest (see the size discipline below).
 
 Reductions are filed under their **target** problem — each is a proof that the
 target is hard, and every reduction in the catalog is certified in the `Code`
-layer. The picture keeps one arrow per construction; twenty
+layer. The picture keeps one arrow per construction; twenty-two
 further edges
 exist in the library as one-line derivations — composites, and the weakening
 3SAT → SAT (an instance of `CertifiedReduction.ofRestrict`, whose width test
@@ -444,7 +444,9 @@ flowchart LR
   are blocked). The problem is stated as Garey–Johnson state it, with start
   times and a load bound and no mention of which processor runs what; stating it
   as a partition into groups would have been stating BIN PACKING, and would have
-  made the reduction true by `rfl`.
+  made the reduction true by `rfl`. The separate unary certificate composes
+  with the windowed unary 3-PARTITION → BIN PACKING certificate, carrying strong hardness
+  in the catalog's cost model.
 - **SEQUENCING WITH RELEASE TIMES AND DEADLINES** ([`Scheduling/Sequencing.lean`](HardnessReductions/Scheduling/Sequencing.lean))
   — hard from BIN PACKING, and hence in the **strong** sense from 3-PARTITION
   inside its window, which is Garey–Johnson's own statement (the bins become
@@ -467,7 +469,7 @@ flowchart LR
   that problem restricted to 3-sets, and the catalog reduces from NOT-ALL-EQUAL
   3SAT instead, whose clauses carry the condition three literals at a time.
 
-Thirty-eight problems and sixty reductions, every one certified end to
+Thirty-eight problems and sixty-two reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or

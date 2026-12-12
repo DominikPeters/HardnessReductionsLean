@@ -1,5 +1,6 @@
 import HardnessReductions.Numbers.Encoding
 import HardnessReductions.Numbers.BinPacking.FromPartition.Certified
+import HardnessReductions.Numbers.BinPacking.FromPartition3.Adequacy
 import HardnessReductions.Scheduling.Encoding
 import HardnessReductions.Scheduling.MultiprocessorScheduling.FromBinPacking
 
@@ -12,11 +13,10 @@ polynomial cost and size bounds come from the generic theorem
 (`CertifiedReduction.cost_size_le`); correctness reuses the abstract lemma
 `exists_isPacking_iff_exists_isSchedule` unchanged.
 
-The program is the smallest in the catalog that is not a plain re-pairing: it
-swaps the capacity and the bin count into the scheduling order, and branches on
-`bins = 0` to emit unit lengths there. That branch is the whole of the
-degenerate-case argument the reduction file explains, and it is a program
-because `Code.natEq` decides it.
+Both programs swap the capacity and bin count into the scheduling order. With
+zero bins they emit unit lengths, as required by the degenerate case.
+`Code.natEq` tests zero in binary and `Code.isNil` tests the unary numeral.
+The 3-PARTITION chain stays unary throughout.
 -/
 
 namespace Hardness
@@ -71,6 +71,73 @@ program. -/
 def partitionToMpsCertified :
     CertifiedReduction Concrete.PARTITION Concrete.MULTIPROCESSOR_SCHEDULING :=
   partitionToBinPackingCertified.comp bpToMpsCertified
+
+/-! ## The unary program -/
+
+/-- The same map in unary: an empty bin numeral triggers unit lengths.
+Otherwise every numeral passes through unchanged. -/
+def bpToMpsUnaryCode : Code BinPackingUnaryTy MultiprocessorUnaryTy :=
+  .pair
+    (.branch (Code.isNil bpuBins)
+      (.comp bpuSizes (.listMap (unaryConst 1)))
+      bpuSizes)
+    (.pair bpuBins bpuCapacity)
+
+/-- A single `false` still counts as one bin. -/
+example : bpToMpsUnaryCode.eval ([[], [false]], ([true, true], [false]))
+    = ([[], [false]], ([false], [true, true])) := rfl
+
+/-- Even a size-zero item must be placed, so with no bins it gets unit length. -/
+example : bpToMpsUnaryCode.eval ([[]], ([true], [])) = ([[true]], ([], [true])) := rfl
+
+/-- What the program emits, with the branch test read as a numerical equality. -/
+theorem bpToMpsUnaryCode_eval (y : BinPackingUnaryTy.denote) :
+    bpToMpsUnaryCode.eval y =
+      ((if unaryVal y.2.2 = 0 then y.1.map (fun _ ↦ [true]) else y.1), (y.2.2, y.2.1)) := by
+  change ((if decide (unaryVal y.2.2 = 0) = true then _ else _), _) = _
+  simp only [decide_eq_true_eq]
+  rfl
+
+/-- Decoding the unary output recovers the very same abstract map as in the
+binary certificate, including its unit lengths when there are no bins. -/
+theorem decodeMultiprocessorUnary_bpToMpsUnaryCode (y : BinPackingUnaryTy.denote) :
+    decodeMultiprocessorUnary (bpToMpsUnaryCode.eval y)
+      = binPackingToMultiprocessorScheduling.map (decodeBinPackingUnary y) := by
+  rw [bpToMpsUnaryCode_eval]
+  simp only [decodeMultiprocessorUnary, decodeBinPackingUnary,
+    binPackingToMultiprocessorScheduling, apply_ite (List.map unaryVal), List.map_map]
+  rfl
+
+/-- Correctness of the unary program on all concrete inputs. -/
+theorem bpToMpsUnaryCode_correct (y : BinPackingUnaryTy.denote) :
+    Concrete.BIN_PACKING_UNARY y ↔
+      Concrete.MULTIPROCESSOR_SCHEDULING_UNARY (bpToMpsUnaryCode.eval y) := by
+  change BIN_PACKING (decodeBinPackingUnary y) ↔
+    MULTIPROCESSOR_SCHEDULING (decodeMultiprocessorUnary (bpToMpsUnaryCode.eval y))
+  rw [decodeMultiprocessorUnary_bpToMpsUnaryCode]
+  exact binPackingToMultiprocessorScheduling.correct _
+
+/-- BIN PACKING reduces to MULTIPROCESSOR SCHEDULING, unary at both ends. -/
+def bpToMpsUnaryCertified :
+    CertifiedReduction Concrete.BIN_PACKING_UNARY
+      Concrete.MULTIPROCESSOR_SCHEDULING_UNARY where
+  code := bpToMpsUnaryCode
+  correct := bpToMpsUnaryCode_correct
+
+/-! ## The chains, composed -/
+
+/-- Windowed 3-PARTITION reduces to MULTIPROCESSOR SCHEDULING through BIN
+PACKING, with every number in unary at both steps. -/
+def threePartitionToMpsCertified :
+    CertifiedReduction Concrete.THREE_PARTITION_UNARY_WINDOW
+      Concrete.MULTIPROCESSOR_SCHEDULING_UNARY :=
+  threePartitionToBinPackingCertified.comp bpToMpsUnaryCertified
+
+/-- The same chain from 3-DIMENSIONAL MATCHING, through 4-PARTITION,
+3-PARTITION and BIN PACKING. -/
+def matching3DToMpsCertified :
+    CertifiedReduction Concrete.MATCHING_3D Concrete.MULTIPROCESSOR_SCHEDULING_UNARY :=
+  matching3DToBinPackingCertified.comp bpToMpsUnaryCertified
 
 end Cert
 end Hardness

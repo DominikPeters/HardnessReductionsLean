@@ -6,7 +6,7 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-08-01.
 
-Current state: thirty-eight problems and sixty reductions, every one
+Current state: thirty-eight problems and sixty-two reductions, every one
 certified end to end. Every problem carries its representation pair
 (one `Representation.lean` per domain, eight of them): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
@@ -36,19 +36,7 @@ line per problem once the domain's encoding exists.
 
 ## P1 — the big constructions
 
-1. **The packing–scheduling axis.** `Scheduling/` holds MULTIPROCESSOR
-   SCHEDULING and SEQUENCING WITH RELEASE TIMES AND DEADLINES, the latter
-   strongly hard from 3-PARTITION by composition — Garey–Johnson's [SS1]
-   statement. One thing remains:
-   - **Strong hardness for MULTIPROCESSOR SCHEDULING.** The 3-PARTITION → BIN
-     PACKING certificate does not deliver it by composition: that certificate
-     targets the *unary* bin-packing avatar, while BIN PACKING →
-     MULTIPROCESSOR SCHEDULING is binary at both ends, so the composite proves
-     ordinary hardness only. The gap is mechanical rather than mathematical — a
-     `MultiprocessorUnaryTy` with its decoder and representation pair, and the
-     same instance map at unary type, where the `bins = 0` branch test becomes
-     `Code.isNil` on the bin numeral in place of `natEq … 0`.
-2. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
+1. **CUBIC restrictions** — VERTEX COVER (and INDEPENDENT SET) on *regular*
    degree-3 graphs, `= 3` rather than the `≤ 3` now in the catalog. A separate
    padding reduction with its own source: Garey–Johnson–Stockmeyer's Theorem
    2.6 delivers the bound, not the regularity (half its circuit vertices have
@@ -56,11 +44,11 @@ line per problem once the domain's encoding exists.
    citation cluster ([GJS 1976] + [GJ 1977a] + [Maier–Storer 1977]) that the
    primary construction does not support by itself. Land it when a descendant
    needs regularity, and settle the citation question then.
-3. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
+2. **0-1 INTEGER PROGRAMMING** [MP1] ← SAT (Karp's first reduction): forces
    the signed-number decision (a `Ty` extension vs. an inequality normal
    form avoiding negatives). Defer until a second client for signed weights
    appears.
-4. **DIRECTED HAMILTONIAN CIRCUIT** [GT38] ← HAMILTONIAN CIRCUIT, by
+3. **DIRECTED HAMILTONIAN CIRCUIT** [GT38] ← HAMILTONIAN CIRCUIT, by
    bidirection (`Digraph.ofSimpleGraph` again: directed Hamiltonian circuits
    of a bidirected graph are its undirected Hamiltonian cycles), which
    supersedes Karp's own VERTEX COVER → DIRECTED HC now that undirected HC is
