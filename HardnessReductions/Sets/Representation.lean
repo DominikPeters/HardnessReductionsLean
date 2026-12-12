@@ -1,3 +1,4 @@
+import HardnessReductions.Sets.SetSplitting.Uniform3
 import HardnessReductions.Sets.Encoding
 import HardnessReductions.Sets.Matching3D.Encoding
 import HardnessReductions.Sets.ExactCover3.Encoding
@@ -148,6 +149,33 @@ noncomputable def setSplittingToConcrete : SET_SPLITTING ⟶ᵣ Concrete.SET_SPL
 /-- Concrete SET SPLITTING interprets back: definitional. -/
 def concreteToSetSplitting : Concrete.SET_SPLITTING ⟶ᵣ SET_SPLITTING :=
   ⟨fun y ↦ (decodeSetSystem y).forgetThreshold, fun _ ↦ Iff.rfl⟩
+
+/-- The round trip through the shared set-system representation preserves
+every cardinality restriction, since it preserves the members set by set. -/
+theorem forall_card_encodeSetFamily (x : SetFamilyInstance) (P : ℕ → Prop) :
+    (∀ A ∈ x.family, P A.card) ↔
+      ∀ A ∈ (decodeSetSystem (encodeSetSystem (x.withThreshold 0))).family, P A.card :=
+  forall_family_card_iff_of_equiv (setSystemEquiv (x.withThreshold 0))
+    (length_encodeSetSystem_family (x.withThreshold 0))
+    (fun i hi u ↦ mem_encodeSetSystem_family (x.withThreshold 0) i hi _ u) P
+
+/-- SET SPLITTING on triples is faithfully represented by the shared encoding. -/
+noncomputable def setSplitting3ToConcrete : SET_SPLITTING3 ⟶ᵣ Concrete.SET_SPLITTING3 :=
+  ⟨setSplittingToConcrete.map, fun x ↦ and_congr
+    (forall_card_encodeSetFamily x (· = 3)) (setSplittingToConcrete.correct x)⟩
+
+/-- Decoding forgets the threshold, but never the cardinality restriction. -/
+def concreteToSetSplitting3 : Concrete.SET_SPLITTING3 ⟶ᵣ SET_SPLITTING3 :=
+  ⟨concreteToSetSplitting.map, fun _ ↦ Iff.rfl⟩
+
+/-- The same encoding also serves the intermediate restriction. -/
+noncomputable def setSplittingLe3ToConcrete : SET_SPLITTING_LE3 ⟶ᵣ Concrete.SET_SPLITTING_LE3 :=
+  ⟨setSplittingToConcrete.map, fun x ↦ and_congr
+    (forall_card_encodeSetFamily x (· ≤ 3)) (setSplittingToConcrete.correct x)⟩
+
+/-- Concrete SET SPLITTING on sets of size at most three interprets back. -/
+def concreteToSetSplittingLe3 : Concrete.SET_SPLITTING_LE3 ⟶ᵣ SET_SPLITTING_LE3 :=
+  ⟨concreteToSetSplitting.map, fun _ ↦ Iff.rfl⟩
 
 /-! ## 3-dimensional matching
 

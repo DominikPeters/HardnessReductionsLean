@@ -113,8 +113,7 @@ for a cost model designed to be honest (see the size discipline below).
 
 Reductions are filed under their **target** problem — each is a proof that the
 target is hard, and every reduction in the catalog is certified in the `Code`
-layer. The picture keeps one arrow per construction; twenty
-further edges
+layer. The picture keeps the main construction arrows; twenty-two further edges
 exist in the library as one-line derivations — composites, and the weakening
 3SAT → SAT (an instance of `CertifiedReduction.ofRestrict`, whose width test
 is a program) — and are omitted to keep it readable.
@@ -163,6 +162,8 @@ flowchart LR
     M3D["3-DIMENSIONAL MATCHING"]
     X3C["EXACT COVER BY 3-SETS"]
     SPL["SET SPLITTING"]
+    SPLLE3["SET SPLITTING, size ≤ 3"]
+    SPL3["SET SPLITTING, size = 3"]
   end
   subgraph Ordering
     BTW["BETWEENNESS"]
@@ -207,6 +208,9 @@ flowchart LR
   SAT3 --> O13
   O13 --> MO13
   NAE3 --> SPL
+  NAE3 --> SPLLE3
+  SPLLE3 --> SPL3
+  SPL3 --> NAE3
   NAE3 --> BTW
   CLIQUE --> SGI
   SAT3 --> M2SAT
@@ -393,6 +397,13 @@ flowchart LR
   give it no bound, so its instance is a set system minus the threshold; the
   gadget reads clauses of any width, which is why the source is the unrestricted
   problem and the width-3 restriction is weakened away in front.
+- **SET SPLITTING on sets of size at most three, or exactly three**
+  ([`Sets/SetSplitting/Uniform3.lean`](HardnessReductions/Sets/SetSplitting/Uniform3.lean))
+  — hard from NOT-ALL-EQUAL 3SAT. The literal system has sets of size at
+  most three even with repeated literals. Three shared anchor vertices
+  pad each pair with one triple per anchor; requiring the anchor triple
+  to split makes those three constraints equivalent to splitting the
+  pair. Three-element sets pass through unchanged.
 - **SUBSET SUM** ([`Numbers/SubsetSum.lean`](HardnessReductions/Numbers/SubsetSum.lean))
   — hard from VERTEX COVER (Karp's base-4 digit construction: one digit
   position per edge plus a high vertex-counting digit; an edge has only two
@@ -463,11 +474,11 @@ flowchart LR
   equal). Given a finite set and a collection of ordered triples, is there an
   arrangement placing the middle element of each triple strictly between the
   other two, in either direction? Garey–Johnson's [MS1] reduce from SET
-  SPLITTING; their gadget reads exactly three elements of a set, so it needs
-  that problem restricted to 3-sets, and the catalog reduces from NOT-ALL-EQUAL
-  3SAT instead, whose clauses carry the condition three literals at a time.
+  SPLITTING. The catalog recovers that route from the three-element
+  restriction by reading each set as an all-positive NAE clause and
+  composing with the clause gadget.
 
-Thirty-eight problems and sixty reductions, every one certified end to
+Forty problems and sixty-five reductions, every one certified end to
 end. Keeping the correctness catalog and the certified catalog equal is the
 standing milestone — the library's thesis is that certification is cheap
 enough to be universal — so a new entry lands with its certificate or

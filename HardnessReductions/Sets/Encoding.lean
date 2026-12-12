@@ -2,7 +2,7 @@ import HardnessReductions.Cert.Language
 import HardnessReductions.Sets.HittingSet
 import HardnessReductions.Sets.SetCover
 import HardnessReductions.Sets.SetPacking
-import HardnessReductions.Sets.SetSplitting
+import HardnessReductions.Sets.SetSplitting.Uniform3
 
 /-!
 # Concrete encoding of set systems
@@ -109,6 +109,14 @@ theorem setSplitting_iff (y : SetSystemTy.denote) :
       ∃ f : Fin y.1.length → Bool, ∀ i : Fin (decodeSetSystem y).family.length,
         (∃ u ∈ (decodeSetSystem y).family[i.1]'i.isLt, f u = true) ∧
           ∃ u ∈ (decodeSetSystem y).family[i.1]'i.isLt, f u = false := Iff.rfl
+
+/-- Exact-three SET SPLITTING on the shared encoding. -/
+def SET_SPLITTING3 : Problem SetSystemTy.denote :=
+  Hardness.SET_SPLITTING3.comap fun x ↦ (decodeSetSystem x).forgetThreshold
+
+/-- At-most-three SET SPLITTING on the shared encoding. -/
+def SET_SPLITTING_LE3 : Problem SetSystemTy.denote :=
+  Hardness.SET_SPLITTING_LE3.comap fun x ↦ (decodeSetSystem x).forgetThreshold
 
 end Concrete
 

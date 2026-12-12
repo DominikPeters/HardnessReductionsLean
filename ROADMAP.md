@@ -6,7 +6,7 @@ Problem selection follows Karp's 1972 paper and the Garey–Johnson appendix
 (`materials/karp.txt`, `materials/garey-johnson.md`); bracketed codes below
 are GJ appendix numbers. Last revised 2026-08-01.
 
-Current state: thirty-eight problems and sixty reductions, every one
+Current state: forty problems and sixty-five reductions, every one
 certified end to end. Every problem carries its representation pair
 (one `Representation.lean` per domain, eight of them): each abstract problem provably
 interreduces with its concrete encoding, so certified conclusions transfer to
@@ -77,14 +77,6 @@ line per problem once the domain's encoding exists.
    the reduction is a reading rather than a construction, and it gives X3C a
    second, literal-free route beside 3DM. Filed here when MONOTONE ONE-IN-THREE
    3SAT landed without it.
-2. **SET SPLITTING restricted to 3-sets**, and BETWEENNESS re-sourced from it.
-   Garey–Johnson derive [MS1] from [SP4], and the catalog cannot: Opatrný's
-   clause gadget reads exactly three elements of a set, so it over-constrains a
-   family of arbitrary-size sets, and BETWEENNESS reduces from NOT-ALL-EQUAL
-   3SAT instead. The restriction would need its own hardness proof — the
-   literal system of `SetSplitting/FromNae3Sat.lean` already produces 3-sets
-   from a width-3 formula, so the entry is mostly a restatement — after which
-   SET SPLITTING acquires the consumer it currently lacks.
 
 ## Engine and convenience features (each lands with its first client)
 
