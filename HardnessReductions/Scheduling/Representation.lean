@@ -43,6 +43,38 @@ def concreteToMultiprocessor :
     Concrete.MULTIPROCESSOR_SCHEDULING ⟶ᵣ MULTIPROCESSOR_SCHEDULING :=
   ⟨decodeMultiprocessor, fun _ ↦ Iff.rfl⟩
 
+/-! ### The unary avatar -/
+
+/-- Encode a bundled MULTIPROCESSOR SCHEDULING instance in unary. -/
+def encodeMultiprocessorUnary (x : MultiprocessorInstance) :
+    MultiprocessorUnaryTy.denote :=
+  (x.lengths.map encodeUnary, (encodeUnary x.procs, encodeUnary x.deadline))
+
+/-- **The round trip**: decoding the unary encoding returns the very same
+instance. The reverse composite normalizes the entries of every numeral to
+`true` rather than preserving them. -/
+theorem decodeMultiprocessorUnary_encodeMultiprocessorUnary
+    (x : MultiprocessorInstance) :
+    decodeMultiprocessorUnary (encodeMultiprocessorUnary x) = x := by
+  unfold decodeMultiprocessorUnary encodeMultiprocessorUnary
+  rw [List.map_map]
+  have h : (unaryVal ∘ encodeUnary) = id := funext fun n ↦ unaryVal_encodeUnary n
+  rw [h, List.map_id, unaryVal_encodeUnary, unaryVal_encodeUnary]
+
+/-- MULTIPROCESSOR SCHEDULING is faithfully represented by its concrete
+*unary* encoding. -/
+def multiprocessorToConcreteUnary :
+    MULTIPROCESSOR_SCHEDULING ⟶ᵣ Concrete.MULTIPROCESSOR_SCHEDULING_UNARY :=
+  ⟨encodeMultiprocessorUnary, fun x ↦ by
+    change _ ↔ MULTIPROCESSOR_SCHEDULING
+      (decodeMultiprocessorUnary (encodeMultiprocessorUnary x))
+    rw [decodeMultiprocessorUnary_encodeMultiprocessorUnary]⟩
+
+/-- Concrete unary MULTIPROCESSOR SCHEDULING interprets back: definitional. -/
+def concreteUnaryToMultiprocessor :
+    Concrete.MULTIPROCESSOR_SCHEDULING_UNARY ⟶ᵣ MULTIPROCESSOR_SCHEDULING :=
+  ⟨decodeMultiprocessorUnary, fun _ ↦ Iff.rfl⟩
+
 /-! ## SEQUENCING WITH RELEASE TIMES AND DEADLINES -/
 
 /-- Encode a bundled SEQUENCING instance: its list of triples. -/
@@ -98,6 +130,13 @@ from the certified program. -/
 example : BIN_PACKING ⟶ᵣ MULTIPROCESSOR_SCHEDULING :=
   binPackingToConcrete.comp
     (bpToMpsCertified.toReduction.comp concreteToMultiprocessor)
+
+/-- The abstract reduction from windowed 3-PARTITION, recovered from the
+certified chain through BIN PACKING that is unary at both steps. -/
+noncomputable example :
+    THREE_PARTITION.restrict ThreePartitionWindow ⟶ᵣ MULTIPROCESSOR_SCHEDULING :=
+  threePartitionWindowToConcreteUnary.comp
+    (threePartitionToMpsCertified.toReduction.comp concreteUnaryToMultiprocessor)
 
 /-- **Garey–Johnson's statement, abstract**: windowed 3-PARTITION reduces to
 SEQUENCING WITH RELEASE TIMES AND DEADLINES, recovered from the certified chain

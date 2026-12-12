@@ -23,7 +23,9 @@ running at an instant, and what a load bound does and does not force — is
 
 Hardness proof (in `MultiprocessorScheduling/`): from BIN PACKING
 (`FromBinPacking.lean`, the schedule–packing equivalence; certified in
-`FromBinPacking/Certified.lean`), and hence from PARTITION by composition.
+`FromBinPacking/Certified.lean`), and hence from PARTITION by composition. The
+separate unary certificate carries strong hardness from windowed 3-PARTITION
+through unary BIN PACKING.
 -/
 
 namespace Hardness
